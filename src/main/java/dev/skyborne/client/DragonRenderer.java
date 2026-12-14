@@ -5,6 +5,7 @@ import com.geckolib.model.DefaultedEntityGeoModel;
 import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
+import com.geckolib.renderer.layer.builtin.AutoGlowingGeoLayer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
@@ -18,30 +19,58 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
- * Draws the dragon from assets/skyborne/geckolib/models/entity/dragon.geo.json, animated by
- * geckolib/animations/entity/dragon.animation.json. In flight the whole body pitches with the dive
- * and banks into turns (plus barrel rolls), on top of the wing animations.
+ * Draws each species with its own body: geckolib/models/entity/dragon_<species>.geo.json, animated by
+ * geckolib/animations/entity/dragon_<species>.animation.json and skinned by textures/entity/dragon_<species>.png.
+ * The matching _glowmask.png (eyes, lava seams, glowing spots...) is drawn at full brightness, so they shine at night.
+ * In flight the whole body pitches with the dive and banks into turns (plus barrel rolls), on top of the wing animations.
+ * All of these files come from tools/gen_dragons.py.
  */
 public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> extends GeoEntityRenderer<DragonEntity, R> {
     private static final DataTicket<Float> PITCH = DataTicket.create("skyborne_pitch", Float.class);
     private static final DataTicket<Float> ROLL = DataTicket.create("skyborne_roll", Float.class);
     private static final DataTicket<Integer> SPECIES = DataTicket.create("skyborne_species", Integer.class);
-    private static final Identifier[] TEXTURES = new Identifier[DragonSpecies.values().length];
-    static {
-        for (DragonSpecies sp : DragonSpecies.values()) {
-            TEXTURES[sp.ordinal()] = Identifier.fromNamespaceAndPath(Skyborne.MODID, "textures/entity/dragon_" + sp.id + ".png");
-        }
-    }
+    private static final DragonSpecies[] ALL = DragonSpecies.values();
 
     public DragonRenderer(EntityRendererProvider.Context context) {
-        super(context, new DefaultedEntityGeoModel<DragonEntity>(Identifier.fromNamespaceAndPath(Skyborne.MODID, "dragon")) {
-            // one model, six skins: pick the species' texture
-            @Override
-            public Identifier getTextureResource(GeoRenderState state) {
-                return TEXTURES[Math.floorMod(state.getOrDefaultGeckolibData(SPECIES, 0), TEXTURES.length)];
-            }
-        });
+        super(context, new SpeciesModel());
+        this.withRenderLayer(AutoGlowingGeoLayer::new);
         this.shadowRadius = 1.4F;
+    }
+
+    /** Six bodies, six skins, six animation sets: picked by the species the render state carries. */
+    private static class SpeciesModel extends DefaultedEntityGeoModel<DragonEntity> {
+        private final Identifier[] models = new Identifier[ALL.length];
+        private final Identifier[] textures = new Identifier[ALL.length];
+        private final Identifier[] animations = new Identifier[ALL.length];
+
+        SpeciesModel() {
+            super(Identifier.fromNamespaceAndPath(Skyborne.MODID, "dragon_nightglide"));
+            for (DragonSpecies sp : ALL) {
+                Identifier id = Identifier.fromNamespaceAndPath(Skyborne.MODID, "dragon_" + sp.id);
+                this.models[sp.ordinal()] = this.buildFormattedModelPath(id);
+                this.textures[sp.ordinal()] = this.buildFormattedTexturePath(id);
+                this.animations[sp.ordinal()] = this.buildFormattedAnimationPath(id);
+            }
+        }
+
+        private static int species(GeoRenderState state) {
+            return Math.floorMod(state.getOrDefaultGeckolibData(SPECIES, 0), ALL.length);
+        }
+
+        @Override
+        public Identifier getModelResource(GeoRenderState state) {
+            return this.models[species(state)];
+        }
+
+        @Override
+        public Identifier getTextureResource(GeoRenderState state) {
+            return this.textures[species(state)];
+        }
+
+        @Override
+        public Identifier getAnimationResource(DragonEntity dragon) {
+            return this.animations[dragon.getSpecies().ordinal()];
+        }
     }
 
     @Override

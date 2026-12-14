@@ -43,7 +43,18 @@ There are a lot of dragon mods. Players keep telling the same three stories abou
 
 ## Field guide
 
-Six species, all in the game. Each has its own colours, size, speed, handling, breath and home biomes.
+Six species, all in the game. Each has its own body, size, speed, handling, breath and home biomes, and moves the way its personality says it should.
+
+| Species | Looks | Moves like |
+|---|---|---|
+| **Nightglide** | sleek and dark, broad bat wings, ear fins, twin tail fins, a glowing plasma line down the spine | a curious cat: big head tilts, a flicking tail tip |
+| **Cinderhorn** | a walking boulder: rock plates with glowing lava seams, huge bull horns, tusks, a club tail, stubby wings | a grump: heavy breathing, a snort and head shake, a waddle, frantic little wingbeats |
+| **Tidewyrm** | a sea serpent: swan neck, sail fins, a whale-tail paddle, rows of glowing spots | water: the neck and tail sway in slow S-curves, and it slithers as it walks |
+| **Rimeback** | the widest feathered wings, antlers, an ice-crystal mane and an ice-shard tail | an old king: slow, calm, head held high, long gliding wingbeats |
+| **Twinstorm** | two heads, jagged glowing crests, tattered wings, lightning seams and a bolt-shaped tail | an argument: the heads look different ways, then snap at each other |
+| **Thornquill** | small and round, a big head with big shiny eyes, a back full of quills, a quill-mace tail | a puppy: little hops, a wagging tail, a buzzing flutter in the air |
+
+Eyes, lava, spots, crystals and lightning glow in the dark.
 
 <p align="center">
   <img src="docs/art/field-guide.png" alt="Six collectible species cards: Nightglide, Cinderhorn, Tidewyrm, Rimeback, Twinstorm, Thornquill" width="100%">
@@ -157,7 +168,9 @@ src/main/java/dev/skyborne/
 src/main/resources/assets/skyborne/
   geckolib/    model and animations
 tools/
-  gen_placeholder_dragon.py   writes the placeholder model, the six species skins and the animations
+  gen_dragons.py              writes all six dragons: body, skin, glowmask and personality animations
+  dragonkit.py                the model, texture-layout and animation helpers behind it
+  preview_dragons.py          renders the dragons to images, to check them without starting the game
   gen_aerie_assets.py         writes the aerie blocks' textures, models, recipes and loot
   gen_species_assets.py       writes the eggs, the Haven Charter, wild spawn rules and species names
   art/                        writes every image in this README
