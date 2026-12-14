@@ -95,7 +95,8 @@ public final class FlightClient {
         // chase camera distance, smoothed per tick and blended per frame
         FlightState f = d.flight;
         f.camDistO = f.camDist;
-        float camTarget = flying ? 6.5F + (float) f.speed * 2.4F + (f.boosting ? 1.2F : 0F) + (f.surgeTicks > 0 ? 2.0F : 0F) : 5.5F;
+        float size = d.getScale();   // pull the camera back for bigger dragons
+        float camTarget = (flying ? 6.5F + (float) f.speed * 2.4F + (f.boosting ? 1.2F : 0F) + (f.surgeTicks > 0 ? 2.0F : 0F) : 5.5F) * (0.55F + 0.45F * size);
         f.camDist += (camTarget - f.camDist) * 0.1F;
 
         if (flying && (wind == null || wind.isStopped())) {

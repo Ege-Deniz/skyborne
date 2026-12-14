@@ -41,7 +41,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
                 return TEXTURES[Math.floorMod(state.getOrDefaultGeckolibData(SPECIES, 0), TEXTURES.length)];
             }
         });
-        this.shadowRadius = 0.9F;
+        this.shadowRadius = 1.4F;
     }
 
     @Override
@@ -51,12 +51,6 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         state.addGeckolibData(SPECIES, dragon.getSpecies().ordinal());
         state.addGeckolibData(PITCH, Mth.lerp(partialTick, f.visualPitchO, f.visualPitch));
         state.addGeckolibData(ROLL, Mth.lerp(partialTick, f.bankO, f.bank) + Mth.lerp(partialTick, f.barrelO, f.barrel));
-    }
-
-    @Override
-    public void scaleModelForRender(RenderPassInfo<R> info, float widthScale, float heightScale) {
-        float s = DragonSpecies.byId(info.getOrDefaultGeckolibData(SPECIES, 0)).scale;
-        super.scaleModelForRender(info, widthScale * s, heightScale * s);
     }
 
     @Override

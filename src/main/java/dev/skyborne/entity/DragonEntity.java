@@ -209,6 +209,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             if (sp.id.equals(speciesId)) this.entityData.set(DATA_SPECIES, sp.ordinal());
         }
         this.entityData.set(DATA_SHOTS, input.getIntOr("Shots", this.getMaxShots()));
+        this.applySpeciesSize();
         this.homePos = input.read("HomePos", BlockPos.CODEC).orElse(null);
         if (this.homePos != null) this.setHomeTo(this.homePos, 24);
     }
@@ -222,10 +223,23 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     /** Sets the species and its stats (health, shots). Call right after creating a dragon. */
     public void setSpecies(DragonSpecies species) {
         this.entityData.set(DATA_SPECIES, species.ordinal());
+        this.applySpeciesSize();
         var health = this.getAttribute(Attributes.MAX_HEALTH);
         if (health != null) health.setBaseValue(species.health);
         this.setHealth(this.getMaxHealth());
         this.entityData.set(DATA_SHOTS, species.shots);
+    }
+
+    /**
+     * How big a grown dragon is next to the base model: big enough to read as a mount, not a pet. Babies are
+     * half of this (vanilla's baby scale), so a hatchling looks like the old adult.
+     */
+    public static final float ADULT_SIZE = 1.75F;
+
+    /** Sizes the hitbox, model, rider seat and mouth together through the vanilla scale attribute. */
+    private void applySpeciesSize() {
+        var scale = this.getAttribute(Attributes.SCALE);
+        if (scale != null) scale.setBaseValue(this.getSpecies().scale * ADULT_SIZE);
     }
 
     public int getMaxShots() {
@@ -937,7 +951,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     @Override
     public float getVoicePitch() {
-        return super.getVoicePitch() * (this.isBaby() ? 1.9F : 1.45F);
+        // big dragons rumble, hatchlings squeak
+        return super.getVoicePitch() * (this.isBaby() ? 1.6F : 1.05F / this.getSpecies().scale);
     }
 
     @Override
