@@ -149,6 +149,11 @@ public final class FlightPhysics {
             keep = (1.0F - Mth.sqrt(k)) * (1.0F - Mth.sqrt(k));
             maxTurn = 12.0F;
         }
+        // nimble species turn tighter, heavy ones carve wider arcs
+        float agility = d.getSpecies().agility;
+        k = Math.min(0.2F, k * agility);
+        keep = (1.0F - Mth.sqrt(k)) * (1.0F - Mth.sqrt(k));
+        maxTurn *= agility;
         f.yawVel = Mth.clamp(f.yawVel * keep + Mth.wrapDegrees(targetYaw - yaw) * k, -maxTurn, maxTurn);
         f.pitchVel = Mth.clamp(f.pitchVel * keep + (targetPitch - pitch) * k, -7.0F, 7.0F);
         yaw += f.yawVel;

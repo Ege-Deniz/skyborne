@@ -1,7 +1,9 @@
 package dev.skyborne.registry;
 
 import dev.skyborne.Skyborne;
+import dev.skyborne.item.DragonEggItem;
 import dev.skyborne.item.DragonWhistleItem;
+import dev.skyborne.item.HavenCharterItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -18,6 +20,13 @@ public final class ModItems {
 
     public static final DeferredItem<SpawnEggItem> DRAGON_SPAWN_EGG = ITEMS.registerItem("dragon_spawn_egg",
             SpawnEggItem::new, p -> p.spawnEgg(ModEntities.DRAGON.get()));
+
+    /** All six eggs; the species is stored on the stack. */
+    public static final DeferredItem<DragonEggItem> DRAGON_EGG = ITEMS.registerItem("dragon_egg",
+            p -> new DragonEggItem(ModBlocks.DRAGON_EGG.get(), p), p -> p.stacksTo(16).useBlockDescriptionPrefix());
+
+    /** Creative only: builds a whole dragon village around you, with a tamed dragon of every species. */
+    public static final DeferredItem<HavenCharterItem> HAVEN_CHARTER = ITEMS.registerItem("haven_charter", HavenCharterItem::new, p -> p.stacksTo(1));
 
     static {
         ITEMS.registerSimpleBlockItem(ModBlocks.ROOST);

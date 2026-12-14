@@ -1,0 +1,17 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "#minecraft:is_beach",
+      "#minecraft:is_river"
+    ]
+  },
+  "spawners": [
+    {
+      "type": "skyborne:dragon",
+      "count": 1,
+      "weight": 2
+    }
+  ]
+}

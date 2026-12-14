@@ -1,0 +1,76 @@
+{
+  "variants": {
+    "hatch=0,species=0": {
+      "model": "skyborne:block/dragon_egg_nightglide_0"
+    },
+    "hatch=1,species=0": {
+      "model": "skyborne:block/dragon_egg_nightglide_1"
+    },
+    "hatch=2,species=0": {
+      "model": "skyborne:block/dragon_egg_nightglide_2"
+    },
+    "hatch=3,species=0": {
+      "model": "skyborne:block/dragon_egg_nightglide_3"
+    },
+    "hatch=0,species=1": {
+      "model": "skyborne:block/dragon_egg_cinderhorn_0"
+    },
+    "hatch=1,species=1": {
+      "model": "skyborne:block/dragon_egg_cinderhorn_1"
+    },
+    "hatch=2,species=1": {
+      "model": "skyborne:block/dragon_egg_cinderhorn_2"
+    },
+    "hatch=3,species=1": {
+      "model": "skyborne:block/dragon_egg_cinderhorn_3"
+    },
+    "hatch=0,species=2": {
+      "model": "skyborne:block/dragon_egg_tidewyrm_0"
+    },
+    "hatch=1,species=2": {
+      "model": "skyborne:block/dragon_egg_tidewyrm_1"
+    },
+    "hatch=2,species=2": {
+      "model": "skyborne:block/dragon_egg_tidewyrm_2"
+    },
+    "hatch=3,species=2": {
+      "model": "skyborne:block/dragon_egg_tidewyrm_3"
+    },
+    "hatch=0,species=3": {
+      "model": "skyborne:block/dragon_egg_rimeback_0"
+    },
+    "hatch=1,species=3": {
+      "model": "skyborne:block/dragon_egg_rimeback_1"
+    },
+    "hatch=2,species=3": {
+      "model": "skyborne:block/dragon_egg_rimeback_2"
+    },
+    "hatch=3,species=3": {
+      "model": "skyborne:block/dragon_egg_rimeback_3"
+    },
+    "hatch=0,species=4": {
+      "model": "skyborne:block/dragon_egg_twinstorm_0"
+    },
+    "hatch=1,species=4": {
+      "model": "skyborne:block/dragon_egg_twinstorm_1"
+    },
+    "hatch=2,species=4": {
+      "model": "skyborne:block/dragon_egg_twinstorm_2"
+    },
+    "hatch=3,species=4": {
+      "model": "skyborne:block/dragon_egg_twinstorm_3"
+    },
+    "hatch=0,species=5": {
+      "model": "skyborne:block/dragon_egg_thornquill_0"
+    },
+    "hatch=1,species=5": {
+      "model": "skyborne:block/dragon_egg_thornquill_1"
+    },
+    "hatch=2,species=5": {
+      "model": "skyborne:block/dragon_egg_thornquill_2"
+    },
+    "hatch=3,species=5": {
+      "model": "skyborne:block/dragon_egg_thornquill_3"
+    }
+  }
+}

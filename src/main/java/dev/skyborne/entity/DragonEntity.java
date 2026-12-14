@@ -74,7 +74,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -105,9 +109,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private static final EntityDataAccessor<Boolean> DATA_RESTED = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_FED = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_SHOTS = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
-
-    /** Blasts a dragon can fire before it has to breathe again. */
-    public static final int MAX_SHOTS = 6;
+    private static final EntityDataAccessor<Integer> DATA_SPECIES = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
 
     private static final int TAME_CHANCE = 3;
 
@@ -155,7 +157,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         builder.define(DATA_HOME_TIER, 0);
         builder.define(DATA_RESTED, false);
         builder.define(DATA_FED, false);
-        builder.define(DATA_SHOTS, MAX_SHOTS);
+        builder.define(DATA_SHOTS, 6);
+        builder.define(DATA_SPECIES, 0);
     }
 
     @Override
@@ -188,6 +191,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         output.putBoolean("Fed", this.entityData.get(DATA_FED));
         output.putBoolean("SleepingAtHome", this.sleepingAtHome);
         output.putInt("Shots", this.getShots());
+        output.putString("Species", this.getSpecies().id);
         output.storeNullable("HomePos", BlockPos.CODEC, this.homePos);
     }
 
@@ -200,12 +204,57 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.entityData.set(DATA_RESTED, input.getBooleanOr("Rested", false));
         this.entityData.set(DATA_FED, input.getBooleanOr("Fed", false));
         this.sleepingAtHome = input.getBooleanOr("SleepingAtHome", false);
-        this.entityData.set(DATA_SHOTS, input.getIntOr("Shots", MAX_SHOTS));
+        String speciesId = input.getStringOr("Species", DragonSpecies.NIGHTGLIDE.id);
+        for (DragonSpecies sp : DragonSpecies.values()) {
+            if (sp.id.equals(speciesId)) this.entityData.set(DATA_SPECIES, sp.ordinal());
+        }
+        this.entityData.set(DATA_SHOTS, input.getIntOr("Shots", this.getMaxShots()));
         this.homePos = input.read("HomePos", BlockPos.CODEC).orElse(null);
         if (this.homePos != null) this.setHomeTo(this.homePos, 24);
     }
 
     // ================================================================ flight state
+
+    public DragonSpecies getSpecies() {
+        return DragonSpecies.byId(this.entityData.get(DATA_SPECIES));
+    }
+
+    /** Sets the species and its stats (health, shots). Call right after creating a dragon. */
+    public void setSpecies(DragonSpecies species) {
+        this.entityData.set(DATA_SPECIES, species.ordinal());
+        var health = this.getAttribute(Attributes.MAX_HEALTH);
+        if (health != null) health.setBaseValue(species.health);
+        this.setHealth(this.getMaxHealth());
+        this.entityData.set(DATA_SHOTS, species.shots);
+    }
+
+    public int getMaxShots() {
+        return this.getSpecies().shots;
+    }
+
+    @Override
+    protected Component getTypeName() {
+        return this.getSpecies().displayName();
+    }
+
+    @Override
+    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason reason, @Nullable SpawnGroupData data) {
+        DragonSpecies species = reason == EntitySpawnReason.NATURAL || reason == EntitySpawnReason.CHUNK_GENERATION
+                ? DragonSpecies.forBiome(level, this.blockPosition(), this.random)
+                : DragonSpecies.random(this.random);
+        this.setSpecies(species);
+        return super.finalizeSpawn(level, difficulty, reason, data);
+    }
+
+    /** Wild dragons spawn on open ground under the sky. */
+    public static boolean checkDragonSpawn(EntityType<DragonEntity> type, ServerLevelAccessor level, EntitySpawnReason reason, BlockPos pos, RandomSource random) {
+        BlockPos below = pos.below();
+        return level.getBlockState(below).isSolid() && level.canSeeSky(pos) && random.nextInt(3) == 0;
+    }
+
+    public void setDragonSaddled(boolean saddled) {
+        this.entityData.set(DATA_SADDLED, saddled);
+    }
 
     public boolean hasDragonSaddle() {
         return this.entityData.get(DATA_SADDLED);
@@ -245,7 +294,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     }
 
     public float flapPower() {
-        return 1.0F + 0.03F * this.getHomeTier();
+        return (1.0F + 0.03F * this.getHomeTier()) * this.getSpecies().speed;
     }
 
     public float groundSpeed() {
@@ -394,7 +443,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     private void breathTick(ServerLevel level) {
         if (this.blastCooldown > 0) this.blastCooldown--;
-        if (this.getShots() < MAX_SHOTS && ++this.shotRecharge >= (this.isFed() ? 40 : 60)) {
+        if (this.getShots() < this.getMaxShots() && ++this.shotRecharge >= (this.isFed() ? 40 : 60)) {
             this.shotRecharge = 0;
             this.entityData.set(DATA_SHOTS, this.getShots() + 1);
         }
@@ -424,8 +473,17 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     public boolean fireBlast(ServerLevel level, Vec3 dir) {
         if (this.getShots() <= 0 || this.blastCooldown > 0 || this.isBaby()) return false;
         Vec3 from = this.mouthPos();
-        DragonBlastEntity blast = new DragonBlastEntity(level, this, from, dir.scale(3.4));
-        level.addFreshEntity(blast);
+        DragonSpecies.Breath kind = this.getSpecies().breath;
+        if (kind == DragonSpecies.Breath.SPINES) {
+            // a fan of five spines
+            for (int i = -2; i <= 2; i++) {
+                Vec3 spread = dir.yRot(i * 0.07F).add(0, (this.random.nextFloat() - 0.5F) * 0.06F, 0).normalize();
+                level.addFreshEntity(new DragonBlastEntity(level, this, from, spread.scale(3.2), kind));
+            }
+        } else {
+            double speed = kind == DragonSpecies.Breath.LAVA ? 2.4 : kind == DragonSpecies.Breath.LIGHTNING ? 4.2 : 3.4;
+            level.addFreshEntity(new DragonBlastEntity(level, this, from, dir.scale(speed), kind));
+        }
         this.entityData.set(DATA_SHOTS, this.getShots() - 1);
         this.shotRecharge = 0;
         this.blastCooldown = 7;
@@ -752,6 +810,14 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             this.feed(player, hand, stack, 2.0F, 4.0F);
             return InteractionResult.SUCCESS;
         }
+        if (this.isFood(stack) && this.isBaby()) {
+            if (!this.level().isClientSide()) {
+                stack.consume(1, player);
+                this.ageUp(AgeableMob.getSpeedUpSecondsWhenFeeding(-this.getAge()), true);
+                this.playSound(SoundEvents.GENERIC_EAT.value(), 0.8F, 1.4F);
+            }
+            return InteractionResult.SUCCESS;
+        }
 
         // Saddled: right-click to ride, sneak + right-click to sit or stand.
         if (owner && this.hasDragonSaddle() && !this.isBaby() && !player.isSecondaryUseActive() && !this.isFood(stack)) {
@@ -811,6 +877,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         if (this.isInvulnerableTo(level, source)) return false;
+        if (this.getSpecies() == DragonSpecies.CINDERHORN && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) return false;
         Entity attacker = source.getEntity();
         if (attacker != null && this.hasPassenger(attacker)) return false;
         if (attacker instanceof Player player && this.isOwnedBy(player) && !player.isShiftKeyDown()) return false;
@@ -827,11 +894,23 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     @Override
     public @Nullable AgeableMob getBreedOffspring(ServerLevel level, AgeableMob partner) {
         DragonEntity baby = ModEntities.DRAGON.get().create(level, EntitySpawnReason.BREEDING);
-        if (baby != null && this.isTame() && this.getOwnerReference() != null) {
-            baby.setOwnerReference(this.getOwnerReference());
-            baby.setTame(true, true);
+        if (baby != null) {
+            baby.setSpecies(this.random.nextBoolean() || !(partner instanceof DragonEntity p) ? this.getSpecies() : p.getSpecies());
+            if (this.isTame() && this.getOwnerReference() != null) {
+                baby.setOwnerReference(this.getOwnerReference());
+                baby.setTame(true, true);
+            }
         }
         return baby;
+    }
+
+    /** Dragons lay an egg instead of giving birth. Keep it warm and it hatches. */
+    @Override
+    public void spawnChildFromBreeding(ServerLevel level, net.minecraft.world.entity.animal.Animal partner) {
+        DragonSpecies species = this.random.nextBoolean() || !(partner instanceof DragonEntity p) ? this.getSpecies() : p.getSpecies();
+        this.spawnAtLocation(level, dev.skyborne.block.DragonEggBlock.eggStack(species));
+        level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.5, this.getZ(), 6, 0.8, 0.4, 0.8, 0);
+        this.finalizeSpawnChildFromBreeding(level, partner, null);
     }
 
     // ================================================================ sounds

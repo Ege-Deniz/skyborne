@@ -1,0 +1,17 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "#c:is_plains",
+      "#c:is_flower_forest"
+    ]
+  },
+  "spawners": [
+    {
+      "type": "skyborne:dragon",
+      "count": 1,
+      "weight": 2
+    }
+  ]
+}

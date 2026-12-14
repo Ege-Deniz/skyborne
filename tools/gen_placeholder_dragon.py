@@ -132,6 +132,7 @@ def paint(uv, size, style):
             put(u + d // 2, v + d + yy, PUPIL)
             put(u + d + w + d // 2, v + d + yy, PUPIL)
 
+painted = []
 geo_bones = []
 for b in bones:
     entry = {"name": b["name"], "pivot": b["pivot"]}
@@ -140,7 +141,7 @@ for b in bones:
     cubes = []
     for origin, size, style in b["cubes"]:
         uv = alloc(*size)
-        paint(uv, size, style)
+        painted.append((uv, size, style))
         cubes.append({"origin": origin, "size": size, "uv": uv})
     if cubes:
         entry["cubes"] = cubes
@@ -309,7 +310,25 @@ def write_json(path, data):
 
 write_json(os.path.join(ROOT, "geckolib", "models", "entity", "dragon.geo.json"), geo)
 write_json(os.path.join(ROOT, "geckolib", "animations", "entity", "dragon.animation.json"), animations)
-write_png(os.path.join(ROOT, "textures", "entity", "dragon.png"), pixels, TEX_W, TEX_H)
+
+# One skin per species (the field guide palettes). Same model, same UV layout, different colours.
+SPECIES_PALETTES = {
+    #              scale            dark            belly            membrane         spike            eye
+    "nightglide": ((30, 36, 62),   (12, 16, 34),   (58, 66, 104),   (36, 44, 86),    (120, 132, 190), (150, 220, 70)),
+    "cinderhorn": ((120, 44, 40),  (59, 16, 32),   (214, 128, 74),  (170, 70, 46),   (255, 210, 168), (255, 200, 40)),
+    "tidewyrm":   ((18, 110, 118), (4, 52, 63),    (150, 220, 210), (30, 140, 150),  (191, 243, 238), (250, 240, 120)),
+    "rimeback":   ((150, 190, 205), (91, 111, 174), (225, 240, 240), (190, 225, 230), (255, 255, 255), (80, 170, 255)),
+    "twinstorm":  ((64, 62, 92),   (29, 27, 46),   (120, 118, 150), (91, 88, 120),   (242, 228, 107), (242, 228, 107)),
+    "thornquill": ((70, 120, 58),  (47, 93, 42),   (200, 220, 140), (120, 170, 90),  (246, 240, 194), (230, 120, 40)),
+}
+for i, (sid, pal) in enumerate(SPECIES_PALETTES.items()):
+    SCALE, SCALE_DARK, BELLY, MEMBRANE, SPIKE, EYE = pal
+    random.seed(100 + i)
+    pixels[:] = [[(0, 0, 0, 0)] * TEX_W for _ in range(TEX_H)]
+    for uv, size, style in painted:
+        paint(uv, size, style)
+    write_png(os.path.join(ROOT, "textures", "entity", f"dragon_{sid}.png"), pixels, TEX_W, TEX_H)
+SCALE, SCALE_DARK, BELLY, MEMBRANE, SPIKE, EYE = SPECIES_PALETTES["nightglide"]
 
 # Spawn egg: dark speckled egg with green spots.
 egg = [[(0, 0, 0, 0)] * 16 for _ in range(16)]

@@ -1,0 +1,600 @@
+package dev.skyborne.haven;
+
+import dev.skyborne.block.DragonEggBlock;
+import dev.skyborne.block.FeedingTroughBlock;
+import dev.skyborne.block.FishTrapBlock;
+import dev.skyborne.block.GaleRingBlock;
+import dev.skyborne.block.RoostBlockEntity;
+import dev.skyborne.block.UpdraftVentBlock;
+import dev.skyborne.entity.DragonEntity;
+import dev.skyborne.entity.DragonSpecies;
+import dev.skyborne.registry.ModBlocks;
+import dev.skyborne.registry.ModEntities;
+import dev.skyborne.registry.ModItems;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Builds a Haven: a whole Viking-style dragon village around a point, and moves in a tamed, saddled dragon of
+ * every species, each with its own stable.
+ *
+ * <pre>
+ *            N   great hall (feast tables, long hearth, hatchery, throne, supply chests)
+ *    W stables ┃ plaza (updraft vent bonfire, perch pillars)   E stables
+ *   watchtower ┃ arena (training dummies, targets)            fish pond + traps
+ *            S   palisade wall with four gates; a gale-ring course circles the sky outside it
+ * </pre>
+ *
+ * Everything is placed relative to the centre at ground level {@code y0} (the block the player stands in).
+ */
+public final class HavenBuilder {
+    public static final int RADIUS = 34;
+    private static final int CLEAR_HEIGHT = 36;
+
+    private static final DyeColor[] SPECIES_DYE = {
+            DyeColor.BLUE, DyeColor.ORANGE, DyeColor.CYAN, DyeColor.LIGHT_BLUE, DyeColor.YELLOW, DyeColor.LIME};
+    private static final String[] DRAGON_NAMES = {"Umbra", "Kettle", "Brine", "Hush", "Static", "Bramble"};
+
+    private final ServerLevel level;
+    private final BlockPos origin;
+    private final int y0;
+    private final List<BlockPos> roosts = new ArrayList<>();
+
+    private HavenBuilder(ServerLevel level, BlockPos origin) {
+        this.level = level;
+        this.origin = origin;
+        this.y0 = origin.getY();
+    }
+
+    /** Builds the whole Haven around {@code center} and gives {@code owner} a dragon of every species. */
+    public static void build(ServerLevel level, BlockPos center, Player owner) {
+        HavenBuilder b = new HavenBuilder(level, center);
+        b.terrain();
+        b.palisade();
+        b.plaza();
+        b.paths();
+        b.greatHall();
+        b.smithy();
+        DragonSpecies[] all = DragonSpecies.values();
+        for (int i = 0; i < all.length; i++) {
+            int side = i < 3 ? -1 : 1;
+            int zc = (i % 3 - 1) * 12;
+            b.stable(side, zc, all[i]);
+        }
+        b.arena();
+        b.watchtower();
+        b.fishPond();
+        b.galeRingCourse();
+        b.moveIn(owner);
+        b.villagers();
+
+        level.playSound(null, center, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.NEUTRAL, 2.0F, 1.1F);
+        level.playSound(null, center, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
+        owner.sendSystemMessage(Component.literal("✦ A Haven rises. ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal("Six dragons have moved into their stables and they are yours: ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(String.join(", ", DRAGON_NAMES)).withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(". Ride the plaza updraft, fly the ring course, and check the great hall's hatchery.").withStyle(ChatFormatting.GRAY)));
+    }
+
+    // ================================================================ helpers
+
+    private BlockPos at(int dx, int dy, int dz) {
+        return new BlockPos(this.origin.getX() + dx, this.y0 + dy, this.origin.getZ() + dz);
+    }
+
+    private void set(int dx, int dy, int dz, BlockState state) {
+        this.level.setBlock(this.at(dx, dy, dz), state, Block.UPDATE_CLIENTS);
+    }
+
+    private void set(int dx, int dy, int dz, Block block) {
+        this.set(dx, dy, dz, block.defaultBlockState());
+    }
+
+    private void fill(int x1, int y1, int z1, int x2, int y2, int z2, BlockState state) {
+        for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++)
+            for (int y = Math.min(y1, y2); y <= Math.max(y1, y2); y++)
+                for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++)
+                    this.set(x, y, z, state);
+    }
+
+    private void fill(int x1, int y1, int z1, int x2, int y2, int z2, Block block) {
+        this.fill(x1, y1, z1, x2, y2, z2, block.defaultBlockState());
+    }
+
+    /** A stable per-position pseudo random, so the same Haven always looks the same. */
+    private int hash(int x, int z) {
+        int h = x * 73856093 ^ z * 19349663;
+        h ^= h >>> 13;
+        h *= 0x5bd1e995;
+        return (h ^ h >>> 15) & 0x7fffffff;
+    }
+
+    private BlockState stoneMix(int x, int z) {
+        int h = this.hash(x, z) % 10;
+        return (h < 5 ? Blocks.STONE_BRICKS : h < 7 ? Blocks.MOSSY_STONE_BRICKS : h < 9 ? Blocks.CRACKED_STONE_BRICKS : Blocks.COBBLESTONE).defaultBlockState();
+    }
+
+    private static BlockState stairs(Block block, Direction facing) {
+        return block.defaultBlockState().setValue(StairBlock.FACING, facing);
+    }
+
+    private static BlockState log(Block block, Direction.Axis axis) {
+        return block.defaultBlockState().setValue(RotatedPillarBlock.AXIS, axis);
+    }
+
+    private void lanternPost(int x, int z) {
+        this.set(x, 0, z, Blocks.SPRUCE_FENCE);
+        this.set(x, 1, z, Blocks.SPRUCE_FENCE);
+        this.set(x, 2, z, Blocks.LANTERN);
+    }
+
+    private @Nullable ChestBlockEntity chest(int x, int y, int z, Direction facing) {
+        this.set(x, y, z, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, facing));
+        BlockEntity be = this.level.getBlockEntity(this.at(x, y, z));
+        return be instanceof ChestBlockEntity c ? c : null;
+    }
+
+    // ================================================================ terrain
+
+    /** Levels a square of land: grass on top, dirt beneath down to the old ground, open air above. */
+    private void terrain() {
+        for (int x = -RADIUS; x <= RADIUS; x++) {
+            for (int z = -RADIUS; z <= RADIUS; z++) {
+                for (int y = 0; y <= CLEAR_HEIGHT; y++) {
+                    if (!this.level.getBlockState(this.at(x, y, z)).isAir()) this.set(x, y, z, Blocks.AIR);
+                }
+                this.set(x, -1, z, Blocks.GRASS_BLOCK);
+                for (int y = -2; y >= -16; y--) {
+                    BlockState s = this.level.getBlockState(this.at(x, y, z));
+                    if (y <= -4 && s.isSolid() && s.getFluidState().isEmpty()) break;
+                    this.set(x, y, z, y >= -3 ? Blocks.DIRT : Blocks.STONE);
+                }
+            }
+        }
+    }
+
+    /** A log palisade with sharpened tops and a gate on each side. */
+    private void palisade() {
+        int r = RADIUS - 1;
+        for (int i = -r; i <= r; i++) {
+            for (int[] p : new int[][] {{i, -r}, {i, r}, {-r, i}, {r, i}}) {
+                if (Math.abs(i) <= 2) continue; // gate
+                for (int y = 0; y <= 3; y++) this.set(p[0], y, p[1], log(Blocks.SPRUCE_LOG, Direction.Axis.Y));
+                this.set(p[0], 4, p[1], (Math.abs(i) % 2 == 0 ? Blocks.SPRUCE_FENCE : Blocks.SPRUCE_SLAB).defaultBlockState());
+            }
+        }
+        for (int[] g : new int[][] {{-3, -r}, {3, -r}, {-3, r}, {3, r}, {-r, -3}, {-r, 3}, {r, -3}, {r, 3}}) {
+            for (int y = 0; y <= 5; y++) this.set(g[0], y, g[1], log(Blocks.STRIPPED_SPRUCE_LOG, Direction.Axis.Y));
+            this.set(g[0], 6, g[1], Blocks.CAMPFIRE);
+        }
+        // lintels over the gates
+        for (int i = -3; i <= 3; i++) {
+            this.set(i, 5, -r, log(Blocks.SPRUCE_LOG, Direction.Axis.X));
+            this.set(i, 5, r, log(Blocks.SPRUCE_LOG, Direction.Axis.X));
+            this.set(-r, 5, i, log(Blocks.SPRUCE_LOG, Direction.Axis.Z));
+            this.set(r, 5, i, log(Blocks.SPRUCE_LOG, Direction.Axis.Z));
+        }
+    }
+
+    // ================================================================ plaza and paths
+
+    private void plaza() {
+        for (int x = -7; x <= 7; x++)
+            for (int z = -7; z <= 7; z++)
+                if (x * x + z * z <= 50) this.set(x, -1, z, this.stoneMix(x, z));
+        // the bonfire: a campfire under an updraft vent. Fly over it and the hot air throws you upward.
+        this.fill(-1, -1, -1, 1, -1, 1, Blocks.CHISELED_STONE_BRICKS);
+        for (int[] c : new int[][] {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}}) {
+            this.set(c[0], 0, c[1], Blocks.STONE_BRICK_WALL);
+            this.set(c[0], 1, c[1], Blocks.LANTERN);
+        }
+        this.set(0, 0, 0, Blocks.CAMPFIRE);
+        this.set(0, 1, 0, ModBlocks.UPDRAFT_VENT.get().defaultBlockState().setValue(UpdraftVentBlock.LIT, true));
+        // perch pillars on the diagonals
+        for (int[] c : new int[][] {{-7, -7}, {7, -7}, {-7, 7}, {7, 7}}) {
+            for (int y = 0; y <= 5; y++) this.set(c[0], y, c[1], y == 5 ? Blocks.CHISELED_STONE_BRICKS.defaultBlockState() : this.stoneMix(c[0], c[1] + y));
+            this.set(c[0], 6, c[1], Blocks.CAMPFIRE);
+        }
+    }
+
+    private void paths() {
+        for (int d = 8; d <= RADIUS; d++) {
+            for (int w = -1; w <= 1; w++) {
+                for (int[] p : new int[][] {{w, -d}, {w, d}, {-d, w}, {d, w}}) {
+                    this.set(p[0], -1, p[1], (this.hash(p[0], p[1]) % 7 == 0 ? Blocks.GRAVEL : Blocks.DIRT_PATH).defaultBlockState());
+                }
+            }
+            // lantern posts, kept clear of the hall, arena and stables the paths run into
+            if (d == 10) {
+                this.lanternPost(3, -d);
+                this.lanternPost(-3, -d);
+                this.lanternPost(3, d);
+                this.lanternPost(-3, d);
+            }
+            if (d == 10 || d == 17) {
+                this.lanternPost(-d, 3);
+                this.lanternPost(d, 3);
+                this.lanternPost(-d, -3);
+                this.lanternPost(d, -3);
+            }
+        }
+    }
+
+    // ================================================================ great hall
+
+    /** A longhouse: feast tables, a long hearth, an egg hatchery, a throne and the supply chests. */
+    private void greatHall() {
+        int x1 = -8, x2 = 8, zs = -13, zn = -31;
+        this.fill(x1, -1, zn, x2, -1, zs, Blocks.SPRUCE_PLANKS);
+        for (int x = x1; x <= x2; x++) {
+            for (int z = zn; z <= zs; z++) {
+                boolean wall = x == x1 || x == x2 || z == zn || z == zs;
+                if (!wall) continue;
+                boolean pillar = (x == x1 || x == x2) && (z - zn) % 4 == 0 || (z == zn || z == zs) && (x % 4 == 0);
+                for (int y = 0; y <= 4; y++) {
+                    BlockState s = pillar ? log(Blocks.STRIPPED_SPRUCE_LOG, Direction.Axis.Y)
+                            : y == 0 ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.SPRUCE_PLANKS.defaultBlockState();
+                    boolean window = !pillar && (y == 2 || y == 3) && (x == x1 || x == x2) && (z - zn) % 4 == 2;
+                    this.set(x, y, z, window ? Blocks.GLASS_PANE.defaultBlockState() : s);
+                }
+            }
+        }
+        // door
+        this.fill(-1, 0, zs, 1, 2, zs, Blocks.AIR);
+        this.set(-2, 2, zs + 1, Blocks.LANTERN);
+        this.set(2, 2, zs + 1, Blocks.LANTERN);
+        // A-frame roof with overhang, gables at both ends, and carved prows
+        for (int k = 0; k <= 9; k++) {
+            int y = 5 + k, xl = -9 + k, xr = 9 - k;
+            for (int z = zn - 1; z <= zs + 1; z++) {
+                if (xl < xr) {
+                    this.set(xl, y, z, stairs(Blocks.DARK_OAK_STAIRS, Direction.EAST));
+                    this.set(xr, y, z, stairs(Blocks.DARK_OAK_STAIRS, Direction.WEST));
+                } else {
+                    this.set(0, y, z, Blocks.DARK_OAK_PLANKS);
+                }
+            }
+            for (int x = xl + 1; x < xr; x++) {
+                this.set(x, y, zn, Blocks.SPRUCE_PLANKS);
+                this.set(x, y, zs, Blocks.SPRUCE_PLANKS);
+            }
+        }
+        for (int z : new int[] {zn - 2, zn - 3, zs + 2, zs + 3}) this.set(0, 14, z, log(Blocks.DARK_OAK_LOG, Direction.Axis.Z));
+        this.set(0, 15, zn - 3, Blocks.DARK_OAK_FENCE);
+        this.set(0, 15, zs + 3, Blocks.DARK_OAK_FENCE);
+
+        // long hearth down the middle
+        this.fill(-1, -1, -27, 1, -1, -17, Blocks.STONE_BRICKS);
+        for (int z = -27; z <= -17; z++) {
+            this.set(-1, 0, z, Blocks.STONE_BRICK_SLAB);
+            this.set(1, 0, z, Blocks.STONE_BRICK_SLAB);
+        }
+        for (int z : new int[] {-26, -22, -18}) this.set(0, 0, z, Blocks.CAMPFIRE);
+        // the hatchery: an egg of four species in hay nests beside the hearth. They hatch to whoever is near.
+        int[][] nests = {{-2, -25}, {2, -25}, {-2, -19}, {2, -19}};
+        DragonSpecies[] eggs = {DragonSpecies.NIGHTGLIDE, DragonSpecies.RIMEBACK, DragonSpecies.TWINSTORM, DragonSpecies.TIDEWYRM};
+        for (int i = 0; i < nests.length; i++) {
+            this.set(nests[i][0], -1, nests[i][1], Blocks.HAY_BLOCK);
+            this.set(nests[i][0], 0, nests[i][1], ModBlocks.DRAGON_EGG.get().defaultBlockState().setValue(DragonEggBlock.SPECIES, eggs[i].ordinal()));
+        }
+        // feast tables and benches
+        for (int side : new int[] {-1, 1}) {
+            for (int z = -28; z <= -16; z++) {
+                this.set(4 * side, 0, z, Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+                this.set(3 * side, 0, z, stairs(Blocks.SPRUCE_STAIRS, side < 0 ? Direction.EAST : Direction.WEST));
+                this.set(5 * side, 0, z, stairs(Blocks.SPRUCE_STAIRS, side < 0 ? Direction.WEST : Direction.EAST));
+                if ((z + 28) % 4 == 0) this.set(4 * side, 1, z, Blocks.LANTERN);
+            }
+        }
+        // throne
+        this.fill(-2, -1, -30, 2, -1, -29, Blocks.DARK_OAK_PLANKS);
+        this.set(0, 0, -30, stairs(Blocks.DARK_OAK_STAIRS, Direction.NORTH));
+        this.set(-1, 0, -30, Blocks.GOLD_BLOCK);
+        this.set(1, 0, -30, Blocks.GOLD_BLOCK);
+        this.set(-1, 1, -30, Blocks.LANTERN);
+        this.set(1, 1, -30, Blocks.LANTERN);
+        // banners of the six species behind the throne, as wool stripes
+        for (int i = 0; i < 6; i++) {
+            int x = -6 + i * 2 + (i >= 3 ? 2 : 0);
+            for (int y = 1; y <= 3; y++) this.set(x, y, zn + 1, Blocks.WOOL.pick(SPECIES_DYE[i]));
+        }
+        // supplies
+        ChestBlockEntity c1 = this.chest(-6, 0, -29, Direction.SOUTH);
+        if (c1 != null) {
+            c1.setItem(0, new ItemStack(ModItems.DRAGON_WHISTLE.get()));
+            c1.setItem(1, new ItemStack(Items.COD, 64));
+            c1.setItem(2, new ItemStack(Items.SALMON, 64));
+            c1.setItem(3, new ItemStack(Items.TROPICAL_FISH, 32));
+            c1.setItem(4, new ItemStack(ModItems.DRAGON_SADDLE.get(), 2));
+            c1.setItem(5, new ItemStack(ModBlocks.ROOST.asItem(), 4));
+            c1.setItem(6, new ItemStack(ModBlocks.FEEDING_TROUGH.asItem(), 4));
+            c1.setItem(7, new ItemStack(ModBlocks.GALE_RING.asItem(), 16));
+            c1.setItem(8, new ItemStack(ModBlocks.UPDRAFT_VENT.asItem(), 4));
+        }
+        ChestBlockEntity c2 = this.chest(6, 0, -29, Direction.SOUTH);
+        if (c2 != null) {
+            DragonSpecies[] all = DragonSpecies.values();
+            for (int i = 0; i < all.length; i++) c2.setItem(i, DragonEggBlock.eggStack(all[i]));
+            c2.setItem(9, new ItemStack(Items.CAMPFIRE, 8));
+            c2.setItem(10, new ItemStack(Items.HAY_BLOCK, 32));
+            c2.setItem(11, new ItemStack(Items.GOLD_BLOCK, 8));
+        }
+    }
+
+    /** The saddle-maker's lean-to off the plaza. */
+    private void smithy() {
+        int xa = 11, xb = 16, za = -12, zb = -7;
+        this.fill(xa, -1, za, xb, -1, zb, Blocks.COBBLESTONE);
+        for (int[] p : new int[][] {{xa, za}, {xb, za}, {xa, zb}, {xb, zb}}) {
+            for (int y = 0; y <= 3; y++) this.set(p[0], y, p[1], log(Blocks.STRIPPED_SPRUCE_LOG, Direction.Axis.Y));
+        }
+        this.fill(xa, 4, za, xb, 4, zb, Blocks.SPRUCE_SLAB);
+        this.fill(xa + 1, 0, za, xb - 1, 2, za, Blocks.SPRUCE_PLANKS);
+        this.set(xa + 1, 0, za + 1, Blocks.ANVIL);
+        this.set(xa + 2, 0, za + 1, Blocks.SMITHING_TABLE);
+        this.set(xa + 3, 0, za + 1, Blocks.BLAST_FURNACE);
+        this.set(xa + 4, 0, za + 1, Blocks.GRINDSTONE);
+        this.set(xb - 1, 0, zb - 1, Blocks.BARREL);
+        this.set(xa + 1, 3, za + 1, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        ChestBlockEntity c = this.chest(xa + 2, 0, zb - 1, Direction.NORTH);
+        if (c != null) {
+            c.setItem(0, new ItemStack(Items.LEATHER, 32));
+            c.setItem(1, new ItemStack(Items.IRON_INGOT, 32));
+            c.setItem(2, new ItemStack(Items.STRING, 16));
+            c.setItem(3, new ItemStack(ModItems.DRAGON_SADDLE.get(), 1));
+        }
+    }
+
+    // ================================================================ stables
+
+    /**
+     * One stable, open toward the plaza and open to the sky over the roost so the dragon can launch straight up.
+     * Hay bedding, warm campfires, a gold-and-diamond hoard and a full feeding trough: it scores as a top-tier aerie.
+     *
+     * @param side -1 for the west row, 1 for the east row
+     * @param zc   the stable's centre on the z axis
+     */
+    private void stable(int side, int zc, DragonSpecies species) {
+        Block dye = Blocks.WOOL.pick(SPECIES_DYE[species.ordinal()]);
+        int back = 31 * side, front = 19 * side;
+        // floor
+        for (int l = 19; l <= 31; l++) {
+            for (int z = zc - 5; z <= zc + 5; z++) {
+                int x = l * side;
+                this.set(x, -1, z, (this.hash(x, z) % 3 == 0 ? Blocks.PODZOL : Blocks.COARSE_DIRT).defaultBlockState());
+            }
+        }
+        // low side walls: stone footing and a fence rail, low enough not to block the dragon's take-off
+        for (int l = 19; l <= 31; l++) {
+            int x = l * side;
+            for (int z : new int[] {zc - 5, zc + 5}) {
+                this.set(x, 0, z, this.stoneMix(x, z));
+                this.set(x, 1, z, Blocks.SPRUCE_FENCE);
+            }
+        }
+        this.set(front, 2, zc - 5, Blocks.LANTERN);
+        this.set(front, 2, zc + 5, Blocks.LANTERN);
+        // tall back wall with the species' colours
+        for (int z = zc - 5; z <= zc + 5; z++) {
+            boolean pillar = (z - zc) % 5 == 0;
+            for (int y = 0; y <= 5; y++) {
+                BlockState s = pillar ? log(Blocks.STRIPPED_SPRUCE_LOG, Direction.Axis.Y)
+                        : y == 0 ? this.stoneMix(back, z) : Blocks.SPRUCE_PLANKS.defaultBlockState();
+                this.set(back, y, z, s);
+            }
+            this.set(back, 6, z, dye);
+        }
+        for (int y = 1; y <= 4; y++) {
+            this.set(back, y, zc - 2, dye);
+            this.set(back, y, zc + 2, dye);
+        }
+        // lean-to canopy over the bedding at the back
+        for (int l = 28; l <= 30; l++) {
+            for (int z = zc - 5; z <= zc + 5; z++) this.set(l * side, 5, z, Blocks.SPRUCE_SLAB);
+        }
+        for (int z : new int[] {zc - 4, zc + 4}) {
+            for (int y = 2; y <= 4; y++) this.set(28 * side, y, z, Blocks.SPRUCE_FENCE);
+        }
+        // hay bedding
+        for (int l = 29; l <= 30; l++) {
+            for (int dz = 1; dz <= 3; dz++) {
+                this.set(l * side, 0, zc - dz, Blocks.HAY_BLOCK);
+                this.set(l * side, 0, zc + dz, Blocks.HAY_BLOCK);
+            }
+        }
+        this.set(30 * side, 1, zc - 2, Blocks.HAY_BLOCK);
+        this.set(30 * side, 1, zc + 2, Blocks.HAY_BLOCK);
+        // hoard in the corners and the middle
+        for (int z : new int[] {zc - 4, zc + 4}) {
+            this.set(30 * side, 0, z, Blocks.GOLD_BLOCK);
+            this.set(29 * side, 0, z, Blocks.GOLD_BLOCK);
+        }
+        this.set(30 * side, 0, zc, Blocks.GOLD_BLOCK);
+        this.set(30 * side, 1, zc, Blocks.DIAMOND_BLOCK);
+        // warmth
+        for (int z : new int[] {zc - 3, zc + 3}) this.set(27 * side, 0, z, Blocks.CAMPFIRE);
+        this.set(28 * side, 0, zc, Blocks.CAMPFIRE);
+        // food
+        this.set(25 * side, 0, zc + 2, ModBlocks.FEEDING_TROUGH.get().defaultBlockState().setValue(FeedingTroughBlock.FOOD, FeedingTroughBlock.MAX_FOOD));
+        this.set(25 * side, 0, zc - 2, ModBlocks.FEEDING_TROUGH.get().defaultBlockState().setValue(FeedingTroughBlock.FOOD, FeedingTroughBlock.MAX_FOOD));
+        // the roost, out under the open sky
+        int rx = 26 * side;
+        this.set(rx, 0, zc, ModBlocks.ROOST.get());
+        this.roosts.add(this.at(rx, 0, zc));
+    }
+
+    // ================================================================ arena
+
+    /** A walled training ring with targets and straw dummies to breathe fire at. */
+    private void arena() {
+        int xa = -11, xb = 11, za = 15, zb = 31;
+        for (int x = xa; x <= xb; x++) {
+            for (int z = za; z <= zb; z++) {
+                this.set(x, -1, z, (this.hash(x, z) % 4 == 0 ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState());
+                boolean edge = x == xa || x == xb || z == za || z == zb;
+                if (!edge || z == za && Math.abs(x) <= 2) continue;
+                for (int y = 0; y <= 2; y++) this.set(x, y, z, this.stoneMix(x, z + y));
+                this.set(x, 3, z, (x + z) % 2 == 0 ? Blocks.IRON_BARS : Blocks.STONE_BRICK_WALL);
+            }
+        }
+        for (int[] c : new int[][] {{xa, za}, {xb, za}, {xa, zb}, {xb, zb}, {-3, za}, {3, za}}) {
+            this.set(c[0], 3, c[1], Blocks.CHISELED_STONE_BRICKS);
+            this.set(c[0], 4, c[1], Blocks.CAMPFIRE);
+        }
+        for (int[] t : new int[][] {{-7, 27}, {0, 29}, {7, 27}}) {
+            this.set(t[0], 0, t[1], Blocks.HAY_BLOCK);
+            this.set(t[0], 1, t[1], Blocks.TARGET);
+        }
+        for (int[] d : new int[][] {{-6, 21}, {-2, 24}, {2, 24}, {6, 21}}) {
+            ArmorStand stand = EntityTypes.ARMOR_STAND.create(this.level, EntitySpawnReason.STRUCTURE);
+            if (stand == null) continue;
+            BlockPos p = this.at(d[0], 0, d[1]);
+            stand.snapTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 180F, 0F);
+            stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
+            stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+            this.level.addFreshEntity(stand);
+        }
+    }
+
+    // ================================================================ watchtower
+
+    /** A lookout with a ladder inside, and a bonfire-and-vent on top to throw you into the sky. */
+    private void watchtower() {
+        int xa = -29, xb = -25, za = 22, zb = 26, top = 16;
+        for (int x = xa; x <= xb; x++) {
+            for (int z = za; z <= zb; z++) {
+                boolean wall = x == xa || x == xb || z == za || z == zb;
+                boolean corner = (x == xa || x == xb) && (z == za || z == zb);
+                for (int y = 0; y < top; y++) {
+                    if (corner) this.set(x, y, z, log(Blocks.SPRUCE_LOG, Direction.Axis.Y));
+                    else if (wall) this.set(x, y, z, y < 4 ? this.stoneMix(x, z + y) : Blocks.SPRUCE_PLANKS.defaultBlockState());
+                }
+            }
+        }
+        this.fill(-27, 0, zb, -27, 1, zb, Blocks.AIR); // doorway facing the plaza side
+        for (int y = 0; y < top; y++) this.set(-27, y, za + 1, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH));
+        // platform with overhang and railing
+        for (int x = xa - 1; x <= xb + 1; x++) {
+            for (int z = za - 1; z <= zb + 1; z++) {
+                if (x == -27 && z == za + 1) continue; // ladder hole
+                this.set(x, top, z, Blocks.SPRUCE_PLANKS);
+                boolean edge = x == xa - 1 || x == xb + 1 || z == za - 1 || z == zb + 1;
+                if (edge) this.set(x, top + 1, z, Blocks.SPRUCE_FENCE);
+            }
+        }
+        for (int[] c : new int[][] {{xa - 1, za - 1}, {xb + 1, za - 1}, {xa - 1, zb + 1}, {xb + 1, zb + 1}}) {
+            this.set(c[0], top + 2, c[1], Blocks.LANTERN);
+        }
+        this.set(-27, top + 1, 25, Blocks.CAMPFIRE);
+        this.set(-27, top + 2, 25, ModBlocks.UPDRAFT_VENT.get().defaultBlockState().setValue(UpdraftVentBlock.LIT, true));
+    }
+
+    // ================================================================ fish pond
+
+    /** A pond with fish traps that keep the troughs on its bank stocked, and a little pier. */
+    private void fishPond() {
+        int cx = 24, cz = 26;
+        for (int x = cx - 7; x <= cx + 7; x++) {
+            for (int z = cz - 5; z <= cz + 5; z++) {
+                float e = ((x - cx) * (x - cx)) / 49F + ((z - cz) * (z - cz)) / 25F;
+                if (e <= 1.0F) {
+                    this.set(x, -3, z, (this.hash(x, z) % 3 == 0 ? Blocks.CLAY : Blocks.SAND).defaultBlockState());
+                    this.set(x, -2, z, Blocks.WATER);
+                    this.set(x, -1, z, Blocks.WATER);
+                    if (this.hash(z, x) % 17 == 0) this.set(x, 0, z, Blocks.LILY_PAD);
+                } else if (e <= 1.5F) {
+                    this.set(x, -1, z, Blocks.SAND);
+                }
+            }
+        }
+        // three traps along the north shore, each feeding the trough on the bank above it
+        for (int x : new int[] {cx - 3, cx, cx + 3}) {
+            this.set(x, -1, cz - 3, ModBlocks.FISH_TRAP.get().defaultBlockState().setValue(FishTrapBlock.WATERLOGGED, true));
+            this.set(x, 0, cz - 4, ModBlocks.FEEDING_TROUGH.get().defaultBlockState().setValue(FeedingTroughBlock.FOOD, 4));
+        }
+        // pier
+        for (int z = cz + 1; z <= cz + 7; z++) {
+            this.set(cx - 5, 0, z, Blocks.SPRUCE_SLAB);
+            if (z == cz + 1) this.lanternPost(cx - 6, z);
+        }
+    }
+
+    // ================================================================ sky
+
+    /** Twelve gale rings in a rising loop around the village, set to be flown counter-clockwise. */
+    private void galeRingCourse() {
+        int n = 12, r = RADIUS + 10;
+        for (int i = 0; i < n; i++) {
+            double a = i * Math.PI * 2 / n;
+            int x = Mth.floor(Math.cos(a) * r), z = Mth.floor(Math.sin(a) * r);
+            int y = 22 + (int) Math.round(Math.sin(a * 2) * 5);
+            while (y < 60 && !this.level.getBlockState(this.at(x, y, z)).isAir()) y++;
+            Direction facing = Direction.getApproximateNearest(-Math.sin(a), 0, Math.cos(a));
+            this.set(x, y, z, ModBlocks.GALE_RING.get().defaultBlockState().setValue(GaleRingBlock.FACING, facing));
+        }
+    }
+
+    // ================================================================ residents
+
+    private void moveIn(Player owner) {
+        DragonSpecies[] all = DragonSpecies.values();
+        for (int i = 0; i < this.roosts.size() && i < all.length; i++) {
+            BlockPos roostPos = this.roosts.get(i);
+            DragonEntity dragon = ModEntities.DRAGON.get().create(this.level, EntitySpawnReason.COMMAND);
+            if (dragon == null) continue;
+            dragon.setSpecies(all[i]);
+            dragon.snapTo(roostPos.getX() + 0.5, roostPos.getY() + 1, roostPos.getZ() + 0.5, roostPos.getX() < this.origin.getX() ? -90F : 90F, 0F);
+            dragon.tame(owner);
+            dragon.setDragonSaddled(true);
+            dragon.setCustomName(Component.literal(DRAGON_NAMES[i]));
+            dragon.setPersistenceRequired();
+            this.level.addFreshEntity(dragon);
+            if (this.level.getBlockEntity(roostPos) instanceof RoostBlockEntity roost) {
+                roost.setDragon(dragon.getUUID());
+                dragon.setDragonHome(roostPos, roost.rescan().tier());
+            }
+            this.level.sendParticles(ParticleTypes.CLOUD, dragon.getX(), dragon.getY() + 1, dragon.getZ(), 30, 1.2, 0.8, 1.2, 0.05);
+        }
+    }
+
+    private void villagers() {
+        for (int[] p : new int[][] {{-6, -22}, {6, -22}, {0, -15}, {13, -5}}) {
+            Villager v = EntityTypes.VILLAGER.create(this.level, EntitySpawnReason.STRUCTURE);
+            if (v == null) continue;
+            BlockPos pos = this.at(p[0], 0, p[1]);
+            v.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0F, 0F);
+            v.setPersistenceRequired();
+            this.level.addFreshEntity(v);
+        }
+    }
+}

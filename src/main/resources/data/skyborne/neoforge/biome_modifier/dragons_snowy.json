@@ -1,0 +1,11 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#c:is_snowy",
+  "spawners": [
+    {
+      "type": "skyborne:dragon",
+      "count": 1,
+      "weight": 3
+    }
+  ]
+}

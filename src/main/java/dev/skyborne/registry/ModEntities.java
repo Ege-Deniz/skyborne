@@ -28,5 +28,12 @@ public final class ModEntities {
         event.put(DRAGON.get(), DragonEntity.createAttributes().build());
     }
 
+    @SubscribeEvent
+    static void registerSpawns(net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent event) {
+        event.register(DRAGON.get(), net.minecraft.world.entity.SpawnPlacementTypes.ON_GROUND,
+                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, DragonEntity::checkDragonSpawn,
+                net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent.Operation.REPLACE);
+    }
+
     private ModEntities() {}
 }

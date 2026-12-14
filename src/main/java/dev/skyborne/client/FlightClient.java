@@ -207,8 +207,9 @@ public final class FlightClient {
 
         // breath: one pip per shot
         int shots = d.getShots();
-        int px0 = cx - DragonEntity.MAX_SHOTS * 4;
-        for (int i = 0; i < DragonEntity.MAX_SHOTS; i++) {
+        int max = d.getMaxShots();
+        int px0 = cx - max * 4;
+        for (int i = 0; i < max; i++) {
             int x = px0 + i * 8;
             g.fill(x, y + 6, x + 5, y + 9, i < shots ? 0xFF7FD7FF : 0x50000000);
         }

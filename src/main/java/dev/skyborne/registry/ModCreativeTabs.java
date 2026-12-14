@@ -1,6 +1,8 @@
 package dev.skyborne.registry;
 
 import dev.skyborne.Skyborne;
+import dev.skyborne.block.DragonEggBlock;
+import dev.skyborne.entity.DragonSpecies;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -15,7 +17,12 @@ public final class ModCreativeTabs {
             .title(Component.translatable("itemGroup.skyborne"))
             .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
             .icon(() -> ModItems.DRAGON_WHISTLE.get().getDefaultInstance())
-            .displayItems((params, output) -> ModItems.ITEMS.getEntries().forEach(item -> output.accept(item.get())))
+            .displayItems((params, output) -> {
+                ModItems.ITEMS.getEntries().forEach(item -> {
+                    if (item.get() != ModItems.DRAGON_EGG.get()) output.accept(item.get());
+                });
+                for (DragonSpecies species : DragonSpecies.values()) output.accept(DragonEggBlock.eggStack(species));
+            })
             .build());
 
     private ModCreativeTabs() {}

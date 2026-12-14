@@ -1,6 +1,7 @@
 package dev.skyborne.registry;
 
 import dev.skyborne.Skyborne;
+import dev.skyborne.block.DragonEggBlock;
 import dev.skyborne.block.FeedingTroughBlock;
 import dev.skyborne.block.FishTrapBlock;
 import dev.skyborne.block.GaleRingBlock;
@@ -26,6 +27,9 @@ public final class ModBlocks {
                     .lightLevel(s -> s.getValue(UpdraftVentBlock.LIT) ? 9 : 0));
     public static final DeferredBlock<GaleRingBlock> GALE_RING = BLOCKS.registerBlock("gale_ring", GaleRingBlock::new,
             p -> p.mapColor(MapColor.QUARTZ).strength(1.5F).sound(SoundType.AMETHYST).noCollision().noOcclusion().lightLevel(s -> 12));
+
+    public static final DeferredBlock<DragonEggBlock> DRAGON_EGG = BLOCKS.registerBlock("dragon_egg", DragonEggBlock::new,
+            p -> p.mapColor(MapColor.COLOR_BLACK).strength(1.0F).sound(SoundType.METAL).noOcclusion());
 
     private ModBlocks() {}
 }

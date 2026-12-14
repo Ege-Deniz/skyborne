@@ -43,22 +43,22 @@ There are a lot of dragon mods. Players keep telling the same three stories abou
 
 ## Field guide
 
-Six species on the drawing board. Every one has its own sky, its own weather and its own way of moving.
+Six species, all in the game. Each has its own colours, size, speed, handling, breath and home biomes.
 
 <p align="center">
   <img src="docs/art/field-guide.png" alt="Six collectible species cards: Nightglide, Cinderhorn, Tidewyrm, Rimeback, Twinstorm, Thornquill" width="100%">
 </p>
 
-| No. | Species | Class | Breath | Skill | Hatches in |
+| No. | Species | Flies | Breath (in game) | Shots | Found in |
 |---|---|---|---|---|---|
-| 01 | **Nightglide** | Shadow | Plasma bolt | Stealth dive | Night cliffs |
-| 02 | **Cinderhorn** | Boulder | Lava spit | Ground slam | Volcano rims |
-| 03 | **Tidewyrm** | Tidal | Scalding jet | Deep dive | Open ocean |
-| 04 | **Rimeback** | Frost | Ice path | Endless glide | Snow peaks |
-| 05 | **Twinstorm** | Storm | Lightning arc | Cloud dash | Thunderheads |
-| 06 | **Thornquill** | Spike | Spine volley | Spin shield | Meadow hills |
+| 01 | **Nightglide** | fastest, nimblest | plasma bolt that bursts on impact | 6 | forests, hills |
+| 02 | **Cinderhorn** | slow, heavy, tough (64 hp) | lava spit: the biggest blast, sets enemies alight. Immune to fire | 4 | badlands, savanna |
+| 03 | **Tidewyrm** | balanced | scalding steam: a hard shove, and it puts out fires | 6 | beaches, rivers |
+| 04 | **Rimeback** | steady glider | frost: slows and freezes enemies, ices over water for a moment | 5 | snowy biomes |
+| 05 | **Twinstorm** | fast | lightning that arcs to up to four enemies | 5 | mountains, windswept hills |
+| 06 | **Thornquill** | small, quick | a fan of five spines | 8 | plains, flower forests |
 
-> Species are concepts for now. Names and stats will change as they get built.
+Stats and skills (stealth dive, ground slam and the rest) will keep changing as the species get built out.
 
 ## Flight plan
 
@@ -73,10 +73,10 @@ Six species on the drawing board. Every one has its own sky, its own weather and
 | ■ | **02 Flight + Aerie** | Physics flight, stamina, thermals, gale rings, formation flying; roosts that score your build and make your dragon stronger |
 | ◆ | **03 Bond** | Trust meter, commands, the whistle (whistle done) |
 | ◆ | **04 Breath** | Fire blasts with limited shots and flock volleys (done); charged breath and dogfights next |
-| □ | **05 Life cycle** | Eggs, growth stages, genetics |
+| ◆ | **05 Life cycle** | Eggs that hatch near warmth, babies you feed up (done); growth stages, genetics next |
 | □ | **06 Real art** | Hand-made Blockbench model and animations |
-| □ | **07 Species** | The field guide comes to life |
-| □ | **08 World** | Nests, the academy, wild flocks |
+| ◆ | **07 Species** | All six species with their own skins, stats and breath (done); species skills next |
+| ◆ | **08 World** | Wild dragons by biome, the Haven village (done); nests in the wild, wild flocks next |
 | □ | **09 Ace + polish** | Advanced flight, sound, particles |
 
 ## What works today
@@ -111,6 +111,20 @@ It's built for feel, not realism. The nose follows your view on a spring that ne
 - **Dragon Whistle:** calls your dragons to you from 128 blocks away. Sneak to send them home instead.
 - **Your flock:** take off on one dragon (or with an elytra) and your other dragons form up on your wings in a V.
 
+**Eggs.** Dragons lay an egg when they breed. Place it with something hot within two blocks (a lit campfire, fire, lava or magma) and it rocks, cracks and hatches into a baby of its species, tamed to whoever is closest. Right-click an egg to see how close it is. Feed a baby fish to grow it up faster.
+
+**The Haven.** Run `/skyborne haven` (or sneak-right-click with a **Haven Charter** in creative) and a whole dragon village rises around you. It levels a square 69 blocks wide, so pick open ground. You get:
+
+- six stables, one per species, each with a top-tier roost under open sky, hay, warm campfires, a gold hoard and full troughs, and a tamed, saddled dragon already living in it: Umbra, Kettle, Brine, Hush, Static and Bramble
+- a great hall with feast tables, a long hearth, a throne, supply chests and a hatchery of eggs warming by the fire
+- a plaza with a bonfire updraft that throws you into the sky, and perch pillars
+- an arena with targets and straw dummies to practise your breath on
+- a watchtower with a second updraft on top
+- a fish pond whose traps keep the troughs on its bank stocked
+- a saddle-maker's smithy, a log palisade with four gates, and a ring of gale rings circling the sky for laps
+
+`/skyborne dragon <species>` gives you a single tamed, saddled dragon of any species.
+
 The current model is a placeholder; Phase 6 replaces it.
 
 ## Run it
@@ -135,14 +149,17 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@25
 
 ```
 src/main/java/dev/skyborne/
-  entity/      DragonEntity: AI, taming, breeding, animation states
+  entity/      DragonEntity: AI, taming, breeding, animation states; DragonSpecies; the breath projectile
+  haven/       HavenBuilder: the village generator behind /skyborne haven
   client/      GeckoLib renderer
   registry/    entities, items, creative tab, tags
   config/      server-synced settings (griefing is off by default)
 src/main/resources/assets/skyborne/
   geckolib/    model and animations
 tools/
-  gen_placeholder_dragon.py   writes the placeholder model, texture and animations
+  gen_placeholder_dragon.py   writes the placeholder model, the six species skins and the animations
+  gen_aerie_assets.py         writes the aerie blocks' textures, models, recipes and loot
+  gen_species_assets.py       writes the eggs, the Haven Charter, wild spawn rules and species names
   art/                        writes every image in this README
 docs/
   DESIGN.md    research, pillars and the full plan

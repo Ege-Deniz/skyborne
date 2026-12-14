@@ -10,6 +10,7 @@ import com.mojang.math.Axis;
 
 import dev.skyborne.Skyborne;
 import dev.skyborne.entity.DragonEntity;
+import dev.skyborne.entity.DragonSpecies;
 import dev.skyborne.flight.FlightState;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -24,9 +25,22 @@ import net.minecraft.util.Mth;
 public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> extends GeoEntityRenderer<DragonEntity, R> {
     private static final DataTicket<Float> PITCH = DataTicket.create("skyborne_pitch", Float.class);
     private static final DataTicket<Float> ROLL = DataTicket.create("skyborne_roll", Float.class);
+    private static final DataTicket<Integer> SPECIES = DataTicket.create("skyborne_species", Integer.class);
+    private static final Identifier[] TEXTURES = new Identifier[DragonSpecies.values().length];
+    static {
+        for (DragonSpecies sp : DragonSpecies.values()) {
+            TEXTURES[sp.ordinal()] = Identifier.fromNamespaceAndPath(Skyborne.MODID, "textures/entity/dragon_" + sp.id + ".png");
+        }
+    }
 
     public DragonRenderer(EntityRendererProvider.Context context) {
-        super(context, new DefaultedEntityGeoModel<DragonEntity>(Identifier.fromNamespaceAndPath(Skyborne.MODID, "dragon")));
+        super(context, new DefaultedEntityGeoModel<DragonEntity>(Identifier.fromNamespaceAndPath(Skyborne.MODID, "dragon")) {
+            // one model, six skins: pick the species' texture
+            @Override
+            public Identifier getTextureResource(GeoRenderState state) {
+                return TEXTURES[Math.floorMod(state.getOrDefaultGeckolibData(SPECIES, 0), TEXTURES.length)];
+            }
+        });
         this.shadowRadius = 0.9F;
     }
 
@@ -34,8 +48,15 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
     public void extractRenderState(DragonEntity dragon, R state, float partialTick) {
         super.extractRenderState(dragon, state, partialTick);
         FlightState f = dragon.flight;
+        state.addGeckolibData(SPECIES, dragon.getSpecies().ordinal());
         state.addGeckolibData(PITCH, Mth.lerp(partialTick, f.visualPitchO, f.visualPitch));
         state.addGeckolibData(ROLL, Mth.lerp(partialTick, f.bankO, f.bank) + Mth.lerp(partialTick, f.barrelO, f.barrel));
+    }
+
+    @Override
+    public void scaleModelForRender(RenderPassInfo<R> info, float widthScale, float heightScale) {
+        float s = DragonSpecies.byId(info.getOrDefaultGeckolibData(SPECIES, 0)).scale;
+        super.scaleModelForRender(info, widthScale * s, heightScale * s);
     }
 
     @Override
