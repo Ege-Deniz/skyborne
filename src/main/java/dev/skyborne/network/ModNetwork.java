@@ -1,0 +1,33 @@
+package dev.skyborne.network;
+
+import dev.skyborne.Skyborne;
+import dev.skyborne.entity.DragonEntity;
+import dev.skyborne.flight.FlightPhysics;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+@EventBusSubscriber(modid = Skyborne.MODID)
+public final class ModNetwork {
+    @SubscribeEvent
+    static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToServer(RiderStatePayload.TYPE, RiderStatePayload.CODEC, RiderStatePayload::handle);
+    }
+
+    /**
+     * Sneak is "dive" while flying, so it must not throw you off a dragon high in the air.
+     * You can still get off once you are near the ground.
+     */
+    @SubscribeEvent
+    static void onDismount(EntityMountEvent event) {
+        if (event.isDismounting() && event.getEntityBeingMounted() instanceof DragonEntity dragon && event.getEntityMounting() instanceof Player player
+                && player.isAlive() && dragon.isAlive() && player.isShiftKeyDown() && dragon.isFlyingNow()
+                && FlightPhysics.gapBelow(dragon.level(), dragon.position(), 4) > 3) {
+            event.setCanceled(true);
+        }
+    }
+
+    private ModNetwork() {}
+}

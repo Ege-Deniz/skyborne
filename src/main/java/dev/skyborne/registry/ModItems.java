@@ -1,6 +1,7 @@
 package dev.skyborne.registry;
 
 import dev.skyborne.Skyborne;
+import dev.skyborne.item.DragonWhistleItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -9,11 +10,22 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Skyborne.MODID);
 
-    /** Calls your bonded dragon to you. Placeholder for now: the calling logic comes in the Bond phase. */
-    public static final DeferredItem<Item> DRAGON_WHISTLE = ITEMS.registerSimpleItem("dragon_whistle", p -> p.stacksTo(1));
+    /** Right-click: your dragons fly to you. Sneak + right-click: they fly home to their roosts. */
+    public static final DeferredItem<DragonWhistleItem> DRAGON_WHISTLE = ITEMS.registerItem("dragon_whistle", DragonWhistleItem::new, p -> p.stacksTo(1));
+
+    /** Use on a tamed adult dragon so you can ride it. Shears take it off again. */
+    public static final DeferredItem<Item> DRAGON_SADDLE = ITEMS.registerSimpleItem("dragon_saddle", p -> p.stacksTo(1));
 
     public static final DeferredItem<SpawnEggItem> DRAGON_SPAWN_EGG = ITEMS.registerItem("dragon_spawn_egg",
             SpawnEggItem::new, p -> p.spawnEgg(ModEntities.DRAGON.get()));
+
+    static {
+        ITEMS.registerSimpleBlockItem(ModBlocks.ROOST);
+        ITEMS.registerSimpleBlockItem(ModBlocks.FEEDING_TROUGH);
+        ITEMS.registerSimpleBlockItem(ModBlocks.FISH_TRAP);
+        ITEMS.registerSimpleBlockItem(ModBlocks.UPDRAFT_VENT);
+        ITEMS.registerSimpleBlockItem(ModBlocks.GALE_RING);
+    }
 
     private ModItems() {}
 }

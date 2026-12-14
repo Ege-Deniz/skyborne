@@ -6,5 +6,18 @@
   "skyborne.configuration.title": "Skyborne Dragons Settings",
   "skyborne.configuration.section.skyborne.synced.toml": "Skyborne Dragons Settings",
   "skyborne.configuration.section.skyborne.synced.toml.title": "Skyborne Dragons Settings",
-  "skyborne.configuration.dragonGriefing": "Dragon Griefing"
+  "skyborne.configuration.dragonGriefing": "Dragon Griefing",
+  "item.skyborne.dragon_saddle": "Dragon Saddle",
+  "block.skyborne.roost": "Roost",
+  "block.skyborne.feeding_trough": "Feeding Trough",
+  "block.skyborne.fish_trap": "Fish Trap",
+  "block.skyborne.updraft_vent": "Updraft Vent",
+  "block.skyborne.gale_ring": "Gale Ring",
+  "key.category.skyborne.flight": "Skyborne Flight",
+  "skyborne.configuration.section.skyborne.client.toml": "Flight Feel",
+  "skyborne.configuration.section.skyborne.client.toml.title": "Flight Feel",
+  "skyborne.configuration.cameraRoll": "Camera Lean in Turns",
+  "skyborne.configuration.speedFov": "Speed Widens View",
+  "skyborne.configuration.cameraShake": "Camera Shake",
+  "skyborne.configuration.flightHud": "Flight HUD"
 }

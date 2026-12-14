@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SXS",
+    "XKX",
+    "SXS"
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "X": "minecraft:string",
+    "K": "minecraft:dried_kelp"
+  },
+  "result": {
+    "id": "skyborne:fish_trap",
+    "count": 1
+  }
+}

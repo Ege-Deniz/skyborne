@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BBB",
+    "CCC"
+  ],
+  "key": {
+    "B": "minecraft:iron_bars",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "skyborne:updraft_vent",
+    "count": 1
+  }
+}

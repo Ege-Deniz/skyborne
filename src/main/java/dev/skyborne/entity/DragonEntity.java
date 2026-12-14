@@ -1,5 +1,8 @@
 package dev.skyborne.entity;
 
+import java.util.List;
+import java.util.UUID;
+
 import org.jspecify.annotations.Nullable;
 
 import com.geckolib.animatable.GeoEntity;
@@ -11,16 +14,36 @@ import com.geckolib.animation.object.PlayState;
 import com.geckolib.animation.state.AnimationTest;
 import com.geckolib.util.GeckoLibUtil;
 
+import dev.skyborne.block.FeedingTroughBlock;
+import dev.skyborne.block.RoostBlock;
+import dev.skyborne.block.RoostBlockEntity;
+import dev.skyborne.flight.FlightInput;
+import dev.skyborne.flight.FlightPhysics;
+import dev.skyborne.flight.FlightPose;
+import dev.skyborne.flight.FlightState;
 import dev.skyborne.registry.ModEntities;
+import dev.skyborne.registry.ModItems;
 import dev.skyborne.registry.ModTags;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -42,25 +65,60 @@ import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * The first Skyborne dragon. Phase 1: walks, follows its owner, sits on command, defends its owner.
- * Flight, the trust meter and breath attacks come in later phases.
+ * A Skyborne dragon.
+ *
+ * On the ground it is a loyal pet: follows, sits, defends you, breeds. Saddle it and it becomes a mount with the
+ * flight model in {@link FlightPhysics}. Give it a roost and it gets a life: it flies home at dusk, sleeps, eats from
+ * the trough in the morning, and the better its aerie the stronger it flies. Whistle and it comes; take off on another
+ * dragon (or with an elytra) and your flock forms up on your wings.
  */
 public class DragonEntity extends TamableAnimal implements GeoEntity {
+    // ---- animations
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.dragon.idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.dragon.walk");
     private static final RawAnimation SIT = RawAnimation.begin().thenLoop("animation.dragon.sit");
+    private static final RawAnimation FLY = RawAnimation.begin().thenLoop("animation.dragon.fly");
+    private static final RawAnimation GLIDE = RawAnimation.begin().thenLoop("animation.dragon.glide");
+    private static final RawAnimation DIVE = RawAnimation.begin().thenLoop("animation.dragon.dive");
+    private static final RawAnimation HOVER = RawAnimation.begin().thenLoop("animation.dragon.hover");
 
-    /** Chance (1 in N) that a fish wins over a wild dragon. Replaced by the trust meter in phase 3. */
+    // ---- synced state
+    private static final EntityDataAccessor<Boolean> DATA_SADDLED = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_FLYING = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Integer> DATA_HOME_TIER = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_RESTED = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_FED = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
+
     private static final int TAME_CHANCE = 3;
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
+    public final FlightState flight = new FlightState();
+    private boolean flightInitialised;
+
+    // ---- server-side mind
+    private enum Mode { NONE, CALLED, HOME, FORMATION }
+    private Mode mode = Mode.NONE;
+    private int modeTimer;
+    private @Nullable UUID callerId;
+    private @Nullable Vec3 flightTarget;
+    private @Nullable Entity formationLeader;
+    private int formationSlot;
+    private @Nullable BlockPos homePos;
+    private boolean sleepingAtHome;
+    private int mindTimer;
 
     public DragonEntity(EntityType<? extends DragonEntity> type, Level level) {
         super(type, level);
@@ -73,6 +131,17 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
                 .add(Attributes.ATTACK_DAMAGE, 6.0)
                 .add(Attributes.FOLLOW_RANGE, 32.0)
                 .add(Attributes.STEP_HEIGHT, 1.1);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_SADDLED, false);
+        builder.define(DATA_FLYING, false);
+        builder.define(DATA_POSE, (byte) 0);
+        builder.define(DATA_HOME_TIER, 0);
+        builder.define(DATA_RESTED, false);
+        builder.define(DATA_FED, false);
     }
 
     @Override
@@ -93,7 +162,464 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.targetSelector.addGoal(3, new HurtByTargetGoal(this));
     }
 
-    // ---------------------------------------------------------------- taming and commands
+    // ================================================================ saving
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("Saddled", this.hasDragonSaddle());
+        output.putBoolean("Flying", this.entityData.get(DATA_FLYING));
+        output.putInt("HomeTier", this.entityData.get(DATA_HOME_TIER));
+        output.putBoolean("Rested", this.entityData.get(DATA_RESTED));
+        output.putBoolean("Fed", this.entityData.get(DATA_FED));
+        output.putBoolean("SleepingAtHome", this.sleepingAtHome);
+        output.storeNullable("HomePos", BlockPos.CODEC, this.homePos);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.entityData.set(DATA_SADDLED, input.getBooleanOr("Saddled", false));
+        this.entityData.set(DATA_FLYING, input.getBooleanOr("Flying", false));
+        this.entityData.set(DATA_HOME_TIER, input.getIntOr("HomeTier", 0));
+        this.entityData.set(DATA_RESTED, input.getBooleanOr("Rested", false));
+        this.entityData.set(DATA_FED, input.getBooleanOr("Fed", false));
+        this.sleepingAtHome = input.getBooleanOr("SleepingAtHome", false);
+        this.homePos = input.read("HomePos", BlockPos.CODEC).orElse(null);
+        if (this.homePos != null) this.setHomeTo(this.homePos, 24);
+    }
+
+    // ================================================================ flight state
+
+    public boolean hasDragonSaddle() {
+        return this.entityData.get(DATA_SADDLED);
+    }
+
+    /** True if airborne. On the rider's own client the local physics decides; everywhere else the server does. */
+    public boolean isFlyingNow() {
+        if (this.level().isClientSide() && this.isLocallySteered()) return this.flight.flying;
+        return this.entityData.get(DATA_FLYING);
+    }
+
+    public FlightPose getFlightPose() {
+        if (this.level().isClientSide() && this.isLocallySteered()) return this.flight.pose;
+        return FlightPose.byId(this.entityData.get(DATA_POSE));
+    }
+
+    public boolean isLocallySteered() {
+        return this.getControllingPassenger() instanceof Player && this.isLocalInstanceAuthoritative();
+    }
+
+    /** Server: set by the rider's client (through a packet) or by the autopilot. */
+    public void setServerFlight(boolean flying, FlightPose pose) {
+        this.entityData.set(DATA_FLYING, flying);
+        this.entityData.set(DATA_POSE, (byte) pose.ordinal());
+    }
+
+    public int getHomeTier() {
+        return this.entityData.get(DATA_HOME_TIER);
+    }
+
+    public float staminaCapacity() {
+        return 1.0F + 0.12F * this.getHomeTier() + (this.isRested() ? 0.25F : 0F);
+    }
+
+    public float staminaRegen() {
+        return 1.0F + 0.1F * this.getHomeTier() + (this.isFed() ? 0.35F : 0F);
+    }
+
+    public float flapPower() {
+        return 1.0F + 0.03F * this.getHomeTier();
+    }
+
+    public float groundSpeed() {
+        return (float) this.getAttributeValue(Attributes.MOVEMENT_SPEED);
+    }
+
+    public boolean isRested() {
+        return this.entityData.get(DATA_RESTED);
+    }
+
+    public boolean isFed() {
+        return this.entityData.get(DATA_FED);
+    }
+
+    // ================================================================ movement
+
+    @Override
+    public void travel(Vec3 input) {
+        if (this.getControllingPassenger() instanceof Player rider && this.level().isClientSide()) {
+            if (!this.flightInitialised) {
+                this.flight.flying = this.entityData.get(DATA_FLYING); // mounted a dragon that may already be in the air
+                this.flightInitialised = true;
+            }
+            FlightPhysics.tickRidden(this, rider, input, FlightInput.local);
+            return;
+        }
+        if (!this.level().isClientSide() && this.entityData.get(DATA_FLYING) && !this.isVehicle()) {
+            FlightPhysics.tickAutopilot(this);
+            return;
+        }
+        super.travel(input);
+    }
+
+    /** Plain walking, used by the physics when the dragon is on the ground. */
+    public void walkTravel(Vec3 input) {
+        super.travel(input);
+    }
+
+    @Override
+    protected Vec3 getRiddenInput(Player controller, Vec3 selfInput) {
+        float forward = controller.zza;
+        return new Vec3(controller.xxa * 0.6F, 0.0, forward > 0 ? forward : forward * 0.35F);
+    }
+
+    @Override
+    protected float getRiddenSpeed(Player controller) {
+        return this.groundSpeed();
+    }
+
+    @Override
+    public @Nullable LivingEntity getControllingPassenger() {
+        if (this.hasDragonSaddle() && this.getFirstPassenger() instanceof Player rider) return rider;
+        return super.getControllingPassenger();
+    }
+
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0, dimensions.height() * 0.86, 0.15).yRot(-this.getYRot() * Mth.DEG_TO_RAD);
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction moveFunction) {
+        super.positionRider(passenger, moveFunction);
+        if (passenger instanceof LivingEntity living) living.yBodyRot = this.yBodyRot;
+    }
+
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        this.flightInitialised = false;
+    }
+
+    @Override
+    public boolean causeFallDamage(double fallDistance, float damageModifier, DamageSource damageSource) {
+        return this.isBaby() && super.causeFallDamage(fallDistance, damageModifier, damageSource); // grown dragons catch themselves
+    }
+
+    @Override
+    public boolean shouldTryTeleportToOwner() {
+        // A grown dragon flies back to you instead of teleporting, unless you are really far away.
+        if (!this.isBaby() && this.getOwner() != null && this.distanceToSqr(this.getOwner()) < 128 * 128) return false;
+        return super.shouldTryTeleportToOwner();
+    }
+
+    // ================================================================ tick
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide()) this.clientVisuals();
+    }
+
+    private void clientVisuals() {
+        FlightState f = this.flight;
+        boolean flying = this.isFlyingNow();
+        f.bankO = f.bank;
+        f.barrelO = f.barrel;
+        f.visualPitchO = f.visualPitch;
+        float yawRate = Mth.wrapDegrees(this.getYRot() - this.yRotO);
+        float bankTarget = flying ? Mth.clamp(yawRate * 7.5F, -65F, 65F) : 0F;
+        f.bank += (bankTarget - f.bank) * 0.2F;
+        f.visualPitch += ((flying ? this.getXRot() : 0F) - f.visualPitch) * 0.35F;
+        if (f.barrelTicks > 0) {
+            f.barrelTicks--;
+            f.barrel += -f.barrelDir * 360F / 14F;
+            if (f.barrelTicks == 0) f.barrel = f.barrelO = 0;
+        }
+        if (!this.isLocallySteered()) {
+            this.flightInitialised = false;
+            f.flying = flying;
+        }
+        // wingbeat sound on every client, timed to the downstroke
+        if (flying) {
+            FlightPose pose = this.getFlightPose();
+            int period = pose == FlightPose.HOVER ? 11 : pose == FlightPose.CLIMB ? 12 : 14;
+            if ((pose == FlightPose.FLAP || pose == FlightPose.CLIMB || pose == FlightPose.HOVER) && this.tickCount % period == 0) {
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL,
+                        0.45F, (this.isBaby() ? 1.8F : 1.25F) + this.random.nextFloat() * 0.1F, false);
+            }
+        }
+    }
+
+    @Override
+    protected void customServerAiStep(ServerLevel level) {
+        super.customServerAiStep(level);
+        this.flightMind(level);
+    }
+
+    // ================================================================ the dragon's mind (server)
+
+    private void flightMind(ServerLevel level) {
+        boolean flying = this.entityData.get(DATA_FLYING);
+        if (this.isVehicle()) {
+            this.mode = Mode.NONE;
+            this.sleepingAtHome = false;
+            return;
+        }
+        if (flying) this.getNavigation().stop();
+        if (this.isBaby() || !this.isTame()) {
+            this.flightTarget = null;
+            return;
+        }
+        LivingEntity owner = this.getOwner();
+        this.mindTimer++;
+
+        // ---- formation: your dragons form up on your wings when you fly
+        Entity leader = null;
+        if (owner != null && owner.level() == level && !this.isOrderedToSit() && this.distanceToSqr(owner) < 96 * 96) {
+            if (owner.getVehicle() instanceof DragonEntity lead && lead != this && lead.isFlyingNow()) leader = lead;
+            else if (owner.isFallFlying()) leader = owner;
+        }
+        if (leader != null) {
+            if (this.mode != Mode.FORMATION || this.mindTimer % 20 == 0) this.formationSlot = this.computeSlot(level, owner, leader);
+            this.mode = Mode.FORMATION;
+            this.formationLeader = leader;
+            this.flightTarget = this.formationPoint(leader);
+            this.takeOffIfGrounded();
+            return;
+        }
+        if (this.mode == Mode.FORMATION) {
+            this.formationLeader = null; // the leader landed: come down next to the owner
+            this.startCall(owner, 200);
+        }
+
+        switch (this.mode) {
+            case CALLED -> this.tickCalled(level);
+            case HOME -> this.tickHome(level);
+            default -> this.tickRoutine(level, owner, flying);
+        }
+    }
+
+    private void tickRoutine(ServerLevel level, @Nullable LivingEntity owner, boolean flying) {
+        this.flightTarget = null; // any leftover flight glides down and lands
+
+        if (this.sleepingAtHome) {
+            if (level.isBrightOutside()) this.wakeUp(level);
+            return;
+        }
+        if (this.homePos != null && level.isDarkOutside() && !this.isOrderedToSit()
+                && this.distanceToSqr(Vec3.atCenterOf(this.homePos)) < 192 * 192) {
+            this.mode = Mode.HOME;
+            return;
+        }
+        if (owner != null && owner.level() == level && !this.isOrderedToSit()) {
+            double d2 = this.distanceToSqr(owner);
+            if (d2 > 28 * 28 && d2 < 128 * 128) {
+                this.startCall(owner, 400);
+                return;
+            }
+        }
+        if (!flying && this.homePos != null && this.mindTimer % 40 == 0 && !this.isOrderedToSit()
+                && ((!this.isFed() && level.isBrightOutside()) || this.getHealth() < this.getMaxHealth() * 0.6F)) {
+            this.tryEat(level);
+        }
+    }
+
+    private void tickCalled(ServerLevel level) {
+        Entity caller = this.callerId == null ? null : level.getEntity(this.callerId);
+        if (caller == null || --this.modeTimer <= 0) {
+            this.mode = Mode.NONE;
+            return;
+        }
+        double d2 = this.distanceToSqr(caller);
+        boolean flying = this.entityData.get(DATA_FLYING);
+        if (flying || d2 > 14 * 14) {
+            Vec3 side = Vec3.directionFromRotation(0, caller.getYRot() + 70).scale(3.5);
+            this.flightTarget = caller.position().add(side);
+            this.takeOffIfGrounded();
+        } else if (d2 > 4 * 4) {
+            this.getNavigation().moveTo(caller, 1.25);
+        } else {
+            this.mode = Mode.NONE;
+        }
+    }
+
+    private void tickHome(ServerLevel level) {
+        if (this.homePos == null || !(level.getBlockState(this.homePos).getBlock() instanceof RoostBlock)) {
+            this.clearDragonHome();
+            this.mode = Mode.NONE;
+            return;
+        }
+        Vec3 top = Vec3.atBottomCenterOf(this.homePos).add(0, 0.4, 0);
+        double d2 = this.distanceToSqr(top);
+        boolean flying = this.entityData.get(DATA_FLYING);
+        if (flying || d2 > 12 * 12) {
+            this.flightTarget = top;
+            this.takeOffIfGrounded();
+        } else if (d2 > 1.5 * 1.5) {
+            this.getNavigation().moveTo(top.x, top.y, top.z, 1.1);
+        } else {
+            this.arriveHome(level);
+        }
+    }
+
+    private void arriveHome(ServerLevel level) {
+        this.mode = Mode.NONE;
+        this.getNavigation().stop();
+        if (level.isDarkOutside()) {
+            this.sleepingAtHome = true;
+            this.setOrderedToSit(true);
+            this.setInSittingPose(true);
+            level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.5, this.getZ(), 3, 0.5, 0.3, 0.5, 0);
+        }
+    }
+
+    private void wakeUp(ServerLevel level) {
+        this.sleepingAtHome = false;
+        this.setOrderedToSit(false);
+        this.setInSittingPose(false);
+        this.entityData.set(DATA_RESTED, true);
+        this.entityData.set(DATA_FED, false);
+        this.heal(this.getMaxHealth());
+        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.5, this.getZ(), 8, 0.8, 0.5, 0.8, 0);
+        if (this.getHomeTier() >= 3 && this.homePos != null) this.leaveGift(level);
+    }
+
+    /** Aerie and Sky Citadel dragons come back from their dawn flight with something for you. */
+    private void leaveGift(ServerLevel level) {
+        float roll = this.random.nextFloat();
+        ItemStack gift;
+        if (this.getHomeTier() >= 4 && roll < 0.08F) gift = new ItemStack(Items.DIAMOND);
+        else if (roll < 0.2F) gift = new ItemStack(Items.EMERALD, 1 + this.random.nextInt(2));
+        else if (roll < 0.5F) gift = new ItemStack(Items.GOLD_NUGGET, 3 + this.random.nextInt(6));
+        else gift = new ItemStack(this.random.nextBoolean() ? Items.SALMON : Items.COD, 2 + this.random.nextInt(3));
+        Vec3 at = Vec3.atCenterOf(this.homePos).add(0, 0.6, 0);
+        level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, gift));
+        if (this.getOwner() instanceof ServerPlayer owner && owner.distanceToSqr(at) < 256 * 256) {
+            owner.sendOverlayMessage(this.getDisplayName().copy().withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal(" left you a gift at its roost.").withStyle(ChatFormatting.GRAY)));
+        }
+    }
+
+    private void tryEat(ServerLevel level) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(this.homePos.offset(-10, -3, -10), this.homePos.offset(10, 3, 10))) {
+            var s = level.getBlockState(p);
+            if (s.getBlock() instanceof FeedingTroughBlock && s.getValue(FeedingTroughBlock.FOOD) > 0) {
+                double d = p.distSqr(this.blockPosition());
+                if (d < bestD) {
+                    bestD = d;
+                    best = p.immutable();
+                }
+            }
+        }
+        if (best == null || bestD > 40 * 40) return;
+        if (bestD > 2.8 * 2.8) {
+            this.getNavigation().moveTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5, 1.0);
+            return;
+        }
+        if (FeedingTroughBlock.takeFood(level, best)) {
+            this.heal(8.0F);
+            this.entityData.set(DATA_FED, true);
+            this.playSound(SoundEvents.GENERIC_EAT.value(), 0.8F, 0.7F);
+            level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.6, this.getZ(), 2, 0.4, 0.2, 0.4, 0);
+        }
+    }
+
+    private void startCall(@Nullable LivingEntity caller, int ticks) {
+        if (caller == null) {
+            this.mode = Mode.NONE;
+            return;
+        }
+        this.mode = Mode.CALLED;
+        this.callerId = caller.getUUID();
+        this.modeTimer = ticks;
+    }
+
+    private void takeOffIfGrounded() {
+        if (!this.entityData.get(DATA_FLYING) && (this.onGround() || this.isInWater())) {
+            this.setOrderedToSit(false);
+            this.setInSittingPose(false);
+            this.sleepingAtHome = false;
+            this.setDeltaMovement(this.getDeltaMovement().add(0, 0.8, 0));
+            this.setServerFlight(true, FlightPose.CLIMB);
+            this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 0.9F, 1.1F);
+        }
+    }
+
+    private int computeSlot(ServerLevel level, LivingEntity owner, Entity leader) {
+        List<DragonEntity> flock = level.getEntitiesOfClass(DragonEntity.class, owner.getBoundingBox().inflate(96),
+                d -> d != leader && d.isTame() && d.isOwnedBy(owner) && !d.isBaby() && !d.isOrderedToSit() && !d.isVehicle());
+        flock.sort((a, b) -> Integer.compare(a.getId(), b.getId()));
+        return Math.max(0, flock.indexOf(this));
+    }
+
+    /** A V behind the leader: first dragon on the right wing, second on the left, then further out and back. */
+    private Vec3 formationPoint(Entity leader) {
+        int rank = this.formationSlot / 2 + 1;
+        int side = this.formationSlot % 2 == 0 ? -1 : 1;
+        float yaw = leader.getYRot();
+        Vec3 fwd = Vec3.directionFromRotation(0, yaw);
+        Vec3 left = new Vec3(Math.cos(Math.toRadians(yaw)), 0, Math.sin(Math.toRadians(yaw)));
+        Vec3 lead = leader.position().add(leader.getDeltaMovement().scale(6)); // aim where the leader is going
+        return lead.subtract(fwd.scale(5.0 * rank)).add(left.scale(side * 4.5 * rank)).add(0, 1.0 * rank, 0);
+    }
+
+    // ---- used by the physics and items
+
+    public @Nullable Vec3 getFlightTarget() {
+        return this.flightTarget;
+    }
+
+    public boolean isInFormation() {
+        return this.mode == Mode.FORMATION;
+    }
+
+    public @Nullable Entity getFormationLeader() {
+        return this.formationLeader;
+    }
+
+    public void onAutopilotLanded() {
+        if (this.mode == Mode.HOME && this.level() instanceof ServerLevel level) this.arriveHome(level);
+        if (this.mode == Mode.CALLED) this.mode = Mode.NONE;
+    }
+
+    public boolean callTo(Player player) {
+        this.sleepingAtHome = false;
+        this.setOrderedToSit(false);
+        this.startCall(player, 600);
+        return true;
+    }
+
+    public boolean sendHome() {
+        if (this.homePos == null) return false;
+        this.setOrderedToSit(false);
+        this.mode = Mode.HOME;
+        return true;
+    }
+
+    public @Nullable BlockPos getHomePos() {
+        return this.homePos;
+    }
+
+    public void setDragonHome(BlockPos pos, int tier) {
+        this.homePos = pos.immutable();
+        this.entityData.set(DATA_HOME_TIER, tier);
+        this.setHomeTo(pos, 24);
+    }
+
+    public void clearDragonHome() {
+        if (this.homePos != null && this.level().getBlockEntity(this.homePos) instanceof RoostBlockEntity roost && this.getUUID().equals(roost.dragonId())) {
+            roost.setDragon(null);
+        }
+        this.homePos = null;
+        this.entityData.set(DATA_HOME_TIER, 0);
+        this.clearHome();
+    }
+
+    // ================================================================ interaction
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
@@ -110,16 +636,49 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             return super.mobInteract(player, hand);
         }
 
-        // Tamed: fish heals it first, then falls through to breeding.
+        boolean owner = this.isOwnedBy(player);
+        if (owner && !this.isBaby()) {
+            if (stack.is(ModItems.DRAGON_SADDLE.get()) && !this.hasDragonSaddle()) {
+                if (!this.level().isClientSide()) {
+                    stack.consume(1, player);
+                    this.entityData.set(DATA_SADDLED, true);
+                    this.playSound(SoundEvents.HORSE_SADDLE.value(), 1.0F, 0.8F);
+                }
+                return InteractionResult.SUCCESS;
+            }
+            if (stack.is(Items.SHEARS) && this.hasDragonSaddle()) {
+                if (this.level() instanceof ServerLevel server) {
+                    this.entityData.set(DATA_SADDLED, false);
+                    this.spawnAtLocation(server, new ItemStack(ModItems.DRAGON_SADDLE.get()));
+                    this.playSound(SoundEvents.SHEEP_SHEAR, 1.0F, 1.0F);
+                }
+                return InteractionResult.SUCCESS;
+            }
+        }
+
         if (this.isFood(stack) && this.getHealth() < this.getMaxHealth()) {
             this.feed(player, hand, stack, 2.0F, 4.0F);
             return InteractionResult.SUCCESS;
         }
 
+        // Saddled: right-click to ride, sneak + right-click to sit or stand.
+        if (owner && this.hasDragonSaddle() && !this.isBaby() && !player.isSecondaryUseActive() && !this.isFood(stack)) {
+            if (!this.level().isClientSide()) {
+                this.setOrderedToSit(false);
+                this.setInSittingPose(false);
+                this.sleepingAtHome = false;
+                this.mode = Mode.NONE;
+                player.setYRot(this.getYRot());
+                player.setXRot(this.getXRot());
+                player.startRiding(this);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
         InteractionResult result = super.mobInteract(player, hand);
-        if (!result.consumesAction() && this.isOwnedBy(player)) {
-            // Empty-ish hand on your own dragon: toggle sit / follow.
+        if (!result.consumesAction() && owner) {
             this.setOrderedToSit(!this.isOrderedToSit());
+            this.sleepingAtHome = false;
             this.jumping = false;
             this.navigation.stop();
             this.setTarget(null);
@@ -140,36 +699,31 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
     }
 
-    // ---------------------------------------------------------------- friendly fire
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean killedByPlayer) {
+        super.dropCustomDeathLoot(level, source, killedByPlayer);
+        if (this.hasDragonSaddle()) this.spawnAtLocation(level, new ItemStack(ModItems.DRAGON_SADDLE.get()));
+    }
 
-    /**
-     * Who a tamed dragon is willing to fight when its owner is in a fight.
-     * Never other pets (so your dragons don't brawl when you misclick one), never creepers or ghasts, and no PvP unless the server allows it.
-     */
+    // ================================================================ friendly fire
+
     @Override
     public boolean wantsToAttack(LivingEntity target, LivingEntity owner) {
-        if (target instanceof Creeper || target instanceof Ghast || target instanceof ArmorStand) {
-            return false;
-        }
-        if (target instanceof TamableAnimal pet && pet.isTame()) {
-            return false;
-        }
-        if (target instanceof AbstractHorse horse && horse.isTamed()) {
-            return false;
-        }
+        if (target instanceof Creeper || target instanceof Ghast || target instanceof ArmorStand) return false;
+        if (target instanceof TamableAnimal pet && pet.isTame()) return false;
+        if (target instanceof AbstractHorse horse && horse.isTamed()) return false;
         return !(target instanceof Player targetPlayer && owner instanceof Player ownerPlayer && !ownerPlayer.canHarmPlayer(targetPlayer));
     }
 
-    /** Your own hits and arrows don't hurt your dragon unless you sneak, so misclicks are harmless. */
+    /** Your own hits don't hurt your dragon unless you sneak, so misclicks are harmless. Riders never hurt their mount. */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
-        if (this.isInvulnerableTo(level, source)) {
-            return false;
-        }
-        if (source.getEntity() instanceof Player player && this.isOwnedBy(player) && !player.isShiftKeyDown()) {
-            return false;
-        }
-        this.setOrderedToSit(false); // stand up and defend itself
+        if (this.isInvulnerableTo(level, source)) return false;
+        Entity attacker = source.getEntity();
+        if (attacker != null && this.hasPassenger(attacker)) return false;
+        if (attacker instanceof Player player && this.isOwnedBy(player) && !player.isShiftKeyDown()) return false;
+        this.setOrderedToSit(false);
+        this.sleepingAtHome = false;
         return super.hurtServer(level, source, damage);
     }
 
@@ -188,7 +742,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         return baby;
     }
 
-    // ---------------------------------------------------------------- sounds (placeholders, smaller and higher than the Ender Dragon)
+    // ================================================================ sounds
 
     @Override
     protected @Nullable SoundEvent getAmbientSound() {
@@ -220,19 +774,41 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         return 400;
     }
 
-    // ---------------------------------------------------------------- animation (GeckoLib)
+    // ================================================================ animation (GeckoLib)
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>("movement", 5, this::movementAnimation));
+        controllers.add(new AnimationController<>("movement", 4, this::movementAnimation));
     }
 
     private PlayState movementAnimation(AnimationTest<DragonEntity> test) {
+        if (this.isFlyingNow()) {
+            FlightPose pose = this.getFlightPose();
+            switch (pose) {
+                case GLIDE -> {
+                    test.setControllerSpeed(1.0F);
+                    return test.setAndContinue(GLIDE);
+                }
+                case DIVE -> {
+                    test.setControllerSpeed(1.0F);
+                    return test.setAndContinue(DIVE);
+                }
+                case HOVER, BRAKE -> {
+                    test.setControllerSpeed(pose == FlightPose.BRAKE ? 0.7F : 1.0F);
+                    return test.setAndContinue(HOVER);
+                }
+                default -> {
+                    test.setControllerSpeed(pose == FlightPose.CLIMB ? 1.25F : 1.0F);
+                    return test.setAndContinue(FLY);
+                }
+            }
+        }
         if (this.isInSittingPose()) {
+            test.setControllerSpeed(1.0F);
             return test.setAndContinue(SIT);
         }
         if (test.isMoving()) {
-            test.setControllerSpeed(this.isAggressive() ? 1.6F : 1.0F);
+            test.setControllerSpeed(this.isAggressive() || this.isVehicle() ? 1.6F : 1.0F);
             return test.setAndContinue(WALK);
         }
         test.setControllerSpeed(1.0F);

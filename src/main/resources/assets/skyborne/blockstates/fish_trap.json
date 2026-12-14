@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "waterlogged=false": {
+      "model": "skyborne:block/fish_trap"
+    },
+    "waterlogged=true": {
+      "model": "skyborne:block/fish_trap"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "skyborne:block/gale_ring"
+    },
+    "facing=south": {
+      "model": "skyborne:block/gale_ring",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "skyborne:block/gale_ring",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "skyborne:block/gale_ring",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "skyborne:block/gale_ring",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "skyborne:block/gale_ring",
+      "x": 90
+    }
+  }
+}

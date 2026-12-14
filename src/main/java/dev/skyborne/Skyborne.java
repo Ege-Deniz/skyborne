@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
 import dev.skyborne.config.SkyborneConfig;
+import dev.skyborne.registry.ModBlockEntities;
+import dev.skyborne.registry.ModBlocks;
 import dev.skyborne.registry.ModCreativeTabs;
 import dev.skyborne.registry.ModEntities;
 import dev.skyborne.registry.ModItems;
@@ -23,6 +25,8 @@ public class Skyborne {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public Skyborne(IEventBus modEventBus, ModContainer modContainer) {
+        ModBlocks.BLOCKS.register(modEventBus);
+        ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModCreativeTabs.TABS.register(modEventBus);

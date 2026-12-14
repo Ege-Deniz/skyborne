@@ -70,8 +70,8 @@ Six species on the drawing board. Every one has its own sky, its own weather and
 |---|---|---|
 | ■ | **00 Setup** | The mod loads in Minecraft 26.3 |
 | ■ | **01 First dragon** | A dragon you can tame, sit, breed and walk with |
-| ◆ | **02 Flight** | Saddle, riding, Easy flight with momentum and banking |
-| □ | **03 Bond** | Trust meter, commands, the whistle |
+| ■ | **02 Flight + Aerie** | Physics flight, stamina, thermals, gale rings, formation flying; roosts that score your build and make your dragon stronger |
+| ◆ | **03 Bond** | Trust meter, commands, the whistle (whistle done) |
 | □ | **04 Breath** | Charged breath, limited shots, dogfights |
 | □ | **05 Life cycle** | Eggs, growth stages, genetics |
 | □ | **06 Real art** | Hand-made Blockbench model and animations |
@@ -81,12 +81,30 @@ Six species on the drawing board. Every one has its own sky, its own weather and
 
 ## What works today
 
-- **Find one:** spawn egg in the *Skyborne Dragons* creative tab.
-- **Tame it:** offer raw or cooked fish. About one in three tries wins it over (hearts mean yes, smoke means not yet).
-- **Keep it:** right-click with an empty hand to make it sit or stand. Fish heals it.
-- **Raise more:** feed two tamed dragons to breed them. The baby is already yours.
-- **It has your back:** it attacks what hurts you and what you hit, and it leaves your other pets, creepers and armor stands alone.
-- **Clumsy-proof:** hitting your own dragon does nothing unless you sneak.
+**The pet.** Spawn egg in the *Skyborne Dragons* tab. Tame it with fish (about one try in three). Empty-hand right-click to sit or stand. Breed two tamed dragons and the baby is already yours. It defends you, leaves your other pets alone, and ignores your misclicks unless you sneak.
+
+**The flight.** Put a **Dragon Saddle** on a grown dragon, then right-click to climb on.
+
+| Key | On the ground | In the air |
+| --- | --- | --- |
+| Mouse | look | steer: the nose follows your view |
+| W / S | walk / back up | flap for speed / flare to brake and hover |
+| A / D | strafe | bank into a turn · **double-tap** for a barrel roll |
+| Space | take off | climb (a hard flap) |
+| Sprint | run | nose down: power dive · level: burst wingbeat |
+| Shift | get off | dive (it won't throw you off up high) |
+
+Flying is physics, not a creative-mode float. Gravity pulls along your flight path, so diving builds real speed and climbing trades it away. Fly too slowly and the wings stall and the nose drops. Wingbeats cost stamina, gliding earns it back, and skimming low over water or ground feels the ground effect. Go fast enough and you break the sound barrier. The camera leans into turns, the view widens with speed, and the wind gets louder (all three adjustable in the mod's settings).
+
+**The aerie.** A dragon is only as strong as its home.
+
+- **Roost:** a nest block. Sneak-right-click it to give your nearest dragon a home. Right-click it any time for a full report: it scores the place out of 100 on space, launch room, warmth, bedding, hoard, height and pantry, then tells you what to build next. Score tiers: *Burrow, Nest, Roost, Aerie, Sky Citadel*. Each tier gives your dragon more stamina and wingpower. From *Aerie* up it brings gifts home at dawn.
+- **Its day:** at dusk it flies home and sleeps on the roost. At dawn it wakes rested (a bigger stamina pool), heals, and eats breakfast from the trough (faster stamina recovery).
+- **Feeding Trough:** fill it with fish by hand, or let a **Fish Trap** in nearby water stock it for you.
+- **Updraft Vent:** set it over a campfire, magma or lava and it throws a thermal column 40 blocks up. Circle in it to climb without flapping and to refill stamina.
+- **Gale Ring:** a wind ring for training courses. Fly through it for a speed boost and some stamina. Chain rings back to back for bigger boosts.
+- **Dragon Whistle:** calls your dragons to you from 128 blocks away. Sneak to send them home instead.
+- **Your flock:** take off on one dragon (or with an elytra) and your other dragons form up on your wings in a V.
 
 The current model is a placeholder; Phase 6 replaces it.
 

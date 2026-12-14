@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "food=0": {
+      "model": "skyborne:block/feeding_trough_0"
+    },
+    "food=1": {
+      "model": "skyborne:block/feeding_trough_1"
+    },
+    "food=2": {
+      "model": "skyborne:block/feeding_trough_1"
+    },
+    "food=3": {
+      "model": "skyborne:block/feeding_trough_1"
+    },
+    "food=4": {
+      "model": "skyborne:block/feeding_trough_2"
+    },
+    "food=5": {
+      "model": "skyborne:block/feeding_trough_2"
+    },
+    "food=6": {
+      "model": "skyborne:block/feeding_trough_2"
+    },
+    "food=7": {
+      "model": "skyborne:block/feeding_trough_3"
+    },
+    "food=8": {
+      "model": "skyborne:block/feeding_trough_3"
+    }
+  }
+}

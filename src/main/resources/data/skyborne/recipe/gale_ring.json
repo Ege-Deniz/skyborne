@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " F ",
+    "FAF",
+    " G "
+  ],
+  "key": {
+    "F": "minecraft:feather",
+    "A": "minecraft:amethyst_shard",
+    "G": "minecraft:gold_nugget"
+  },
+  "result": {
+    "id": "skyborne:gale_ring",
+    "count": 2
+  }
+}

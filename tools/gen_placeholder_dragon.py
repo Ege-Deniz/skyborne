@@ -221,10 +221,74 @@ sit = loop(4.0, {
     "tail_fin": {"rotation": kf((0, [0, 15, 0]), (2, [0, 25, 0]), (4, [0, 15, 0]))},
 })
 
+# ---- flight. Wings swing out about Z (right wing +, left wing -) and stretch along their folded height,
+# which becomes the span once spread. Legs tuck back (the opposite of the sphinx "lie" pose), tail streams out.
+WING_SPAN = [1, 2.8, 1.15]
+tuck = {"rotation": kf((0, [-70, 0, 0]))}
+
+def wings(frames_right):
+    """frames_right: [(time, z_degrees)] for the right wing; the left wing mirrors it."""
+    r = kf(*[(t, [0, 0, z]) for t, z in frames_right])
+    l = kf(*[(t, [0, 0, -z]) for t, z in frames_right])
+    span = kf((0, WING_SPAN))
+    return {"right_wing": {"rotation": r, "scale": span}, "left_wing": {"rotation": l, "scale": span}}
+
+def tips(frames_right):
+    r = kf(*[(t, [0, 0, z]) for t, z in frames_right])
+    l = kf(*[(t, [0, 0, -z]) for t, z in frames_right])
+    return {"right_wing_tip": {"rotation": r}, "left_wing_tip": {"rotation": l}}
+
+def flight_body(length, tail_amp=4):
+    return {
+        "front_right_leg": tuck, "front_left_leg": tuck, "back_right_leg": tuck, "back_left_leg": tuck,
+        "neck": {"rotation": kf((0, [-4, 0, 0]))},
+        "tail1": {"rotation": sway(tail_amp, length)},
+        "tail2": {"rotation": sway(tail_amp * 1.2, length, 0.25)},
+        "tail3": {"rotation": sway(tail_amp * 1.5, length, 0.5)},
+        "tail_fin": {"rotation": sway(tail_amp * 1.2, length, 0.75)},
+    }
+
+# Powered flight: a full wingbeat every 0.7 s (14 ticks, matched to the flap sound). Fast downstroke, slower recovery.
+FL = 0.7
+fly = loop(FL, {**flight_body(FL),
+    **wings([(0, 55), (0.28, 125), (0.7, 55)]),
+    **tips([(0, -25), (0.28, 30), (0.7, -25)]),
+    "body": {"position": kf((0, [0, -0.6, 0]), (0.28, [0, 0.8, 0]), (0.7, [0, -0.6, 0]))},
+})
+
+# Glide: wings locked out, a slow ripple in the membrane.
+GL = 3.0
+glide = loop(GL, {**flight_body(GL, 3),
+    **wings([(0, 92), (1.5, 96), (3.0, 92)]),
+    **tips([(0, 4), (1.5, -4), (3.0, 4)]),
+})
+
+# Dive: wings swept half-closed, nose forward, tail straight.
+DL = 0.5
+dive = loop(DL, {**flight_body(DL, 2),
+    **wings([(0, 38), (0.25, 42), (0.5, 38)]),
+    **tips([(0, -40), (0.5, -40)]),
+    "neck": {"rotation": kf((0, [-10, 0, 0]))},
+})
+
+# Hover: quick deep beats, body upright-ish, legs hanging.
+HL = 0.55
+hang = {"rotation": kf((0, [-20, 0, 0]))}
+hover = loop(HL, {**flight_body(HL, 6),
+    **wings([(0, 40), (0.22, 135), (0.55, 40)]),
+    **tips([(0, -35), (0.22, 35), (0.55, -35)]),
+    "front_right_leg": hang, "front_left_leg": hang, "back_right_leg": hang, "back_left_leg": hang,
+    "body": {"position": kf((0, [0, -1, 0]), (0.22, [0, 1, 0]), (0.55, [0, -1, 0]))},
+})
+
 animations = {"format_version": "1.8.0", "animations": {
     "animation.dragon.idle": idle,
     "animation.dragon.walk": walk,
     "animation.dragon.sit": sit,
+    "animation.dragon.fly": fly,
+    "animation.dragon.glide": glide,
+    "animation.dragon.dive": dive,
+    "animation.dragon.hover": hover,
 }}
 
 # ------------------------------------------------------------------ write files
