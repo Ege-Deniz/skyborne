@@ -6,7 +6,9 @@ import dev.skyborne.entity.DragonEntity;
 import dev.skyborne.flight.FlightInput;
 import dev.skyborne.flight.FlightPhysics;
 import dev.skyborne.flight.FlightState;
+import dev.skyborne.network.BreathPayload;
 import dev.skyborne.network.RiderStatePayload;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -14,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -21,14 +24,16 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
- * Everything that makes flying feel like flying, on the rider's screen: reading the controls, the camera leaning
- * into turns, the field of view stretching with speed, a pulled-back chase camera, wind in your ears, and a small HUD.
+ * Everything that makes flying feel like flying, on the rider's screen: reading the controls, breathing fire,
+ * the chase camera (pulled back with speed, leaning into turns, a smooth shake), the field of view stretching,
+ * wind in your ears, speed lines, and a small HUD for stamina, flow, stunts and shots.
  */
 @EventBusSubscriber(modid = Skyborne.MODID, value = Dist.CLIENT)
 public final class FlightClient {
@@ -36,10 +41,12 @@ public final class FlightClient {
     private static final int DOUBLE_TAP_TICKS = 7;
 
     private static float fovExtra;
-    private static float cameraDistance = 4.0F;
     private static int ticks;
     private static int leftReleasedAt = -100, rightReleasedAt = -100;
     private static boolean leftWas, rightWas;
+    private static int breathCooldown;
+    private static boolean wasFlying;
+    private static boolean switchedCamera;
     private static WindSound wind;
 
     private FlightClient() {}
@@ -61,7 +68,11 @@ public final class FlightClient {
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         ticks++;
+        if (breathCooldown > 0) breathCooldown--;
         DragonEntity d = steeredDragon();
+        boolean flying = d != null && d.flight.flying;
+        autoCamera(mc, flying);
+        wasFlying = flying;
         if (d == null || mc.player == null) {
             FlightInput.local = FlightInput.NONE;
             FlightInput.pendingBarrelRoll = 0;
@@ -72,7 +83,7 @@ public final class FlightClient {
 
         // double-tap A or D for a barrel roll
         boolean left = mc.options.keyLeft.isDown(), right = mc.options.keyRight.isDown();
-        if (d.flight.flying) {
+        if (flying) {
             if (left && !leftWas && ticks - leftReleasedAt <= DOUBLE_TAP_TICKS) FlightInput.pendingBarrelRoll = 1;
             if (right && !rightWas && ticks - rightReleasedAt <= DOUBLE_TAP_TICKS) FlightInput.pendingBarrelRoll = -1;
         }
@@ -81,10 +92,46 @@ public final class FlightClient {
         leftWas = left;
         rightWas = right;
 
-        if (d.flight.flying && (wind == null || wind.isStopped())) {
+        // chase camera distance, smoothed per tick and blended per frame
+        FlightState f = d.flight;
+        f.camDistO = f.camDist;
+        float camTarget = flying ? 6.5F + (float) f.speed * 2.4F + (f.boosting ? 1.2F : 0F) + (f.surgeTicks > 0 ? 2.0F : 0F) : 5.5F;
+        f.camDist += (camTarget - f.camDist) * 0.1F;
+
+        if (flying && (wind == null || wind.isStopped())) {
             wind = new WindSound(d);
             mc.getSoundManager().play(wind);
         }
+    }
+
+    /** Takes you into third person when you take off and back to first person when you land, if you started there. */
+    private static void autoCamera(Minecraft mc, boolean flying) {
+        if (!SkyborneClientConfig.AUTO_THIRD_PERSON.get()) {
+            switchedCamera = false;
+            return;
+        }
+        if (flying && !wasFlying && mc.options.getCameraType() == CameraType.FIRST_PERSON) {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            switchedCamera = true;
+        } else if (!flying && wasFlying && switchedCamera) {
+            if (mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK) mc.options.setCameraType(CameraType.FIRST_PERSON);
+            switchedCamera = false;
+        }
+    }
+
+    /** Attack while riding your dragon breathes fire instead of swinging your arm. */
+    @SubscribeEvent
+    static void onAttack(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isAttack()) return;
+        DragonEntity d = steeredDragon();
+        if (d == null || d.isBaby()) return;
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        if (breathCooldown > 0 || d.getShots() <= 0) return;
+        breathCooldown = 7;
+        ClientPacketDistributor.sendToServer(BreathPayload.INSTANCE);
+        d.flight.shake = Math.max(d.flight.shake, 0.35F);
+        d.flight.fovKick = Math.max(d.flight.fovKick, 0.35F);
     }
 
     // ------------------------------------------------------------------ camera
@@ -98,9 +145,11 @@ public final class FlightClient {
         float bank = Mth.lerp(pt, f.bankO, f.bank);
         event.setRoll(event.getRoll() + bank * SkyborneClientConfig.CAMERA_ROLL.get().floatValue());
         if (SkyborneClientConfig.CAMERA_SHAKE.get() && f.shake > 0.02F) {
-            float s = f.shake * f.shake * 1.6F;
-            event.setYaw(event.getYaw() + (d.getRandom().nextFloat() - 0.5F) * s);
-            event.setPitch(event.getPitch() + (d.getRandom().nextFloat() - 0.5F) * s);
+            // smooth noise, not random jitter: a few sine waves at unrelated rates
+            float t = (d.tickCount + pt) * 1.3F;
+            float s = f.shake * f.shake * 1.4F;
+            event.setYaw(event.getYaw() + (Mth.sin(t * 1.7F) + Mth.sin(t * 2.9F + 1.3F)) * 0.5F * s);
+            event.setPitch(event.getPitch() + (Mth.sin(t * 2.3F + 0.7F) + Mth.sin(t * 3.7F)) * 0.5F * s);
         }
     }
 
@@ -109,21 +158,19 @@ public final class FlightClient {
         DragonEntity d = steeredDragon();
         float target = 0;
         if (d != null && d.flight.flying && SkyborneClientConfig.SPEED_FOV.get()) {
-            target = (float) Mth.clamp((d.flight.speed - 0.6) * 0.11, 0.0, 0.22) + d.flight.fovKick * 0.08F;
+            FlightState f = d.flight;
+            target = (float) Mth.clamp((f.speed - 0.7) * 0.1, 0.0, 0.24) + f.fovKick * 0.08F + (f.surgeTicks > 0 ? 0.06F : 0F);
         }
-        fovExtra += (target - fovExtra) * 0.1F;
+        fovExtra += (target - fovExtra) * 0.12F;
         if (fovExtra > 0.001F) event.setNewFovModifier(event.getNewFovModifier() * (1.0F + fovExtra));
     }
 
     @SubscribeEvent
     static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
         DragonEntity d = steeredDragon();
-        float target = event.getDistance();
-        if (d != null) {
-            target = Math.max(target, (d.flight.flying ? 7.5F : 5.5F) + (float) d.flight.speed * 2.5F);
-        }
-        cameraDistance += (target - cameraDistance) * 0.08F;
-        if (d != null) event.setDistance(cameraDistance);
+        if (d == null) return;
+        float pt = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        event.setDistance(Math.max(event.getDistance(), Mth.lerp(pt, d.flight.camDistO, d.flight.camDist)));
     }
 
     // ------------------------------------------------------------------ HUD
@@ -138,40 +185,90 @@ public final class FlightClient {
         if (d == null || !SkyborneClientConfig.FLIGHT_HUD.get()) return;
         FlightState f = d.flight;
         Font font = mc.font;
-        int cx = g.guiWidth() / 2;
-        int y = g.guiHeight() - 62;
+        float pt = delta.getGameTimeDeltaPartialTick(true);
+        int w = g.guiWidth(), h = g.guiHeight();
+        int cx = w / 2;
+        int y = h - 62;
 
-        // stamina: one bar, its length grows with the dragon's capacity (a better aerie = a longer bar)
+        if (f.flying && SkyborneClientConfig.SPEED_LINES.get()) speedLines(g, f, w, h);
+
+        // stamina (boost fuel): the bar is longer when the dragon's aerie and rest give it more
         float cap = d.staminaCapacity();
         int full = (int) (100 * cap);
-        int w = Math.round(full * Mth.clamp(f.stamina / cap, 0, 1));
         int x0 = cx - full / 2;
-        g.fill(x0 - 1, y - 1, x0 + full + 1, y + 4, 0x90000000);
-        int col = f.stamina / cap < 0.2F ? 0xFFE0573A : f.thermal > 0 ? 0xFFF4F3EE : 0xFF6EA4EA;
-        g.fill(x0, y, x0 + w, y + 3, col);
-        for (int i = 1; i < (int) Math.ceil(cap * 4); i++) {
-            int tx = x0 + i * 25;
-            if (tx < x0 + full) g.fill(tx, y, tx + 1, y + 3, 0x60000000);
+        bar(g, x0, y, full, Mth.clamp(f.stamina / cap, 0, 1),
+                f.stamina / cap < 0.2F ? 0xFFE0573A : f.thermal > 0 ? 0xFFF4F3EE : f.boosting ? 0xFF9CC8FF : 0xFF6EA4EA);
+
+        // flow: fills as you fly well; full means Sprint fires a Surge
+        float flow = Mth.lerp(pt, f.flowO, f.flow);
+        boolean ready = flow >= 0.999F;
+        int flowCol = ready ? ((d.tickCount / 4) % 2 == 0 ? 0xFFFFE28A : 0xFFFFC44D) : 0xFFE8A93A;
+        bar(g, cx - 50, y - 6, 100, flow, flowCol);
+
+        // breath: one pip per shot
+        int shots = d.getShots();
+        int px0 = cx - DragonEntity.MAX_SHOTS * 4;
+        for (int i = 0; i < DragonEntity.MAX_SHOTS; i++) {
+            int x = px0 + i * 8;
+            g.fill(x, y + 6, x + 5, y + 9, i < shots ? 0xFF7FD7FF : 0x50000000);
         }
 
         if (!f.flying) {
             String hint = "[ SPACE ] take off";
-            g.text(font, hint, cx - font.width(hint) / 2, y - 11, 0xFFF4F3EE, true);
+            g.text(font, hint, cx - font.width(hint) / 2, y - 18, 0xFFF4F3EE, true);
             return;
         }
         int speed = (int) Math.round(f.speed * 20);
         int alt = (int) Math.round(FlightPhysics.gapBelow(d.level(), d.position(), 256));
-        String line = "[ " + f.pose.name() + " ]   " + speed + " m/s   ↑ " + alt + " m";
-        g.text(font, line, cx - font.width(line) / 2, y - 11, 0xFFF4F3EE, true);
-        int extraY = y - 22;
-        if (f.ringChain > 1) {
-            String chain = "RING CHAIN ×" + f.ringChain;
-            g.text(font, chain, cx - font.width(chain) / 2, extraY, 0xFFFFC44D, true);
-            extraY -= 10;
+        String line = speed + " m/s   ↑ " + alt + " m";
+        g.text(font, line, cx - font.width(line) / 2, y - 18, 0xFFF4F3EE, true);
+        if (ready && f.surgeTicks == 0) {
+            String r = "SURGE READY · SPRINT";
+            g.text(font, r, cx - font.width(r) / 2, y - 29, flowCol, true);
         }
-        if (f.thermal > 0) {
-            String th = "THERMAL";
-            g.text(font, th, cx - font.width(th) / 2, extraY, 0xFFF4F3EE, true);
+
+        // stunt callout, big and centred above the crosshair, fading out
+        if (f.stuntTimer > 0 && !f.stunt.isEmpty()) {
+            float life = (f.stuntTimer - pt) / 45.0F;
+            int alpha = (int) (255 * Mth.clamp(life * 2.5F, 0, 1));
+            if (alpha > 8) {
+                String txt = f.combo > 1 ? f.stunt + "  x" + f.combo : f.stunt;
+                float scale = 1.6F + (1.0F - Mth.clamp((1.0F - life) * 6.0F, 0, 1)) * 0.6F; // pops in, then settles
+                var pose = g.pose();
+                pose.pushMatrix();
+                pose.translate(cx, h / 2.0F - 42);
+                pose.scale(scale, scale);
+                g.text(font, txt, -font.width(txt) / 2, 0, (alpha << 24) | 0xFFE28A, true);
+                pose.popMatrix();
+            }
+        }
+    }
+
+    private static void bar(GuiGraphicsExtractor g, int x0, int y, int width, float fill, int color) {
+        g.fill(x0 - 1, y - 1, x0 + width + 1, y + 4, 0x90000000);
+        g.fill(x0, y, x0 + Math.round(width * fill), y + 3, color);
+    }
+
+    /** Thin streaks rushing in from the edges of the screen, stronger the faster you fly. */
+    private static void speedLines(GuiGraphicsExtractor g, FlightState f, int w, int h) {
+        float s = (float) f.speed + (f.surgeTicks > 0 ? 1.0F : 0F);
+        float strength = Mth.clamp((s - 1.2F) / 1.6F, 0.0F, 1.0F);
+        if (strength <= 0) return;
+        RandomSource r = RandomSource.create(ticks * 31L);
+        int lines = (int) (6 + 22 * strength);
+        float cx = w / 2.0F, cy = h / 2.0F;
+        float radius = Math.max(w, h) * 0.75F;
+        for (int i = 0; i < lines; i++) {
+            float a = r.nextFloat() * Mth.TWO_PI;
+            float start = 0.55F + r.nextFloat() * 0.25F, len = 0.08F + 0.2F * strength * r.nextFloat();
+            int alpha = (int) (25 + 70 * strength * r.nextFloat());
+            float dx = Mth.cos(a), dy = Mth.sin(a);
+            int segs = 10;
+            for (int k = 0; k < segs; k++) {
+                float t = start + len * k / segs;
+                int x = (int) (cx + dx * radius * t), y = (int) (cy + dy * radius * t * 0.75F);
+                g.fill(x, y, x + 2, y + 1, (alpha << 24) | 0xFFFFFF);
+            }
         }
     }
 }

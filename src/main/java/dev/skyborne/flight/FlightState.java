@@ -6,17 +6,23 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 
 /**
- * Per-dragon flight state. The rider's client owns most of it (it runs the physics);
+ * Per-dragon flight state. The rider's client owns most of it (it runs the flight model);
  * the visual fields (bank, pitch smoothing) are kept on every client.
  */
 public final class FlightState {
     // ---- simulated by the rider's client
     public boolean flying;
     public FlightPose pose = FlightPose.GROUNDED;
-    /** Stamina in "wing-minutes"; capacity grows with a better aerie and a good night's sleep. */
+    /** Boost fuel. Cruising is free; holding sprint burns it. A better aerie and a good night's sleep give more. */
     public float stamina = 1.0F;
-    public float flapPhase;
-    public int burstCooldown;
+    /** Steering springs: how fast the nose is currently swinging, in degrees per tick. */
+    public float yawVel, pitchVel;
+    /** Airspeed the dragon is settling toward its target at (blocks per tick). */
+    public double speed;
+    /** Speed banked from diving; climbing spends it. Lets a dive carry you through a long swoop. */
+    public double momentum;
+    public boolean boosting;
+    public int surgeTicks;
     public int barrelTicks;
     public int barrelDir;
     public boolean jumpWas;
@@ -25,8 +31,19 @@ public final class FlightState {
     public int ringChain;
     public int ringChainTimer;
     public float thermal;
-    public double speed;
     public final Map<BlockPos, Integer> ringCooldowns = new HashMap<>();
+
+    // ---- flow: earned by flying well, makes the dragon faster, and when full unlocks a Surge
+    public float flow, flowO;
+    public String stunt = "";
+    public int stuntTimer;
+    public int combo;
+    public int comboTimer;
+    public int skimTicks;
+    public int hardTurnTicks;
+    public int nearMissCooldown;
+    public boolean diving;
+
     /** Ticks since the last pose/flying message to the server. */
     public int syncTimer;
     public boolean sentFlying;
@@ -35,6 +52,7 @@ public final class FlightState {
     // ---- camera feel, read by the client camera hooks
     public float shake;
     public float fovKick;
+    public float camDist = 4.0F, camDistO = 4.0F;
 
     // ---- visuals, every client
     public float bank, bankO;
@@ -42,7 +60,11 @@ public final class FlightState {
     public float visualPitch, visualPitchO;
 
     public void tickTimers() {
-        if (this.burstCooldown > 0) this.burstCooldown--;
+        this.flowO = this.flow;
+        if (this.surgeTicks > 0) this.surgeTicks--;
+        if (this.stuntTimer > 0) this.stuntTimer--;
+        if (this.comboTimer > 0 && --this.comboTimer == 0) this.combo = 0;
+        if (this.nearMissCooldown > 0) this.nearMissCooldown--;
         if (this.ringChainTimer > 0 && --this.ringChainTimer == 0) this.ringChain = 0;
         this.shake *= 0.86F;
         this.fovKick *= 0.9F;

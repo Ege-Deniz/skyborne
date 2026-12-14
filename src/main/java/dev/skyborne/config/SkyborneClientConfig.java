@@ -26,6 +26,16 @@ public final class SkyborneClientConfig {
             .translation("skyborne.configuration.flightHud")
             .define("flightHud", true);
 
+    public static final ModConfigSpec.BooleanValue AUTO_THIRD_PERSON = BUILDER
+            .comment("Switch to the third-person chase camera when you take off, and back when you land.")
+            .translation("skyborne.configuration.autoThirdPerson")
+            .define("autoThirdPerson", true);
+
+    public static final ModConfigSpec.BooleanValue SPEED_LINES = BUILDER
+            .comment("Draw speed lines at the edges of the screen when flying fast.")
+            .translation("skyborne.configuration.speedLines")
+            .define("speedLines", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private SkyborneClientConfig() {}

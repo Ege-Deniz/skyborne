@@ -24,27 +24,27 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Skyborne's flight model. Speeds are in blocks per tick (x20 for blocks per second).
  *
- * The idea: speed is energy. Diving turns height into speed, climbing turns speed back into height,
- * and the wings (lift) bend your momentum toward wherever the nose points. So a dive followed by a hard
- * pull-up throws you back into the sky, and a slow dragon that pulls up too hard stalls and drops its nose.
- * Wingbeats add energy and cost stamina; gliding, thermals and gale rings are free energy, which is why
- * building them around your aerie matters.
+ * Built for feel, not realism. The nose follows your view on a critically damped spring, so turns are quick
+ * but never twitchy and never overshoot. Speed eases toward a target instead of being pushed by forces, so you
+ * can't stall and you never fight the dragon. Diving banks "momentum" that carries through the pull-out, so a
+ * dive into a long low swoop over the water feels as big as it looks. The velocity swings toward the nose a
+ * little behind it, which gives turns a slight, satisfying drift.
+ *
+ * On top of that sits Flow: fly well (skim, thread gaps, pull out of dives low, roll, hit rings) and the dragon
+ * gets faster; fill it and Sprint triggers a Surge.
  *
  * Ridden flight runs on the rider's client (that client is authoritative for the vehicle, like a boat),
  * so it feels instant. Unridden flight (whistle calls, flying home, flying in formation) runs on the server.
  */
 public final class FlightPhysics {
     // ---- tuning
-    static final double GRAVITY_ALONG_PATH = 0.055; // speed gained per tick in a vertical dive
-    static final double DRAG_GLIDE = 0.0105;
-    static final double DRAG_TUCKED = 0.0062;
-    static final double DRAG_BRAKE = 0.07;
-    static final double DRAG_LINEAR = 0.004;
-    static final double STALL_SPEED = 0.32;
-    static final double FULL_LIFT_SPEED = 0.8;
-    static final double MAX_SPEED = 2.6;      // 52 blocks/s in a tucked dive
-    static final double FLAP_THRUST = 0.042;  // per tick of downstroke
-    static final double SONIC_SPEED = 2.15;
+    static final double CRUISE = 0.95;        // 19 blocks/s with no keys held
+    static final double FAST = 1.4;           // x cruise while holding W
+    static final double BOOST = 0.85;         // extra while holding Sprint
+    static final double SURGE = 1.1;          // extra during a Surge
+    static final double MAX_SPEED = 3.4;      // 68 blocks/s, a long boosted dive
+    static final double SONIC_SPEED = 2.3;
+    static final double GRIP = 0.3;           // how fast the velocity swings onto the nose (lower = more drift)
 
     /** Set by the client so the physics can tell the server about flying/pose changes without touching client classes here. */
     public static java.util.function.Consumer<DragonEntity> clientSync = d -> {};
@@ -74,16 +74,17 @@ public final class FlightPhysics {
         f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.012F * d.staminaRegen());
         f.pose = FlightPose.GROUNDED;
         f.speed = d.getDeltaMovement().horizontalDistance();
+        f.flow = Math.max(0, f.flow - 0.01F);
 
         boolean jumpEdge = in.jump() && !f.jumpWas;
         f.jumpWas = in.jump();
         f.sprintWas = in.sprint();
 
-        if (jumpEdge && (d.onGround() || d.isInWater()) && f.stamina > 0.12F) {
+        if (jumpEdge && (d.onGround() || d.isInWater())) {
             takeOff(d, in.sprint() || f.speed > 0.2);
             return;
         }
-        d.setSpeed(d.groundSpeed() * (in.sprint() ? 1.45F : 1.0F));
+        d.setSpeed(d.groundSpeed() * (in.sprint() ? 1.5F : 1.0F));
         d.walkTravel(groundInput);
     }
 
@@ -91,18 +92,21 @@ public final class FlightPhysics {
         FlightState f = d.flight;
         Level level = d.level();
         Vec3 look = Vec3.directionFromRotation(0, d.getYRot());
-        double run = running ? 0.55 : 0.2;
-        d.setDeltaMovement(look.x * run, d.isInWater() ? 1.05 : 0.95, look.z * run);
+        double run = running ? 0.6 : 0.25;
+        d.setDeltaMovement(look.x * run, d.isInWater() ? 1.1 : 1.0, look.z * run);
         f.flying = true;
-        f.stamina -= 0.1F;
-        f.flapPhase = 0;
+        f.speed = run + 0.3;
+        f.momentum = 0;
+        f.yawVel = f.pitchVel = 0;
+        d.setXRot(-25.0F);
         f.pose = FlightPose.CLIMB;
         f.shake = 0.6F;
+        f.fovKick = 0.6F;
         // a ring of dust (or spray) blown out by the first wingbeat
         BlockState below = level.getBlockState(d.blockPosition().below());
-        for (int i = 0; i < 28; i++) {
-            double a = i / 28.0 * Math.PI * 2;
-            double vx = Math.cos(a) * 0.45, vz = Math.sin(a) * 0.45;
+        for (int i = 0; i < 32; i++) {
+            double a = i / 32.0 * Math.PI * 2;
+            double vx = Math.cos(a) * 0.5, vz = Math.sin(a) * 0.5;
             if (d.isInWater()) {
                 level.addParticle(ParticleTypes.SPLASH, d.getX() + vx * 3, d.getY() + 0.2, d.getZ() + vz * 3, vx, 0.3, vz);
             } else if (!below.isAir()) {
@@ -118,107 +122,111 @@ public final class FlightPhysics {
         FlightState f = d.flight;
         Level level = d.level();
         Vec3 v = d.getDeltaMovement();
-        double speed = v.length();
         float yaw = d.getYRot();
         float pitch = d.getXRot();
+        double s = f.speed;
+        double gap = gapBelow(level, d.position(), 8);
 
-        // ---------------------------------------------------------- steering: the dragon follows your look, but has inertia
-        double lift = Mth.clamp((speed - STALL_SPEED) / (FULL_LIFT_SPEED - STALL_SPEED), 0.0, 1.0);
-        boolean tuck = in.sprint() && pitch > 20.0F && !in.jump();
-        boolean brake = in.forward() < 0;
-        boolean hover = speed < 0.42 && !tuck && !in.descend() && in.forward() <= 0 && f.stamina > 0.02F;
+        boolean hover = in.forward() < 0 && s < 0.45;      // S at low speed: hang in the air
+        boolean braking = in.forward() < 0 && !hover;      // S at speed: flare the wings
 
-        float targetYaw = rider.getYRot();
-        float targetPitch = Mth.clamp(rider.getXRot(), -65.0F, 80.0F);
-        if (in.descend()) targetPitch = Math.max(targetPitch, 55.0F);
-        if (lift < 0.35 && !hover) targetPitch = Math.max(targetPitch, 30.0F); // stall: the nose drops to win speed back
-        if (hover) targetPitch = Mth.clamp(targetPitch, -20.0F, 25.0F);
+        // ---------------------------------------------------------- where the nose wants to go
+        float targetYaw = rider.getYRot() - (hover ? 0 : in.strafe() * 28.0F); // A/D carve the turn tighter
+        float targetPitch = Mth.clamp(rider.getXRot(), -70.0F, 80.0F);
+        if (in.jump()) targetPitch = Math.min(targetPitch, hover ? 0 : -32.0F);
+        if (in.descend()) targetPitch = Math.max(targetPitch, hover ? 0 : 48.0F);
+        if (hover) targetPitch = Mth.clamp(targetPitch, -15.0F, 20.0F);
+        // forgiving: unless you ask to go down, the dragon lifts its nose rather than plough into the ground
+        if (!in.descend() && gap < 2.0 && targetPitch > 0 && s > 0.6) targetPitch *= (float) (gap / 2.0);
 
-        float agility = (float) Mth.clampedLerp(speed / 2.2, 10.0, 3.2);
-        if (hover) agility = 12.0F;
-        float yawStep = Mth.clamp(Mth.wrapDegrees(targetYaw - yaw) * 0.3F, -agility, agility);
-        yawStep += -in.strafe() * agility * 0.45F * (hover ? 0 : 1);
-        yaw += yawStep;
-        pitch += Mth.clamp((targetPitch - pitch) * 0.22F, -5.5F, 5.5F);
+        // ---------------------------------------------------------- steering on a critically damped spring
+        double fastness = Mth.clamp(s / 2.4, 0.0, 1.0);
+        float k = (float) Mth.lerp(fastness, 0.12, 0.045);   // stiffer when slow, wide arcs when fast
+        float keep = (1.0F - Mth.sqrt(k)) * (1.0F - Mth.sqrt(k));
+        float maxTurn = (float) Mth.lerp(fastness, 11.0, 5.5);
+        if (hover) {
+            k = 0.15F;
+            keep = (1.0F - Mth.sqrt(k)) * (1.0F - Mth.sqrt(k));
+            maxTurn = 12.0F;
+        }
+        f.yawVel = Mth.clamp(f.yawVel * keep + Mth.wrapDegrees(targetYaw - yaw) * k, -maxTurn, maxTurn);
+        f.pitchVel = Mth.clamp(f.pitchVel * keep + (targetPitch - pitch) * k, -7.0F, 7.0F);
+        yaw += f.yawVel;
+        pitch = Mth.clamp(pitch + f.pitchVel, -75.0F, 85.0F);
 
         Vec3 fwd = Vec3.directionFromRotation(pitch, yaw);
         Vec3 left = new Vec3(Math.cos(Math.toRadians(yaw)), 0, Math.sin(Math.toRadians(yaw)));
-        double dive = -fwd.y; // + nose down
+        double noseDown = -fwd.y;
 
-        // ---------------------------------------------------------- energy
-        speed += GRAVITY_ALONG_PATH * dive * (tuck ? 1.25 : 1.0);
-
-        boolean wantsFlap = (in.forward() > 0 || in.jump() || hover) && !tuck && f.stamina > 0.01F;
-        float flapRate = hover ? 0.09F : in.jump() ? 0.085F : 0.07F;
-        boolean downstroke = false;
-        if (wantsFlap) {
-            f.flapPhase += flapRate;
-            downstroke = f.flapPhase % 1.0F < 0.4F;
-            if (f.flapPhase >= 1.0F) {
-                f.flapPhase -= 1.0F;
-                f.stamina -= hover ? 0.018F : in.jump() ? 0.02F : 0.012F;
-            }
-        } else {
-            f.flapPhase = Mth.approach(f.flapPhase, 0.5F, 0.03F); // wings settle into a glide
-            f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.0015F * d.staminaRegen());
-        }
+        // ---------------------------------------------------------- speed: ease toward a target, never stall
         float power = d.flapPower();
-        if (downstroke && in.forward() > 0) speed += FLAP_THRUST * power;
+        double cruise = CRUISE * power * (1.0 + 0.3 * f.flow);
+        double target = hover ? 0.0 : braking ? 0.35 : in.forward() > 0 ? cruise * FAST : cruise;
 
-        // ---------------------------------------------------------- drag, ground effect
-        double groundGap = gapBelow(level, d.position(), 5);
-        boolean groundEffect = groundGap < 4 && speed > 0.6 && !brake;
-        double c2 = tuck ? DRAG_TUCKED : brake ? DRAG_BRAKE : DRAG_GLIDE;
-        if (groundEffect) c2 *= 0.65;
-        speed -= speed * speed * c2 + speed * DRAG_LINEAR * (brake ? 6 : 1);
-        speed = Mth.clamp(speed, 0.0, tuck ? MAX_SPEED : MAX_SPEED * 0.85);
+        f.boosting = in.sprint() && !hover && !braking && f.stamina > 0.02F;
+        if (f.boosting && f.surgeTicks == 0) {
+            target += BOOST;
+            f.stamina -= 0.0055F;
+        } else if (!f.boosting) {
+            f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.0035F * d.staminaRegen());
+        }
+        if (f.surgeTicks > 0) target += SURGE;
 
-        // ---------------------------------------------------------- lift bends momentum toward the nose
-        Vec3 dir = v.lengthSqr() > 1.0E-6 ? v.normalize() : fwd;
-        double align = 0.12 + 0.5 * lift;
-        Vec3 newDir = dir.add(fwd.subtract(dir).scale(align)).normalize();
-        Vec3 nv = newDir.scale(speed);
-        double sink = 0.075 * (1 - lift) + (wantsFlap ? 0.0 : 0.006);
-        if (groundEffect) sink *= 0.2;
-        nv = nv.add(0, -sink, 0);
-        if (in.jump() && downstroke) nv = nv.add(0, 0.075 * power, 0);
+        // diving banks speed, climbing spends it; it fades slowly once you level out so the dive carries
+        f.momentum = Mth.clamp(f.momentum + noseDown * (noseDown > 0 ? 0.05 : 0.035), -0.45, 1.7);
+        if (Math.abs(noseDown) < 0.25) f.momentum *= 0.985;
+        if (hover || braking) f.momentum *= 0.9;
+        target = Math.max(0.0, target + (hover ? 0 : f.momentum));
 
+        s += (target - s) * (target > s ? 0.07 : braking ? 0.12 : 0.035);
+        s = Mth.clamp(s, 0.0, MAX_SPEED);
+
+        // ---------------------------------------------------------- velocity swings onto the nose, a little behind it
+        Vec3 desired = fwd.scale(s);
+        if (in.jump() && !hover) desired = desired.add(0, 0.12, 0);
+        double grip = GRIP;
         if (hover) {
-            double vy = nv.y * 0.7 + (in.jump() ? 0.05 : 0.0);
-            nv = new Vec3(nv.x * 0.85, vy, nv.z * 0.85).add(left.scale(in.strafe() * 0.035));
-            if (downstroke) nv = nv.add(0, 0.02, 0);
+            double vy = in.jump() ? 0.32 : in.descend() ? -0.32 : 0.0;
+            desired = left.scale(in.strafe() * 0.3).add(0, vy, 0);
+            grip = 0.2;
         }
-
-        // ---------------------------------------------------------- burst wingbeat (sprint when level)
-        if (in.sprint() && !f.sprintWas && !tuck && f.burstCooldown == 0 && f.stamina > 0.15F) {
-            nv = nv.add(fwd.scale(0.6 * power));
-            f.burstCooldown = 50;
-            f.stamina -= 0.14F;
-            f.fovKick = 1.0F;
-            f.shake = 0.5F;
-            burstFx(d, fwd);
-        }
-        f.sprintWas = in.sprint();
-        f.jumpWas = in.jump();
+        Vec3 nv = v.add(desired.subtract(v).scale(grip));
 
         // ---------------------------------------------------------- barrel roll (double-tap A or D)
         int rollReq = FlightInput.pendingBarrelRoll;
         if (rollReq != 0) {
             FlightInput.pendingBarrelRoll = 0;
-            if (f.barrelTicks == 0 && f.stamina > 0.08F && speed > 0.3) {
+            if (f.barrelTicks == 0 && s > 0.3) {
                 f.barrelTicks = 14;
                 f.barrelDir = rollReq;
-                f.stamina -= 0.08F;
-                nv = nv.add(left.scale(rollReq * 0.85));
+                nv = nv.add(left.scale(rollReq * 0.7));
                 sound(d, SoundEvents.PHANTOM_FLAP, 0.9F, 1.3F);
+                stunt(d, "BARREL ROLL", 0.08F);
             }
         }
+
+        // ---------------------------------------------------------- Surge: Sprint with a full flow bar
+        boolean sprintEdge = in.sprint() && !f.sprintWas;
+        if (sprintEdge && f.flow >= 0.999F && !hover) {
+            f.surgeTicks = 40;
+            f.flow = 0.35F;
+            f.flowO = 0.35F;
+            f.momentum = Math.max(f.momentum, 0.6);
+            f.shake = 0.9F;
+            f.fovKick = 1.0F;
+            nv = nv.add(fwd.scale(0.9));
+            surgeFx(d, fwd);
+            stunt(d, "SURGE", 0.0F);
+        }
+        f.sprintWas = in.sprint();
+        f.jumpWas = in.jump();
 
         // ---------------------------------------------------------- free energy: thermals and gale rings
         f.thermal = thermalAt(d);
         if (f.thermal > 0) {
-            nv = nv.add(0, 0.085 * f.thermal, 0);
+            nv = nv.add(0, 0.09 * f.thermal, 0);
             f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.01F * f.thermal);
+            f.flow = Math.min(1.0F, f.flow + 0.002F);
         }
         nv = galeRings(d, nv, fwd);
 
@@ -230,30 +238,121 @@ public final class FlightPhysics {
         d.move(MoverType.SELF, nv);
         d.resetFallDistance();
 
-        double moved = nv.length();
-        if (d.horizontalCollision && moved > 0.9) {
-            // bonk: shed most of the speed, shake, puff of dust
-            d.setDeltaMovement(d.getDeltaMovement().scale(0.3));
-            f.shake = 1.0F;
+        if (d.horizontalCollision && s > 0.7) {
+            // a glancing bump, not a crash: shed speed, shake, carry on
+            s *= 0.45;
+            f.momentum = Math.min(f.momentum, 0);
+            f.shake = 0.8F;
+            f.combo = 0;
             sound(d, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 0.8F, 0.6F);
         }
 
-        if ((d.onGround() || d.isInWater()) && !(in.jump() && f.stamina > 0.05F)) {
-            land(d, nv);
-            return;
+        boolean touching = d.onGround() || d.isInWater();
+        if (touching && !in.jump()) {
+            boolean wantsLand = in.descend() || s < 0.55 || hover || braking;
+            if (wantsLand) {
+                land(d, nv);
+                return;
+            }
+            // too fast to land: bounce off the surface and keep skimming
+            Vec3 bounce = new Vec3(nv.x, Math.max(nv.y, 0.22), nv.z);
+            d.setDeltaMovement(bounce);
+            f.pitchVel = Math.min(f.pitchVel, -2.0F);
+            if (d.isInWater()) {
+                for (int i = 0; i < 12; i++) {
+                    level.addParticle(ParticleTypes.SPLASH, d.getX() + (level.getRandom().nextDouble() - 0.5) * 3, d.getY() + 0.3,
+                            d.getZ() + (level.getRandom().nextDouble() - 0.5) * 3, -nv.x * 0.3, 0.4, -nv.z * 0.3);
+                }
+            }
         }
 
         f.stamina = Math.max(0, f.stamina);
-        f.speed = moved;
+        f.speed = s;
+        stunts(d, s, pitch, gap, left);
+        f.flow = Math.max(0.0F, f.flow - (hover ? 0.004F : 0.0012F));
         sonicBoom(d, nv);
-        effects(d, nv, groundGap, groundEffect);
+        effects(d, nv, gap);
 
-        if (tuck) f.pose = FlightPose.DIVE;
-        else if (brake && !hover) f.pose = FlightPose.BRAKE;
-        else if (hover) f.pose = FlightPose.HOVER;
-        else if (in.jump() && wantsFlap) f.pose = FlightPose.CLIMB;
-        else if (wantsFlap) f.pose = FlightPose.FLAP;
+        if (hover) f.pose = FlightPose.HOVER;
+        else if (braking) f.pose = FlightPose.BRAKE;
+        else if (pitch > 35.0F && s > 1.2) f.pose = FlightPose.DIVE;
+        else if (in.jump() || pitch < -15.0F) f.pose = FlightPose.CLIMB;
+        else if (in.forward() > 0 || f.boosting || f.surgeTicks > 0 || s < 0.7) f.pose = FlightPose.FLAP;
         else f.pose = FlightPose.GLIDE;
+    }
+
+    // ================================================================ flow and stunts
+
+    /** Awards a stunt: a name on screen, flow, and a chime that climbs with the combo. */
+    static void stunt(DragonEntity d, String name, float flowGain) {
+        FlightState f = d.flight;
+        f.combo = f.comboTimer > 0 ? f.combo + 1 : 1;
+        f.comboTimer = 90;
+        f.flow = Math.min(1.0F, f.flow + flowGain * (1.0F + 0.15F * (f.combo - 1)));
+        f.stunt = name;
+        f.stuntTimer = 45;
+        sound(d, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.35F, 0.9F + 0.08F * Math.min(f.combo, 10));
+        if (f.flow >= 0.999F && f.flowO < 0.999F) {
+            sound(d, SoundEvents.PLAYER_LEVELUP, 0.45F, 1.6F);
+        }
+    }
+
+    private static void stunts(DragonEntity d, double s, float pitch, double gap, Vec3 left) {
+        FlightState f = d.flight;
+        Level level = d.level();
+
+        // skimming: fast and low over ground or water
+        if (gap < 2.5 && s > 1.0) {
+            f.skimTicks++;
+            f.flow = Math.min(1.0F, f.flow + 0.003F);
+            if (f.skimTicks == 12) stunt(d, "SKIM", 0.06F);
+            else if (f.skimTicks % 60 == 0) stunt(d, "LONG SKIM", 0.08F);
+        } else {
+            f.skimTicks = 0;
+        }
+
+        // dive and pull-out: the lower you level off, the better
+        if (pitch > 40.0F && s > 1.5) f.diving = true;
+        if (f.diving && pitch < 8.0F) {
+            f.diving = false;
+            if (gap < 5) stunt(d, "LOW PULL-OUT", 0.16F);
+            else stunt(d, "PULL-OUT", 0.07F);
+        }
+
+        // hard turn at speed
+        if (Math.abs(f.yawVel) > 5.0F && s > 1.2) {
+            if (++f.hardTurnTicks == 20) stunt(d, "HARD TURN", 0.05F);
+        } else {
+            f.hardTurnTicks = 0;
+        }
+
+        // close calls: something solid just off a wingtip
+        if (s > 1.2 && f.nearMissCooldown == 0 && d.tickCount % 2 == 0) {
+            Vec3 c = d.position().add(0, 0.9, 0);
+            double reach = d.getBbWidth() * 0.5 + 2.0;
+            boolean l = level.clip(new ClipContext(c, c.add(left.scale(reach)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, d)).getType() != HitResult.Type.MISS;
+            boolean r = level.clip(new ClipContext(c, c.add(left.scale(-reach)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, d)).getType() != HitResult.Type.MISS;
+            if (l && r) {
+                stunt(d, "THREAD THE NEEDLE", 0.14F);
+                f.nearMissCooldown = 30;
+            } else if (l || r) {
+                stunt(d, "CLOSE CALL", 0.05F);
+                f.nearMissCooldown = 30;
+            }
+        }
+    }
+
+    private static void surgeFx(DragonEntity d, Vec3 fwd) {
+        Level level = d.level();
+        Vec3 c = d.position().add(0, 1, 0);
+        for (int i = 0; i < 48; i++) {
+            double a = i / 48.0 * Math.PI * 2;
+            Vec3 r = perpendicular(fwd, a);
+            level.addParticle(ParticleTypes.CLOUD, c.x + r.x * 1.5, c.y + r.y * 1.5, c.z + r.z * 1.5, r.x * 0.7 - fwd.x * 0.3, r.y * 0.7 - fwd.y * 0.3, r.z * 0.7 - fwd.z * 0.3);
+        }
+        sound(d, SoundEvents.ENDER_DRAGON_FLAP, 1.4F, 0.7F);
+        sound(d, SoundEvents.WIND_CHARGE_BURST.value(), 1.2F, 0.6F);
+        sound(d, SoundEvents.BREEZE_WHIRL, 1.0F, 0.8F);
     }
 
     private static void land(DragonEntity d, Vec3 velocity) {
@@ -262,17 +361,21 @@ public final class FlightPhysics {
         f.flying = false;
         f.pose = FlightPose.GROUNDED;
         f.sonic = false;
+        f.diving = false;
+        f.momentum = 0;
+        f.yawVel = f.pitchVel = 0;
         double impact = Math.max(-velocity.y, 0) + velocity.horizontalDistance() * 0.4;
         d.setDeltaMovement(velocity.multiply(0.5, 0, 0.5));
+        d.setXRot(0);
         BlockState below = level.getBlockState(d.blockPosition().below());
         int n = (int) Mth.clamp(impact * 40, 8, 50);
         for (int i = 0; i < n; i++) {
             double a = level.getRandom().nextDouble() * Math.PI * 2;
-            double s = 0.2 + level.getRandom().nextDouble() * 0.4 * (1 + impact);
+            double sp = 0.2 + level.getRandom().nextDouble() * 0.4 * (1 + impact);
             if (d.isInWater()) {
-                level.addParticle(ParticleTypes.SPLASH, d.getX(), d.getY() + 0.3, d.getZ(), Math.cos(a) * s, 0.4, Math.sin(a) * s);
+                level.addParticle(ParticleTypes.SPLASH, d.getX(), d.getY() + 0.3, d.getZ(), Math.cos(a) * sp, 0.4, Math.sin(a) * sp);
             } else if (!below.isAir()) {
-                level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, below), d.getX() + Math.cos(a) * 1.5, d.getY() + 0.1, d.getZ() + Math.sin(a) * 1.5, Math.cos(a) * s, 0.2, Math.sin(a) * s);
+                level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, below), d.getX() + Math.cos(a) * 1.5, d.getY() + 0.1, d.getZ() + Math.sin(a) * 1.5, Math.cos(a) * sp, 0.2, Math.sin(a) * sp);
             }
         }
         if (impact > 0.6) {
@@ -394,6 +497,7 @@ public final class FlightPhysics {
                 double boost = 0.55 + 0.12 * Math.min(f.ringChain - 1, 5);
                 f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.25F);
                 f.fovKick = 1.0F;
+                stunt(d, f.ringChain > 1 ? "RING CHAIN x" + f.ringChain : "GALE RING", 0.12F);
                 f.shake = 0.4F;
                 Vec3 dir = nv.lengthSqr() > 1.0E-4 ? nv.normalize() : fwd;
                 nv = nv.add(dir.scale(boost));
@@ -409,24 +513,13 @@ public final class FlightPhysics {
         return nv;
     }
 
-    private static void burstFx(DragonEntity d, Vec3 fwd) {
-        Level level = d.level();
-        Vec3 back = d.position().add(0, 1, 0).subtract(fwd.scale(1.5));
-        for (int i = 0; i < 24; i++) {
-            double a = i / 24.0 * Math.PI * 2;
-            Vec3 ring = perpendicular(fwd, a).scale(0.5);
-            level.addParticle(ParticleTypes.CLOUD, back.x, back.y, back.z, ring.x - fwd.x * 0.2, ring.y - fwd.y * 0.2, ring.z - fwd.z * 0.2);
-        }
-        sound(d, SoundEvents.ENDER_DRAGON_FLAP, 1.3F, 0.75F);
-        sound(d, SoundEvents.WIND_CHARGE_BURST.value(), 0.6F, 0.8F);
-    }
-
     private static void sonicBoom(DragonEntity d, Vec3 nv) {
         FlightState f = d.flight;
         double s = nv.length();
         if (!f.sonic && s > SONIC_SPEED) {
             f.sonic = true;
             f.shake = 1.0F;
+            stunt(d, "SONIC BOOM", 0.1F);
             f.fovKick = 1.0F;
             Level level = d.level();
             Vec3 dir = nv.normalize();
@@ -438,17 +531,18 @@ public final class FlightPhysics {
             }
             sound(d, SoundEvents.WIND_CHARGE_BURST.value(), 1.5F, 0.5F);
             sound(d, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 0.8F, 0.6F);
-        } else if (f.sonic && s < 1.7) {
+        } else if (f.sonic && s < 1.9) {
             f.sonic = false;
         }
     }
 
-    /** Contrails off the wingtips when pulling hard or going fast, and spray when skimming water. */
-    private static void effects(DragonEntity d, Vec3 nv, double groundGap, boolean groundEffect) {
+    /** Vapor off the wingtips when fast, turning hard or in the flow; spray and dust when skimming low. */
+    private static void effects(DragonEntity d, Vec3 nv, double groundGap) {
         FlightState f = d.flight;
         Level level = d.level();
         double s = nv.length();
-        if (s > 1.35 || Math.abs(f.bank) > 30 && s > 0.9) {
+        boolean trails = s > 1.3 || (Math.abs(f.yawVel) > 4.0F && s > 0.9) || (f.flow > 0.5F && s > 0.9) || f.surgeTicks > 0;
+        if (trails) {
             double rollRad = Math.toRadians(f.bank);
             double yawRad = Math.toRadians(d.getYRot());
             Vec3 right = new Vec3(-Math.cos(yawRad), 0, -Math.sin(yawRad));
@@ -456,16 +550,21 @@ public final class FlightPhysics {
             Vec3 c = d.position().add(0, 1.1, 0);
             Vec3 tipR = c.add(right.scale(span * Math.cos(rollRad))).add(0, -span * Math.sin(rollRad), 0);
             Vec3 tipL = c.add(right.scale(-span * Math.cos(rollRad))).add(0, span * Math.sin(rollRad), 0);
-            level.addParticle(ParticleTypes.CLOUD, tipR.x, tipR.y, tipR.z, 0, 0, 0);
-            level.addParticle(ParticleTypes.CLOUD, tipL.x, tipL.y, tipL.z, 0, 0, 0);
+            int steps = 1 + (int) Math.min(3, s / 0.9); // fill the gap between ticks so the trail reads as a line
+            for (int i = 0; i < steps; i++) {
+                double back = i / (double) steps;
+                level.addParticle(ParticleTypes.CLOUD, tipR.x - nv.x * back, tipR.y - nv.y * back, tipR.z - nv.z * back, 0, 0, 0);
+                level.addParticle(ParticleTypes.CLOUD, tipL.x - nv.x * back, tipL.y - nv.y * back, tipL.z - nv.z * back, 0, 0, 0);
+            }
         }
-        if (groundEffect && groundGap < 2.5 && s > 0.8) {
+        if (groundGap < 2.5 && s > 0.8) {
             BlockPos below = BlockPos.containing(d.getX(), d.getY() - groundGap - 0.5, d.getZ());
             BlockState bs = level.getBlockState(below);
-            for (int i = 0; i < 4; i++) {
+            int n = 2 + (int) (s * 2);
+            for (int i = 0; i < n; i++) {
                 double ox = (level.getRandom().nextDouble() - 0.5) * 3, oz = (level.getRandom().nextDouble() - 0.5) * 3;
                 if (!bs.getFluidState().isEmpty()) {
-                    level.addParticle(ParticleTypes.SPLASH, d.getX() + ox, below.getY() + 1.05, d.getZ() + oz, -nv.x * 0.3, 0.3, -nv.z * 0.3);
+                    level.addParticle(ParticleTypes.SPLASH, d.getX() + ox, below.getY() + 1.05, d.getZ() + oz, -nv.x * 0.3, 0.35, -nv.z * 0.3);
                     level.addParticle(ParticleTypes.BUBBLE_POP, d.getX() + ox, below.getY() + 1.05, d.getZ() + oz, 0, 0.05, 0);
                 } else if (!bs.isAir()) {
                     level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, bs), d.getX() + ox, below.getY() + 1.05, d.getZ() + oz, -nv.x * 0.2, 0.15, -nv.z * 0.2);

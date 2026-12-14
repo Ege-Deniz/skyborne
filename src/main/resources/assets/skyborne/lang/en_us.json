@@ -19,5 +19,8 @@
   "skyborne.configuration.cameraRoll": "Camera Lean in Turns",
   "skyborne.configuration.speedFov": "Speed Widens View",
   "skyborne.configuration.cameraShake": "Camera Shake",
-  "skyborne.configuration.flightHud": "Flight HUD"
+  "skyborne.configuration.flightHud": "Flight HUD",
+  "entity.skyborne.dragon_blast": "Dragon Blast",
+  "skyborne.configuration.autoThirdPerson": "Chase Camera on Take-off",
+  "skyborne.configuration.speedLines": "Speed Lines"
 }

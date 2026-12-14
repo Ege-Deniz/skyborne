@@ -1,6 +1,7 @@
 package dev.skyborne.registry;
 
 import dev.skyborne.Skyborne;
+import dev.skyborne.entity.DragonBlastEntity;
 import dev.skyborne.entity.DragonEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -17,6 +18,10 @@ public final class ModEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<DragonEntity>> DRAGON = ENTITIES.registerEntityType(
             "dragon", DragonEntity::new, MobCategory.CREATURE,
             builder -> builder.sized(1.6F, 1.5F).eyeHeight(1.3F).clientTrackingRange(10));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<DragonBlastEntity>> DRAGON_BLAST = ENTITIES.registerEntityType(
+            "dragon_blast", DragonBlastEntity::new, MobCategory.MISC,
+            builder -> builder.sized(0.6F, 0.6F).clientTrackingRange(8).updateInterval(1));
 
     @SubscribeEvent
     static void registerAttributes(EntityAttributeCreationEvent event) {

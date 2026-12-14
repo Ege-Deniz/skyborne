@@ -31,6 +31,7 @@ public class SkyborneClient {
     @SubscribeEvent
     static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.DRAGON.get(), DragonRenderer::new);
+        event.registerEntityRenderer(ModEntities.DRAGON_BLAST.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
     }
 
     @SubscribeEvent

@@ -74,6 +74,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -101,6 +104,10 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private static final EntityDataAccessor<Integer> DATA_HOME_TIER = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_RESTED = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_FED = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_SHOTS = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
+
+    /** Blasts a dragon can fire before it has to breathe again. */
+    public static final int MAX_SHOTS = 6;
 
     private static final int TAME_CHANCE = 3;
 
@@ -119,6 +126,12 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private @Nullable BlockPos homePos;
     private boolean sleepingAtHome;
     private int mindTimer;
+
+    // ---- breath (server)
+    private int blastCooldown;
+    private int shotRecharge;
+    private @Nullable Vec3 volleyTarget;
+    private int volleyDelay;
 
     public DragonEntity(EntityType<? extends DragonEntity> type, Level level) {
         super(type, level);
@@ -142,6 +155,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         builder.define(DATA_HOME_TIER, 0);
         builder.define(DATA_RESTED, false);
         builder.define(DATA_FED, false);
+        builder.define(DATA_SHOTS, MAX_SHOTS);
     }
 
     @Override
@@ -173,6 +187,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         output.putBoolean("Rested", this.entityData.get(DATA_RESTED));
         output.putBoolean("Fed", this.entityData.get(DATA_FED));
         output.putBoolean("SleepingAtHome", this.sleepingAtHome);
+        output.putInt("Shots", this.getShots());
         output.storeNullable("HomePos", BlockPos.CODEC, this.homePos);
     }
 
@@ -185,6 +200,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.entityData.set(DATA_RESTED, input.getBooleanOr("Rested", false));
         this.entityData.set(DATA_FED, input.getBooleanOr("Fed", false));
         this.sleepingAtHome = input.getBooleanOr("SleepingAtHome", false);
+        this.entityData.set(DATA_SHOTS, input.getIntOr("Shots", MAX_SHOTS));
         this.homePos = input.read("HomePos", BlockPos.CODEC).orElse(null);
         if (this.homePos != null) this.setHomeTo(this.homePos, 24);
     }
@@ -297,6 +313,17 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     }
 
     @Override
+    protected void updateControlFlags() {
+        super.updateControlFlags();
+        if (this.getControllingPassenger() instanceof Player) {
+            // vanilla only hands control over to mob riders; a player steering means no wandering, looking or jumping goals
+            this.goalSelector.setControlFlag(net.minecraft.world.entity.ai.goal.Goal.Flag.MOVE, false);
+            this.goalSelector.setControlFlag(net.minecraft.world.entity.ai.goal.Goal.Flag.LOOK, false);
+            this.goalSelector.setControlFlag(net.minecraft.world.entity.ai.goal.Goal.Flag.JUMP, false);
+        }
+    }
+
+    @Override
     protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
         this.flightInitialised = false;
@@ -355,7 +382,72 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
+        this.breathTick(level);
         this.flightMind(level);
+    }
+
+    // ================================================================ breath
+
+    public int getShots() {
+        return this.entityData.get(DATA_SHOTS);
+    }
+
+    private void breathTick(ServerLevel level) {
+        if (this.blastCooldown > 0) this.blastCooldown--;
+        if (this.getShots() < MAX_SHOTS && ++this.shotRecharge >= (this.isFed() ? 40 : 60)) {
+            this.shotRecharge = 0;
+            this.entityData.set(DATA_SHOTS, this.getShots() + 1);
+        }
+        // flock volley: fire where the leader fired, a beat later
+        if (this.volleyTarget != null && --this.volleyDelay <= 0) {
+            Vec3 from = this.mouthPos();
+            this.fireBlast(level, this.volleyTarget.subtract(from).normalize());
+            this.volleyTarget = null;
+        }
+        // in a fight, a grown dragon shoots from range
+        LivingEntity target = this.getTarget();
+        if (target != null && target.isAlive() && !this.isBaby() && !this.isVehicle() && this.getShots() > 2 && this.blastCooldown == 0
+                && this.random.nextInt(12) == 0) {
+            double d2 = this.distanceToSqr(target);
+            if (d2 > 6 * 6 && d2 < 28 * 28 && this.hasLineOfSight(target)) {
+                this.fireBlast(level, target.getEyePosition().subtract(this.mouthPos()).normalize());
+            }
+        }
+    }
+
+    private Vec3 mouthPos() {
+        Vec3 fwd = Vec3.directionFromRotation(this.getXRot(), this.getYRot());
+        return this.position().add(0, this.getBbHeight() * 0.75, 0).add(fwd.scale(this.getBbWidth() * 0.6 + 0.8));
+    }
+
+    /** Server: spit one blast in a direction. False if out of shots or still drawing breath. */
+    public boolean fireBlast(ServerLevel level, Vec3 dir) {
+        if (this.getShots() <= 0 || this.blastCooldown > 0 || this.isBaby()) return false;
+        Vec3 from = this.mouthPos();
+        DragonBlastEntity blast = new DragonBlastEntity(level, this, from, dir.scale(3.4));
+        level.addFreshEntity(blast);
+        this.entityData.set(DATA_SHOTS, this.getShots() - 1);
+        this.shotRecharge = 0;
+        this.blastCooldown = 7;
+        this.playSound(SoundEvents.GHAST_SHOOT, 1.0F, 1.5F + this.random.nextFloat() * 0.1F);
+        this.playSound(SoundEvents.BLAZE_SHOOT, 0.8F, 0.6F);
+        return true;
+    }
+
+    /** Server: the rider pressed attack. Fire along their view, and have the flock follow up. */
+    public void riderBreath(ServerLevel level, Player rider) {
+        Vec3 look = rider.getLookAngle();
+        if (!this.fireBlast(level, look)) return;
+        Vec3 eye = rider.getEyePosition();
+        BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(96)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, rider));
+        Vec3 aim = hit.getType() == HitResult.Type.MISS ? eye.add(look.scale(96)) : hit.getLocation();
+        int delay = 4;
+        for (DragonEntity wing : level.getEntitiesOfClass(DragonEntity.class, this.getBoundingBox().inflate(64),
+                w -> w != this && w.isInFormation() && w.isTame() && w.isOwnedBy(rider))) {
+            wing.volleyTarget = aim;
+            wing.volleyDelay = delay;
+            delay += 3;
+        }
     }
 
     // ================================================================ the dragon's mind (server)

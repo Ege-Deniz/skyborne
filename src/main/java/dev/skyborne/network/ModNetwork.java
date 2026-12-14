@@ -13,7 +13,9 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class ModNetwork {
     @SubscribeEvent
     static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(RiderStatePayload.TYPE, RiderStatePayload.CODEC, RiderStatePayload::handle);
+        var registrar = event.registrar("2");
+        registrar.playToServer(RiderStatePayload.TYPE, RiderStatePayload.CODEC, RiderStatePayload::handle);
+        registrar.playToServer(BreathPayload.TYPE, BreathPayload.CODEC, BreathPayload::handle);
     }
 
     /**

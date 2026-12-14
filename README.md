@@ -72,7 +72,7 @@ Six species on the drawing board. Every one has its own sky, its own weather and
 | ■ | **01 First dragon** | A dragon you can tame, sit, breed and walk with |
 | ■ | **02 Flight + Aerie** | Physics flight, stamina, thermals, gale rings, formation flying; roosts that score your build and make your dragon stronger |
 | ◆ | **03 Bond** | Trust meter, commands, the whistle (whistle done) |
-| □ | **04 Breath** | Charged breath, limited shots, dogfights |
+| ◆ | **04 Breath** | Fire blasts with limited shots and flock volleys (done); charged breath and dogfights next |
 | □ | **05 Life cycle** | Eggs, growth stages, genetics |
 | □ | **06 Real art** | Hand-made Blockbench model and animations |
 | □ | **07 Species** | The field guide comes to life |
@@ -87,14 +87,19 @@ Six species on the drawing board. Every one has its own sky, its own weather and
 
 | Key | On the ground | In the air |
 | --- | --- | --- |
-| Mouse | look | steer: the nose follows your view |
-| W / S | walk / back up | flap for speed / flare to brake and hover |
-| A / D | strafe | bank into a turn · **double-tap** for a barrel roll |
-| Space | take off | climb (a hard flap) |
-| Sprint | run | nose down: power dive · level: burst wingbeat |
+| Mouse | look | steer: the dragon's nose eases onto your view |
+| W / S | walk / back up | fly faster / flare to brake, or hover when slow |
+| A / D | strafe | carve the turn tighter · **double-tap** for a barrel roll |
+| Space | take off | climb |
 | Shift | get off | dive (it won't throw you off up high) |
+| Sprint | run | hold to boost · with a full flow bar: **Surge** |
+| Attack | | **breathe fire** (6 shots, they recharge) |
 
-Flying is physics, not a creative-mode float. Gravity pulls along your flight path, so diving builds real speed and climbing trades it away. Fly too slowly and the wings stall and the nose drops. Wingbeats cost stamina, gliding earns it back, and skimming low over water or ground feels the ground effect. Go fast enough and you break the sound barrier. The camera leans into turns, the view widens with speed, and the wind gets louder (all three adjustable in the mod's settings).
+It's built for feel, not realism. The nose follows your view on a spring that never overshoots, so turns are quick when you're slow and wide, sweeping arcs when you're fast. You can't stall: cruising is free, and only boosting uses stamina. Diving banks speed that carries through the pull-out, so a dive into a long swoop low over the water feels as big as it looks. Touch the ground too fast and you bounce back up and keep skimming instead of crashing. The camera switches to third person on take-off, pulls back as you speed up, leans into turns, and widens with speed lines; every effect can be turned off in the mod's settings.
+
+**Flow.** Fly well and the gold bar fills: skim low, thread a gap between two trees, pull out of a dive close to the ground, roll, hit gale rings, break the sound barrier. Chain stunts for a combo. More flow means a faster dragon, and a full bar plus Sprint triggers a **Surge**.
+
+**Fire.** Attack while riding breathes a blue-white blast that bursts on impact. It never hurts you, your dragon, your pets or your flock. Dragons flying in formation fire a beat after you, at the same spot. In a fight, grown dragons shoot from range on their own. It only scorches blocks if dragon griefing is on.
 
 **The aerie.** A dragon is only as strong as its home.
 
