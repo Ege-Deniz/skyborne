@@ -1,0 +1,27 @@
+package dev.skyborne.registry;
+
+import dev.skyborne.Skyborne;
+import dev.skyborne.entity.DragonEntity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+@EventBusSubscriber(modid = Skyborne.MODID)
+public final class ModEntities {
+    public static final DeferredRegister.Entities ENTITIES = DeferredRegister.createEntities(Skyborne.MODID);
+
+    public static final DeferredHolder<EntityType<?>, EntityType<DragonEntity>> DRAGON = ENTITIES.registerEntityType(
+            "dragon", DragonEntity::new, MobCategory.CREATURE,
+            builder -> builder.sized(1.6F, 1.5F).eyeHeight(1.3F).clientTrackingRange(10));
+
+    @SubscribeEvent
+    static void registerAttributes(EntityAttributeCreationEvent event) {
+        event.put(DRAGON.get(), DragonEntity.createAttributes().build());
+    }
+
+    private ModEntities() {}
+}

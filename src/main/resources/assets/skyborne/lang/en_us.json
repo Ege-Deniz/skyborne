@@ -1,0 +1,10 @@
+{
+  "itemGroup.skyborne": "Skyborne Dragons",
+  "entity.skyborne.dragon": "Dragon",
+  "item.skyborne.dragon_whistle": "Dragon Whistle",
+  "item.skyborne.dragon_spawn_egg": "Dragon Spawn Egg",
+  "skyborne.configuration.title": "Skyborne Dragons Settings",
+  "skyborne.configuration.section.skyborne.synced.toml": "Skyborne Dragons Settings",
+  "skyborne.configuration.section.skyborne.synced.toml.title": "Skyborne Dragons Settings",
+  "skyborne.configuration.dragonGriefing": "Dragon Griefing"
+}
