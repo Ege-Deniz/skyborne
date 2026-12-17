@@ -248,6 +248,8 @@ lang.update({
     "bond.skyborne.need_ride": "%s shies away from the saddle. It doesn't trust you enough yet. Feed it, fly with it, give it a home.",
     "bond.skyborne.need_breath": "%s holds its fire. It isn't sure about you yet.",
     "bond.skyborne.need_skill": "%s isn't ready to show you that yet.",
+    "flock.skyborne.curious": "A wild %s breaks away from its flock and follows you. Maybe it would take a fish.",
+    "habit.skyborne.shares_catch": "%s shares its catch with you.",
     "bond.skyborne.feeling.0": "wary of you",
     "bond.skyborne.feeling.1": "warming up to you",
     "bond.skyborne.feeling.2": "trusts you",

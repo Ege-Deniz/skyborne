@@ -87,7 +87,7 @@ Carry a **Dragon Codex** (book + gold ingot + feather) and every species you get
 | ◆ | **05 Life cycle** | Eggs that hatch near warmth, babies you feed up (done); growth stages, genetics next |
 | □ | **06 Real art** | Hand-made Blockbench model and animations |
 | ■ | **07 Species** | All six species with their own bodies, breath and a signature skill each, plus a Dragon Codex that fills in |
-| ◆ | **08 World** | Wild dragons by biome, the Haven village (done); nests in the wild, wild flocks next |
+| ◆ | **08 World** | Wild dragons by biome, the Haven village, wild flocks you can fly with (done); nests in the wild next |
 | □ | **09 Ace + polish** | Advanced flight, sound, particles |
 
 ## What works today
@@ -107,6 +107,19 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 | **Playful** | bounces around you; stunts fill flow faster |
 | **Lazy** | a little slower, but gets its stamina back fast |
 | **Greedy** | food builds trust twice as fast; brings more gifts, and starts bringing them from a lower roost tier |
+
+**Every species is at home somewhere.**
+
+- **Tidewyrm** doesn't stop at the water: hold Shift to dive under and it keeps flying underwater, trailing bubbles, and bursts out in a spray. You can breathe and see down there while you ride it.
+- **Cinderhorn** skims across lava like water, and its rider doesn't burn.
+- **Nightglide** is faster at night.
+- **Twinstorm** flies faster in rain and fastest in a thunderstorm, when it crackles, gets its breath and skill back fast, and now and then calls the lightning down on itself.
+- **Rimeback** frosts the water it walks on and flies stronger in cold places. Its rider never freezes.
+- **Thornquill** bounces off the ground like a ball.
+
+**The sky is alive.** Now and then a wild flock of one species circles in the distance in a loose V before it moves on. Fly up and join them: their slipstream carries you and refills your stamina. Stay with them long enough and one breaks away and follows you home. Land, offer it a fish, and it's yours, already trusting you enough to ride. Climb through the cloud deck and the mist rolls past you.
+
+**Dragons have their own lives.** If you watch, you'll see them sneeze a puff of whatever they breathe, nap in the sun (lazy ones more often), snap fish out of the shallows when they're hungry and sometimes bring you one, and play tag with your other dragons.
 
 **The flight.** Put a **Dragon Saddle** on a grown dragon, then right-click to climb on.
 

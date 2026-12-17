@@ -103,5 +103,7 @@
   "bond.skyborne.feeling.1": "warming up to you",
   "bond.skyborne.feeling.2": "trusts you",
   "bond.skyborne.feeling.3": "loyal to you",
-  "bond.skyborne.feeling.4": "would follow you anywhere"
+  "bond.skyborne.feeling.4": "would follow you anywhere",
+  "flock.skyborne.curious": "A wild %s breaks away from its flock and follows you. Maybe it would take a fish.",
+  "habit.skyborne.shares_catch": "%s shares its catch with you."
 }

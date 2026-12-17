@@ -6,6 +6,8 @@ import dev.skyborne.block.GaleRingBlock;
 import dev.skyborne.block.UpdraftVentBlock;
 import dev.skyborne.entity.DragonEntity;
 import dev.skyborne.entity.DragonSkill;
+import dev.skyborne.entity.DragonSpecies;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -129,6 +131,8 @@ public final class FlightPhysics {
         double s = f.speed;
         double gap = gapBelow(level, d.position(), 8);
 
+        DragonSpecies species = d.getSpecies();
+        boolean underwater = species == DragonSpecies.TIDEWYRM && d.isInWater(); // the Tidewyrm flies on underwater
         boolean hover = in.forward() < 0 && s < 0.45;      // S at low speed: hang in the air
         boolean braking = in.forward() < 0 && !hover;      // S at speed: flare the wings
 
@@ -139,7 +143,7 @@ public final class FlightPhysics {
         if (in.descend()) targetPitch = Math.max(targetPitch, hover ? 0 : 48.0F);
         if (hover) targetPitch = Mth.clamp(targetPitch, -15.0F, 20.0F);
         // forgiving: unless you ask to go down, the dragon lifts its nose rather than plough into the ground
-        if (!in.descend() && gap < 2.0 && targetPitch > 0 && s > 0.6 && f.slamTicks == 0) targetPitch *= (float) (gap / 2.0);
+        if (!in.descend() && gap < 2.0 && targetPitch > 0 && s > 0.6 && f.slamTicks == 0 && !underwater) targetPitch *= (float) (gap / 2.0);
         if (f.slamTicks > 0) targetPitch = 82.0F;
 
         // ---------------------------------------------------------- steering on a critically damped spring
@@ -253,6 +257,10 @@ public final class FlightPhysics {
                         d.getZ() + (level.getRandom().nextDouble() - 0.5) * 2, -nv.x * 0.2, 0, -nv.z * 0.2);
             }
         }
+        // ---------------------------------------------------------- the world around you
+        nv = swimming(d, nv, underwater);
+        clouds(d, nv);
+        drafting(d);
         if (f.frostTicks > 0 && d.tickCount % 2 == 0) {
             level.addParticle(ParticleTypes.SNOWFLAKE, d.getX(), d.getY() + 0.6, d.getZ(), -nv.x * 0.3, -0.05, -nv.z * 0.3);
         }
@@ -274,9 +282,10 @@ public final class FlightPhysics {
             sound(d, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 0.8F, 0.6F);
         }
 
-        boolean touching = d.onGround() || d.isInWater();
+        boolean inLava = species == DragonSpecies.CINDERHORN && d.isInLava(); // a Cinderhorn skims lava like water
+        boolean touching = d.onGround() || (d.isInWater() && species != DragonSpecies.TIDEWYRM) || inLava;
         if (touching && !in.jump()) {
-            boolean wantsLand = in.descend() || s < 0.55 || hover || braking || f.slamTicks > 0;
+            boolean wantsLand = (in.descend() || s < 0.55 || hover || braking || f.slamTicks > 0) && !inLava;
             if (f.slamTicks > 0) {
                 f.slamTicks = 0;
                 f.shake = 1.4F;
@@ -288,7 +297,15 @@ public final class FlightPhysics {
                 return;
             }
             // too fast to land: bounce off the surface and keep skimming
-            Vec3 bounce = new Vec3(nv.x, Math.max(nv.y, 0.22), nv.z);
+            boolean springy = species == DragonSpecies.THORNQUILL && d.onGround(); // a Thornquill bounces like a ball
+            Vec3 bounce = new Vec3(nv.x, Math.max(nv.y, springy ? Math.max(0.6, -nv.y * 0.75) : 0.22), nv.z);
+            if (springy && f.stuntTimer < 30) stunt(d, "BOUNCE", 0.05F);
+            if (inLava) {
+                for (int i = 0; i < 10; i++) {
+                    level.addParticle(ParticleTypes.LAVA, d.getX() + (level.getRandom().nextDouble() - 0.5) * 3, d.getY() + 0.3,
+                            d.getZ() + (level.getRandom().nextDouble() - 0.5) * 3, 0, 0.3, 0);
+                }
+            }
             d.setDeltaMovement(bounce);
             f.pitchVel = Math.min(f.pitchVel, -2.0F);
             if (d.isInWater()) {
@@ -317,6 +334,64 @@ public final class FlightPhysics {
     // ================================================================ flow and stunts
 
     /** Awards a stunt: a name on screen, flow, and a chime that climbs with the combo. */
+    /** Tidewyrm only: it keeps flying underwater, slower and trailing bubbles, and bursts out in a spray. */
+    private static Vec3 swimming(DragonEntity d, Vec3 nv, boolean underwater) {
+        FlightState f = d.flight;
+        Level level = d.level();
+        if (underwater != f.underwaterWas) {
+            for (int i = 0; i < 40; i++) {
+                double a = level.getRandom().nextDouble() * Math.PI * 2, sp = 0.3 + level.getRandom().nextDouble() * 0.5;
+                level.addParticle(ParticleTypes.SPLASH, d.getX() + Math.cos(a) * 1.5, d.getY() + 0.8, d.getZ() + Math.sin(a) * 1.5,
+                        Math.cos(a) * sp, 0.5 + level.getRandom().nextDouble() * 0.5, Math.sin(a) * sp);
+            }
+            sound(d, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, 1.0F, underwater ? 0.8F : 1.1F);
+            f.shake = Math.max(f.shake, 0.5F);
+            if (!underwater && nv.y > 0.3) stunt(d, "BREACH", 0.12F);
+            f.underwaterWas = underwater;
+        }
+        if (!underwater) return nv;
+        for (int i = 0; i < 3; i++) {
+            level.addParticle(ParticleTypes.BUBBLE, d.getX() + (level.getRandom().nextDouble() - 0.5) * 2, d.getY() + 0.6,
+                    d.getZ() + (level.getRandom().nextDouble() - 0.5) * 2, -nv.x * 0.2, 0.1, -nv.z * 0.2);
+        }
+        return nv.length() > 1.5 ? nv.scale(0.94) : nv;
+    }
+
+    /** Flying through the cloud deck: mist all around and cool air that eases your dragon's breathing. */
+    private static void clouds(DragonEntity d, Vec3 nv) {
+        FlightState f = d.flight;
+        Level level = d.level();
+        if (level.dimension() != Level.OVERWORLD) return;
+        float deck = level.environmentAttributes().getValue(EnvironmentAttributes.CLOUD_HEIGHT, d.position());
+        double dy = d.getY() + 1 - deck;
+        if (dy > -1 && dy < 5) {
+            for (int i = 0; i < 6; i++) {
+                level.addParticle(ParticleTypes.CLOUD, d.getX() + (level.getRandom().nextDouble() - 0.5) * 8, d.getY() + (level.getRandom().nextDouble() - 0.3) * 4,
+                        d.getZ() + (level.getRandom().nextDouble() - 0.5) * 8, -nv.x * 0.1, 0, -nv.z * 0.1);
+            }
+            f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.002F);
+            f.shake = Math.max(f.shake, 0.12F);
+        }
+        boolean above = dy >= 5;
+        if (above && !f.aboveCloudsWas && nv.y > 0) stunt(d, "ABOVE THE CLOUDS", 0.15F);
+        f.aboveCloudsWas = above;
+    }
+
+    /** Flying close to a wild flock: you ride their slipstream, and if you stay with them long enough they notice. */
+    private static void drafting(DragonEntity d) {
+        FlightState f = d.flight;
+        boolean near = !d.level().getEntitiesOfClass(DragonEntity.class, d.getBoundingBox().inflate(14), o -> o != d && o.isInWildFlock()).isEmpty();
+        if (!near) {
+            f.flockTicks = Math.max(0, f.flockTicks - 2);
+            return;
+        }
+        f.flockTicks++;
+        f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.004F);
+        f.flow = Math.min(1.0F, f.flow + 0.0015F);
+        if (f.flockTicks == 60) stunt(d, "IN THEIR SLIPSTREAM", 0.05F);
+        if (f.flockTicks == 300) stunt(d, "FLYING WITH THE FLOCK", 0.2F);
+    }
+
     /**
      * Rider's client: the skill key was pressed and the dragon agreed. This is the flight half of the skill; the
      * server does the rest when the packet arrives.
@@ -634,7 +709,9 @@ public final class FlightPhysics {
             int n = 2 + (int) (s * 2);
             for (int i = 0; i < n; i++) {
                 double ox = (level.getRandom().nextDouble() - 0.5) * 3, oz = (level.getRandom().nextDouble() - 0.5) * 3;
-                if (!bs.getFluidState().isEmpty()) {
+                if (bs.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) {
+                    level.addParticle(ParticleTypes.LAVA, d.getX() + ox, below.getY() + 1.05, d.getZ() + oz, 0, 0.2, 0);
+                } else if (!bs.getFluidState().isEmpty()) {
                     level.addParticle(ParticleTypes.SPLASH, d.getX() + ox, below.getY() + 1.05, d.getZ() + oz, -nv.x * 0.3, 0.35, -nv.z * 0.3);
                     level.addParticle(ParticleTypes.BUBBLE_POP, d.getX() + ox, below.getY() + 1.05, d.getZ() + oz, 0, 0.05, 0);
                 } else if (!bs.isAir()) {

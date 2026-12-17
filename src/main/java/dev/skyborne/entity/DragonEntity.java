@@ -113,6 +113,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private static final EntityDataAccessor<Integer> DATA_TRUST = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_PERSONALITY = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_SKILL_CD = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_WILD_FLOCK = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
 
     // ---- the bond: trust needed before a dragon will do each thing for you
     public static final int TRUST_RIDE = 30, TRUST_BREATH = 50, TRUST_MAX = 100;
@@ -148,6 +149,14 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private boolean ownerAway;
     private int greetTicks;
 
+    // ---- wild life (server)
+    private @Nullable WildFlock wildFlock;
+    private @Nullable UUID curiousOf;
+    private int curiousTicks;
+    private int napTicks;
+    private @Nullable DragonEntity playmate;
+    private int playTicks;
+
     public DragonEntity(EntityType<? extends DragonEntity> type, Level level) {
         super(type, level);
     }
@@ -175,6 +184,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         builder.define(DATA_TRUST, 0);
         builder.define(DATA_PERSONALITY, 0);
         builder.define(DATA_SKILL_CD, 0);
+        builder.define(DATA_WILD_FLOCK, false);
     }
 
     @Override
@@ -211,6 +221,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         output.putInt("Trust", this.getTrust());
         output.putString("Personality", this.getPersonality().id);
         output.putInt("SkillCooldown", this.getSkillCooldown());
+        output.putBoolean("Napping", this.napTicks > 0);
         output.storeNullable("HomePos", BlockPos.CODEC, this.homePos);
     }
 
@@ -236,6 +247,10 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         this.entityData.set(DATA_PERSONALITY, personality);
         this.entityData.set(DATA_SKILL_CD, input.getIntOr("SkillCooldown", 0));
+        if (input.getBooleanOr("Napping", false)) {
+            this.setOrderedToSit(false); // a nap doesn't survive a reload
+            this.setInSittingPose(false);
+        }
         this.entityData.set(DATA_SHOTS, input.getIntOr("Shots", this.getMaxShots()));
         this.applySpeciesSize();
         this.homePos = input.read("HomePos", BlockPos.CODEC).orElse(null);
@@ -381,6 +396,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             this.addTrust(this.getPersonality().flightTrust);
         }
         this.greetTick(level);
+        this.elementTick(level);
+        this.habitTick(level);
         // playful dragons bounce around you when they're happy
         if (this.isTame() && this.getPersonality() == Personality.PLAYFUL && !this.isVehicle() && !this.isOrderedToSit() && this.onGround()
                 && !this.entityData.get(DATA_FLYING) && this.random.nextInt(400) == 0 && this.getOwner() != null && this.distanceToSqr(this.getOwner()) < 12 * 12) {
@@ -423,6 +440,228 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             } else {
                 this.getLookControl().setLookAt(owner); // a wary dragon only watches you come back
             }
+        }
+    }
+
+    // ================================================================ wild life
+
+    public boolean isInWildFlock() {
+        return this.entityData.get(DATA_WILD_FLOCK);
+    }
+
+    @Nullable WildFlock getWildFlock() {
+        return this.wildFlock;
+    }
+
+    void setWildFlock(@Nullable WildFlock flock) {
+        this.wildFlock = flock;
+        this.entityData.set(DATA_WILD_FLOCK, flock != null);
+    }
+
+    /** A wild dragon that flew with you follows you for a while. Offer it a fish and it's yours. */
+    void becomeCuriousOf(Player player) {
+        this.curiousOf = player.getUUID();
+        this.curiousTicks = 20 * 150;
+    }
+
+    private void tickCurious(ServerLevel level) {
+        Player p = level.getPlayerByUUID(this.curiousOf);
+        if (p == null || --this.curiousTicks <= 0 || p.level() != level) {
+            this.curiousOf = null;
+            this.flightTarget = null;
+            return;
+        }
+        boolean playerAirborne = (p.getVehicle() instanceof DragonEntity m && m.isFlyingNow()) || p.isFallFlying();
+        double d2 = this.distanceToSqr(p);
+        if (playerAirborne) {
+            Vec3 side = Vec3.directionFromRotation(0, p.getYRot() - 110).scale(7);
+            this.flightTarget = p.position().add(side).add(0, 1, 0);
+            this.takeOffIfGrounded();
+        } else if (d2 > 16 * 16) {
+            Vec3 side = Vec3.directionFromRotation(0, p.getYRot() + 60).scale(6);
+            this.flightTarget = p.position().add(side);
+            this.takeOffIfGrounded();
+        } else {
+            this.flightTarget = null; // glide down and land near you
+            if (!this.entityData.get(DATA_FLYING)) {
+                if (d2 > 6 * 6) this.getNavigation().moveTo(p, 1.0);
+                else this.getNavigation().stop();
+                this.getLookControl().setLookAt(p);
+                if (this.tickCount % 60 == 0) {
+                    level.sendParticles(ParticleTypes.NOTE, this.getX(), this.getY() + this.getBbHeight() + 0.3, this.getZ(), 1, 0.3, 0.2, 0.3, 1);
+                }
+            }
+        }
+    }
+
+    /** Each species is at home somewhere, and shares a little of it with its rider. */
+    private void elementTick(ServerLevel level) {
+        DragonSpecies sp = this.getSpecies();
+        if (this.getControllingPassenger() instanceof Player rider && this.tickCount % 20 == 0) {
+            switch (sp) {
+                case TIDEWYRM -> {
+                    if (this.isInWater()) rider.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.CONDUIT_POWER, 100, 0, true, false));
+                }
+                case CINDERHORN -> rider.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 60, 0, true, false));
+                case RIMEBACK -> rider.setTicksFrozen(0);
+                default -> {}
+            }
+        }
+        // a Rimeback frosts the water it walks on, so it never has to swim
+        if (sp == DragonSpecies.RIMEBACK && !this.entityData.get(DATA_FLYING) && this.tickCount % 4 == 0 && (this.onGround() || this.isInWater())) {
+            BlockPos c = this.blockPosition().below();
+            for (BlockPos p : BlockPos.betweenClosed(c.offset(-2, -1, -2), c.offset(2, 0, 2))) {
+                if (p.distSqr(c) <= 5 && level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.WATER) && level.getFluidState(p).isSource()
+                        && level.getBlockState(p.above()).isAir()) {
+                    level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.FROSTED_ICE.defaultBlockState());
+                    level.scheduleTick(p, net.minecraft.world.level.block.Blocks.FROSTED_ICE, 60 + this.random.nextInt(60));
+                }
+            }
+        }
+        // a Twinstorm in a thunderstorm crackles, gets its skill back fast, and now and then calls the lightning down on itself
+        if (sp == DragonSpecies.TWINSTORM && level.isThundering() && level.canSeeSky(this.blockPosition())) {
+            if (this.getSkillCooldown() > 1) this.entityData.set(DATA_SKILL_CD, this.getSkillCooldown() - 2);
+            if (this.tickCount % 5 == 0) {
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + this.getBbHeight() * 0.7, this.getZ(), 2, 0.8, 0.5, 0.8, 0.2);
+            }
+            if (this.random.nextInt(900) == 0) {
+                net.minecraft.world.entity.LightningBolt bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+                if (bolt != null) {
+                    bolt.snapTo(this.getX(), this.getY(), this.getZ());
+                    bolt.setVisualOnly(true);
+                    level.addFreshEntity(bolt);
+                }
+                this.heal(6.0F);
+                this.entityData.set(DATA_SHOTS, this.getMaxShots());
+            }
+        }
+    }
+
+    /**
+     * Small things dragons do when nobody asks them to: sneeze, nap in the sun, catch a fish, chase each other
+     * around. None of it is a feature you have to use; it's just there if you watch.
+     */
+    private void habitTick(ServerLevel level) {
+        if (this.napTicks > 0) {
+            this.tickNap(level);
+            return;
+        }
+        boolean idle = !this.isVehicle() && this.onGround() && !this.entityData.get(DATA_FLYING) && this.mode == Mode.NONE
+                && this.getTarget() == null && !this.sleepingAtHome && this.greetTicks <= 0 && this.curiousOf == null;
+        if (!idle) return;
+        if (this.random.nextInt(2400) == 0) this.sneeze(level);
+        if (this.playTicks > 0) {
+            this.tickPlay(level);
+            return;
+        }
+        if (this.isBaby() || this.isOrderedToSit()) return;
+        // a nap in the sun
+        int napChance = this.getPersonality() == Personality.LAZY ? 700 : 2400;
+        if (this.isTame() && level.isBrightOutside() && !level.isRaining() && level.canSeeSky(this.blockPosition()) && this.random.nextInt(napChance) == 0) {
+            this.napTicks = 600 + this.random.nextInt(900);
+            this.getNavigation().stop();
+            this.setOrderedToSit(true);
+            this.setInSittingPose(true);
+            return;
+        }
+        // fishing
+        if (!this.isFed() && this.tickCount % 100 == 0 && this.random.nextInt(this.getSpecies() == DragonSpecies.TIDEWYRM ? 3 : 10) == 0) {
+            this.tryFishing(level);
+        }
+        // play with another of your dragons
+        if (this.isTame() && this.random.nextInt(3000) == 0) {
+            for (DragonEntity other : level.getEntitiesOfClass(DragonEntity.class, this.getBoundingBox().inflate(12),
+                    o -> o != this && o.isTame() && o.getOwnerReference() != null && o.getOwnerReference().equals(this.getOwnerReference())
+                            && !o.isOrderedToSit() && !o.isVehicle() && o.onGround() && !o.isBaby())) {
+                this.playmate = other;
+                other.playmate = this;
+                this.playTicks = other.playTicks = 160;
+                break;
+            }
+        }
+    }
+
+    private void tickNap(ServerLevel level) {
+        LivingEntity owner = this.getOwner();
+        boolean woken = !this.isOrderedToSit() || this.isVehicle() || this.getTarget() != null || level.isRaining() || level.isDarkOutside()
+                || (owner != null && this.distanceToSqr(owner) < 3 * 3 && this.random.nextInt(40) == 0);
+        if (--this.napTicks <= 0 || woken) {
+            this.napTicks = 0;
+            this.setOrderedToSit(false);
+            this.setInSittingPose(false);
+            this.playSound(SoundEvents.ENDER_DRAGON_AMBIENT, 0.25F, this.getVoicePitch() * 1.4F); // a yawn
+            return;
+        }
+        this.getNavigation().stop();
+        if (this.tickCount % 70 == 0) { // slow breaths
+            level.sendParticles(ParticleTypes.POOF, this.getX(), this.getY() + this.getBbHeight() * 0.8, this.getZ(), 1, 0.2, 0.05, 0.2, 0.0);
+        }
+    }
+
+    private void tickPlay(ServerLevel level) {
+        DragonEntity mate = this.playmate;
+        if (mate == null || !mate.isAlive() || mate.isVehicle() || --this.playTicks <= 0 || this.distanceToSqr(mate) > 24 * 24) {
+            if (this.playTicks <= 0 && mate != null) {
+                level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.getBbHeight() + 0.2, this.getZ(), 1, 0.3, 0.2, 0.3, 0);
+            }
+            this.playTicks = 0;
+            this.playmate = null;
+            return;
+        }
+        // tag: the chaser swaps every two seconds
+        boolean chasing = (this.playTicks / 40) % 2 == (this.getId() < mate.getId() ? 0 : 1);
+        if (chasing) {
+            this.getNavigation().moveTo(mate, 1.5);
+        } else if (this.tickCount % 10 == 0) {
+            Vec3 away = this.position().add(this.position().subtract(mate.position()).normalize().scale(6));
+            this.getNavigation().moveTo(away.x, away.y, away.z, 1.4);
+        }
+        if (this.onGround() && this.random.nextInt(30) == 0) {
+            this.setDeltaMovement(this.getDeltaMovement().add(0, 0.45, 0));
+            level.sendParticles(ParticleTypes.NOTE, this.getX(), this.getY() + this.getBbHeight() + 0.3, this.getZ(), 1, 0.3, 0.2, 0.3, 1);
+        }
+    }
+
+    /** A puff of whatever it breathes, from the nose. */
+    private void sneeze(ServerLevel level) {
+        Vec3 fwd = Vec3.directionFromRotation(0, this.yHeadRot);
+        Vec3 nose = this.position().add(0, this.getBbHeight() * 0.7, 0).add(fwd.scale(this.getBbWidth() * 0.7 + 0.4));
+        var particle = switch (this.getSpecies()) {
+            case NIGHTGLIDE -> ParticleTypes.SOUL_FIRE_FLAME;
+            case CINDERHORN -> ParticleTypes.FLAME;
+            case TIDEWYRM -> ParticleTypes.SPLASH;
+            case RIMEBACK -> ParticleTypes.SNOWFLAKE;
+            case TWINSTORM -> ParticleTypes.ELECTRIC_SPARK;
+            case THORNQUILL -> ParticleTypes.HAPPY_VILLAGER;
+        };
+        level.sendParticles(particle, nose.x, nose.y, nose.z, 8, 0.1, 0.1, 0.1, 0.05);
+        level.sendParticles(ParticleTypes.POOF, nose.x, nose.y, nose.z, 3, 0.1, 0.1, 0.1, 0.02);
+        this.playSound(SoundEvents.PANDA_SNEEZE, 0.6F, this.isBaby() ? 1.5F : 0.7F);
+    }
+
+    /** Hungry with water nearby: it snaps a fish out of the shallows. Sometimes it brings you one. */
+    private void tryFishing(ServerLevel level) {
+        BlockPos c = this.blockPosition();
+        BlockPos spot = null;
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-6, -3, -6), c.offset(6, 1, 6))) {
+            if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.WATER) && level.getBlockState(p.above()).isAir()) {
+                spot = p.immutable();
+                break;
+            }
+        }
+        if (spot == null) return;
+        this.getLookControl().setLookAt(Vec3.atCenterOf(spot));
+        level.sendParticles(ParticleTypes.SPLASH, spot.getX() + 0.5, spot.getY() + 1, spot.getZ() + 0.5, 20, 0.4, 0.2, 0.4, 0.2);
+        level.sendParticles(ParticleTypes.FISHING, spot.getX() + 0.5, spot.getY() + 1, spot.getZ() + 0.5, 6, 0.3, 0.1, 0.3, 0.05);
+        level.playSound(null, spot, SoundEvents.FISHING_BOBBER_SPLASH, SoundSource.NEUTRAL, 0.8F, 0.8F);
+        this.playSound(SoundEvents.GENERIC_EAT.value(), 0.7F, 0.8F);
+        this.entityData.set(DATA_FED, true);
+        this.heal(4.0F);
+        LivingEntity owner = this.getOwner();
+        if (this.isTame() && owner instanceof ServerPlayer sp && this.distanceToSqr(owner) < 16 * 16 && this.random.nextInt(3) == 0) {
+            Vec3 at = owner.position().add(0, 0.5, 0);
+            level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, new ItemStack(this.random.nextBoolean() ? Items.COD : Items.SALMON)));
+            sp.sendOverlayMessage(Component.translatable("habit.skyborne.shares_catch", this.getDisplayName()).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
     }
 
@@ -495,7 +734,11 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     }
 
     public float flapPower() {
-        return (1.0F + 0.03F * this.getHomeTier()) * this.getSpecies().speed * this.getPersonality().power;
+        float element = 1.0F;
+        if (this.getSpecies() == DragonSpecies.NIGHTGLIDE && this.level().isDarkOutside()) element = 1.15F;   // the night is its own
+        if (this.getSpecies() == DragonSpecies.TWINSTORM && this.level().isRaining()) element = this.level().isThundering() ? 1.2F : 1.08F;
+        if (this.getSpecies() == DragonSpecies.RIMEBACK && this.level().getBiome(this.blockPosition()).value().coldEnoughToSnow(this.blockPosition(), this.level().getSeaLevel())) element = 1.1F;
+        return (1.0F + 0.03F * this.getHomeTier()) * this.getSpecies().speed * this.getPersonality().power * element;
     }
 
     public float agility() {
@@ -649,7 +892,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     private void breathTick(ServerLevel level) {
         if (this.blastCooldown > 0) this.blastCooldown--;
-        if (this.getShots() < this.getMaxShots() && ++this.shotRecharge >= (this.isFed() ? 40 : 60)) {
+        boolean stormCharged = this.getSpecies() == DragonSpecies.TWINSTORM && level.isThundering();
+        if (this.getShots() < this.getMaxShots() && ++this.shotRecharge >= (stormCharged ? 12 : this.isFed() ? 40 : 60)) {
             this.shotRecharge = 0;
             this.entityData.set(DATA_SHOTS, this.getShots() + 1);
         }
@@ -728,6 +972,17 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             return;
         }
         if (flying) this.getNavigation().stop();
+        if (!this.isTame() && !this.isBaby()) {
+            if (this.wildFlock != null) {
+                this.flightTarget = this.wildFlock.pointFor(this);
+                this.takeOffIfGrounded();
+                return;
+            }
+            if (this.curiousOf != null) {
+                this.tickCurious(level);
+                return;
+            }
+        }
         if (this.isBaby() || !this.isTame()) {
             this.flightTarget = null;
             return;
@@ -1072,9 +1327,12 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     }
 
     private void tryToTame(Player player) {
-        if (this.random.nextInt(TAME_CHANCE) == 0 && !net.neoforged.neoforge.event.EventHooks.onAnimalTame(this, player)) {
+        boolean curious = player.getUUID().equals(this.curiousOf);
+        if ((curious || this.random.nextInt(TAME_CHANCE) == 0) && !net.neoforged.neoforge.event.EventHooks.onAnimalTame(this, player)) {
             this.tame(player);
-            this.setTrust(20);
+            this.setTrust(curious ? TRUST_RIDE : 20); // you've already flown together
+            this.curiousOf = null;
+            this.setWildFlock(null);
             this.navigation.stop();
             this.setTarget(null);
             this.setOrderedToSit(true);
