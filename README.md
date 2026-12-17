@@ -26,14 +26,14 @@ There are a lot of dragon mods. Players keep telling the same three stories abou
 | What players say | What Skyborne does about it |
 |---|---|
 | *"Flying feels like steering a boat"* | Momentum flight: dives build speed, climbs spend it, the dragon banks into turns on its own. An **Easy** mode for everyone, an **Ace** mode for barrel rolls. |
-| *"My dragon is a dumb horse with wings"* | A **trust bond** from 0 to 100, earned by feeding, flying and healing. Personalities rolled at hatch: Brave, Shy, Playful, Lazy, Greedy. |
+| *"My dragon is a dumb horse with wings"* | A **bond** that grows from wary to devoted as you feed it, fly with it and give it a home. Personalities rolled at hatch: Brave, Shy, Playful, Lazy, Greedy. |
 | *"It burned my base down"* | **No griefing by default.** Breath leaves blocks alone unless a server turns it on. |
 
 ## Seven pillars
 
 ```
 01  FLIGHT     the best flying in Minecraft: momentum, auto-banking, no motion sickness
-02  BOND       trust unlocks riding (30), breath on command (50), tricks (80)
+02  BOND       wary to devoted: it lets you ride, then breathes for you, then learns its skill
 03  BRAINS     follow, stay, wander, guard, go home; never stuck in a 1-block hole
 04  LIFE       egg → hatchling → juvenile → adult, with inherited colours and rare mutations
 05  SPECIES    one breath and one mobility skill each, so every dragon flies differently
@@ -60,16 +60,16 @@ Eyes, lava, spots, crystals and lightning glow in the dark.
   <img src="docs/art/field-guide.png" alt="Six collectible species cards: Nightglide, Cinderhorn, Tidewyrm, Rimeback, Twinstorm, Thornquill" width="100%">
 </p>
 
-| No. | Species | Flies | Breath (in game) | Shots | Found in |
-|---|---|---|---|---|---|
-| 01 | **Nightglide** | fastest, nimblest | plasma bolt that bursts on impact | 6 | forests, hills |
-| 02 | **Cinderhorn** | slow, heavy, tough (64 hp) | lava spit: the biggest blast, sets enemies alight. Immune to fire | 4 | badlands, savanna |
-| 03 | **Tidewyrm** | balanced | scalding steam: a hard shove, and it puts out fires | 6 | beaches, rivers |
-| 04 | **Rimeback** | steady glider | frost: slows and freezes enemies, ices over water for a moment | 5 | snowy biomes |
-| 05 | **Twinstorm** | fast | lightning that arcs to up to four enemies | 5 | mountains, windswept hills |
-| 06 | **Thornquill** | small, quick | a fan of five spines | 8 | plains, flower forests |
+| No. | Species | Flies | Breath (in game) | Shots | Skill (R, once it trusts you) | Found in |
+|---|---|---|---|---|---|---|
+| 01 | **Nightglide** | fastest, nimblest | plasma bolt that bursts on impact | 6 | **Shadow Veil:** you both turn invisible, hunters lose the trail, and it surges forward | forests, hills |
+| 02 | **Cinderhorn** | slow, heavy, tough (64 hp) | lava spit: the biggest blast, sets enemies alight. Immune to fire | 4 | **Magma Quake:** drops like a meteor; the ground erupts where it lands | badlands, savanna |
+| 03 | **Tidewyrm** | balanced | scalding steam: a hard shove, and it puts out fires | 6 | **Tidal Roar:** a wave that throws enemies back, douses fires and heals your side | beaches, rivers |
+| 04 | **Rimeback** | steady glider | frost: slows and freezes enemies, ices over water for a moment | 5 | **Winter's Wake:** 10 s of free boosting; water freezes under it, enemies slow | snowy biomes |
+| 05 | **Twinstorm** | fast | lightning that arcs to up to four enemies | 5 | **Storm Blink:** flashes forward as lightning and strikes where it lands | mountains, windswept hills |
+| 06 | **Thornquill** | small, quick | a fan of five spines | 8 | **Quill Nova:** a ring of spines in every direction | plains, flower forests |
 
-Stats and skills (stealth dive, ground slam and the rest) will keep changing as the species get built out.
+Carry a **Dragon Codex** (book + gold ingot + feather) and every species you get near is written into it. Right-click to read it: each page you've found shows the dragon turning in 3D, with its breath, home, skill and stats. The pages you haven't found give a hint where to look.
 
 ## Flight plan
 
@@ -82,17 +82,31 @@ Stats and skills (stealth dive, ground slam and the rest) will keep changing as 
 | ■ | **00 Setup** | The mod loads in Minecraft 26.3 |
 | ■ | **01 First dragon** | A dragon you can tame, sit, breed and walk with |
 | ■ | **02 Flight + Aerie** | Physics flight, stamina, thermals, gale rings, formation flying; roosts that score your build and make your dragon stronger |
-| ◆ | **03 Bond** | Trust meter, commands, the whistle (whistle done) |
+| ◆ | **03 Bond** | A bond that grows from wary to devoted and unlocks riding, breath and skills; five personalities; greetings; the whistle (done). More commands next |
 | ◆ | **04 Breath** | Fire blasts with limited shots and flock volleys (done); charged breath and dogfights next |
 | ◆ | **05 Life cycle** | Eggs that hatch near warmth, babies you feed up (done); growth stages, genetics next |
 | □ | **06 Real art** | Hand-made Blockbench model and animations |
-| ◆ | **07 Species** | All six species with their own skins, stats and breath (done); species skills next |
+| ■ | **07 Species** | All six species with their own bodies, breath and a signature skill each, plus a Dragon Codex that fills in |
 | ◆ | **08 World** | Wild dragons by biome, the Haven village (done); nests in the wild, wild flocks next |
 | □ | **09 Ace + polish** | Advanced flight, sound, particles |
 
 ## What works today
 
 **The pet.** Spawn egg in the *Skyborne Dragons* tab. Tame it with fish (about one try in three). Empty-hand right-click to sit or stand. Breed two tamed dragons and the baby is already yours. It defends you, leaves your other pets alone, and ignores your misclicks unless you sneak.
+
+**The bond.** There's no number to grind. A dragon you've just tamed is wary of you: it won't take a saddle, it watches you from a distance. Feed it, fly with it, give it a roost to sleep on, and it warms up. Hatch one yourself and it already half trusts you. Hit it on purpose and it remembers.
+
+As the bond grows it lets you do more. First it carries you. Then it breathes fire when you ask. Then it learns its species skill for you. When it trusts you completely it says so. When you come back after being away, a dragon that likes you trots over, rumbles and nuzzles you. A wary one just watches you come back. Empty-hand right-click to sit it, and you'll see how it feels about you: *wary*, *warming up*, *trusts you*, *loyal*, or *would follow you anywhere*.
+
+While you ride, a small heart beside the stamina bar glows warmer as the bond grows. Once it has learned its skill, the skill's name glows when it's ready. Stunts show as a quiet word that drifts up and fades, not as a score.
+
+| Personality | What it means |
+|---|---|
+| **Brave** | one extra breath shot; trusts you faster from flying together |
+| **Shy** | slow to trust, but quick and twitchy in the air |
+| **Playful** | bounces around you; stunts fill flow faster |
+| **Lazy** | a little slower, but gets its stamina back fast |
+| **Greedy** | food builds trust twice as fast; brings more gifts, and starts bringing them from a lower roost tier |
 
 **The flight.** Put a **Dragon Saddle** on a grown dragon, then right-click to climb on.
 
@@ -105,6 +119,7 @@ Stats and skills (stealth dive, ground slam and the rest) will keep changing as 
 | Shift | get off | dive (it won't throw you off up high) |
 | Sprint | run | hold to boost · with a full flow bar: **Surge** |
 | Attack | | **breathe fire** (6 shots, they recharge) |
+| R | **species skill** | **species skill**, once your dragon trusts you enough (rebind under *Skyborne Dragons* in Controls) |
 
 It's built for feel, not realism. The nose follows your view on a spring that never overshoots, so turns are quick when you're slow and wide, sweeping arcs when you're fast. You can't stall: cruising is free, and only boosting uses stamina. Diving banks speed that carries through the pull-out, so a dive into a long swoop low over the water feels as big as it looks. Touch the ground too fast and you bounce back up and keep skimming instead of crashing. The camera switches to third person on take-off, pulls back as you speed up, leans into turns, and widens with speed lines; every effect can be turned off in the mod's settings.
 
@@ -126,7 +141,7 @@ It's built for feel, not realism. The nose follows your view on a spring that ne
 
 **The Haven.** Run `/skyborne haven` (or sneak-right-click with a **Haven Charter** in creative) and a whole dragon village rises around you. It levels a square 69 blocks wide, so pick open ground. You get:
 
-- six stables, one per species, each with a top-tier roost under open sky, hay, warm campfires, a gold hoard and full troughs, and a tamed, saddled dragon already living in it: Umbra, Kettle, Brine, Hush, Static and Bramble
+- six stables, one per species, each with a top-tier roost under open sky, hay, warm campfires, a gold hoard and full troughs, and a tamed, saddled, fully bonded dragon already living in it: Umbra, Kettle, Brine, Hush, Static and Bramble
 - a great hall with feast tables, a long hearth, a throne, supply chests and a hatchery of eggs warming by the fire
 - a plaza with a bonfire updraft that throws you into the sky, and perch pillars
 - an arena with targets and straw dummies to practise your breath on
@@ -134,7 +149,7 @@ It's built for feel, not realism. The nose follows your view on a spring that ne
 - a fish pond whose traps keep the troughs on its bank stocked
 - a saddle-maker's smithy, a log palisade with four gates, and a ring of gale rings circling the sky for laps
 
-`/skyborne dragon <species>` gives you a single tamed, saddled dragon of any species.
+`/skyborne dragon <species>` gives you a single tamed, saddled, fully bonded dragon of any species.
 
 The current model is a placeholder; Phase 6 replaces it.
 

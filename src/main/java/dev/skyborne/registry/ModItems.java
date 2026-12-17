@@ -1,6 +1,7 @@
 package dev.skyborne.registry;
 
 import dev.skyborne.Skyborne;
+import dev.skyborne.item.DragonCodexItem;
 import dev.skyborne.item.DragonEggItem;
 import dev.skyborne.item.DragonWhistleItem;
 import dev.skyborne.item.HavenCharterItem;
@@ -27,6 +28,10 @@ public final class ModItems {
 
     /** Creative only: builds a whole dragon village around you, with a tamed dragon of every species. */
     public static final DeferredItem<HavenCharterItem> HAVEN_CHARTER = ITEMS.registerItem("haven_charter", HavenCharterItem::new, p -> p.stacksTo(1));
+
+    /** A field guide that fills itself in as you meet each species. */
+    public static final DeferredItem<DragonCodexItem> DRAGON_CODEX = ITEMS.registerItem("dragon_codex", DragonCodexItem::new,
+            p -> p.stacksTo(1));
 
     static {
         ITEMS.registerSimpleBlockItem(ModBlocks.ROOST);

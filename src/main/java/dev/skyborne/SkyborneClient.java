@@ -26,6 +26,12 @@ public class SkyborneClient {
         // Adds a "Config" button for this mod on the Mods screen.
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         FlightClient.init();
+        dev.skyborne.item.DragonCodexItem.openScreen = stack -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new dev.skyborne.client.CodexScreen(stack));
+    }
+
+    @SubscribeEvent
+    static void registerKeys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) {
+        FlightClient.registerKeys(event);
     }
 
     @SubscribeEvent

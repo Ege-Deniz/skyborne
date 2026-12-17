@@ -5,6 +5,7 @@ import java.util.Iterator;
 import dev.skyborne.block.GaleRingBlock;
 import dev.skyborne.block.UpdraftVentBlock;
 import dev.skyborne.entity.DragonEntity;
+import dev.skyborne.entity.DragonSkill;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -56,6 +57,7 @@ public final class FlightPhysics {
     public static void tickRidden(DragonEntity d, Player rider, Vec3 groundInput, FlightInput in) {
         FlightState f = d.flight;
         f.tickTimers();
+        if (f.frostTicks > 0) f.frostTicks--;
         if (f.flying) {
             air(d, rider, in);
         } else {
@@ -137,7 +139,8 @@ public final class FlightPhysics {
         if (in.descend()) targetPitch = Math.max(targetPitch, hover ? 0 : 48.0F);
         if (hover) targetPitch = Mth.clamp(targetPitch, -15.0F, 20.0F);
         // forgiving: unless you ask to go down, the dragon lifts its nose rather than plough into the ground
-        if (!in.descend() && gap < 2.0 && targetPitch > 0 && s > 0.6) targetPitch *= (float) (gap / 2.0);
+        if (!in.descend() && gap < 2.0 && targetPitch > 0 && s > 0.6 && f.slamTicks == 0) targetPitch *= (float) (gap / 2.0);
+        if (f.slamTicks > 0) targetPitch = 82.0F;
 
         // ---------------------------------------------------------- steering on a critically damped spring
         double fastness = Mth.clamp(s / 2.4, 0.0, 1.0);
@@ -150,7 +153,7 @@ public final class FlightPhysics {
             maxTurn = 12.0F;
         }
         // nimble species turn tighter, heavy ones carve wider arcs
-        float agility = d.getSpecies().agility;
+        float agility = d.agility();
         k = Math.min(0.2F, k * agility);
         keep = (1.0F - Mth.sqrt(k)) * (1.0F - Mth.sqrt(k));
         maxTurn *= agility;
@@ -171,7 +174,7 @@ public final class FlightPhysics {
         f.boosting = in.sprint() && !hover && !braking && f.stamina > 0.02F;
         if (f.boosting && f.surgeTicks == 0) {
             target += BOOST;
-            f.stamina -= 0.0055F;
+            if (f.frostTicks == 0) f.stamina -= 0.0055F;
         } else if (!f.boosting) {
             f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.0035F * d.staminaRegen());
         }
@@ -235,6 +238,25 @@ public final class FlightPhysics {
         }
         nv = galeRings(d, nv, fwd);
 
+        // ---------------------------------------------------------- species skills
+        if (f.slamTicks > 0) {
+            f.slamTicks--;
+            nv = new Vec3(nv.x * 0.85, Math.min(nv.y, -1.7), nv.z * 0.85);
+            f.shake = Math.max(f.shake, 0.4F);
+        }
+        if (f.blinkTicks > 0) {
+            f.blinkTicks--;
+            nv = fwd.scale(3.6);
+            s = Math.max(s, 1.7);
+            for (int i = 0; i < 6; i++) {
+                level.addParticle(ParticleTypes.ELECTRIC_SPARK, d.getX() + (level.getRandom().nextDouble() - 0.5) * 2, d.getY() + 1,
+                        d.getZ() + (level.getRandom().nextDouble() - 0.5) * 2, -nv.x * 0.2, 0, -nv.z * 0.2);
+            }
+        }
+        if (f.frostTicks > 0 && d.tickCount % 2 == 0) {
+            level.addParticle(ParticleTypes.SNOWFLAKE, d.getX(), d.getY() + 0.6, d.getZ(), -nv.x * 0.3, -0.05, -nv.z * 0.3);
+        }
+
         // ---------------------------------------------------------- move
         d.setYRot(yaw);
         d.setXRot(pitch);
@@ -254,7 +276,13 @@ public final class FlightPhysics {
 
         boolean touching = d.onGround() || d.isInWater();
         if (touching && !in.jump()) {
-            boolean wantsLand = in.descend() || s < 0.55 || hover || braking;
+            boolean wantsLand = in.descend() || s < 0.55 || hover || braking || f.slamTicks > 0;
+            if (f.slamTicks > 0) {
+                f.slamTicks = 0;
+                f.shake = 1.4F;
+                f.fovKick = 1.0F;
+                stunt(d, "MAGMA QUAKE", 0.15F);
+            }
             if (wantsLand) {
                 land(d, nv);
                 return;
@@ -289,11 +317,49 @@ public final class FlightPhysics {
     // ================================================================ flow and stunts
 
     /** Awards a stunt: a name on screen, flow, and a chime that climbs with the combo. */
+    /**
+     * Rider's client: the skill key was pressed and the dragon agreed. This is the flight half of the skill; the
+     * server does the rest when the packet arrives.
+     */
+    public static void startSkill(DragonEntity d) {
+        FlightState f = d.flight;
+        DragonSkill skill = d.getSkill();
+        switch (skill) {
+            case SHADOW_VEIL -> {
+                if (f.flying) {
+                    f.surgeTicks = Math.max(f.surgeTicks, 30);
+                    f.momentum = Math.max(f.momentum, 0.5);
+                }
+                f.fovKick = 0.8F;
+            }
+            case MAGMA_QUAKE -> {
+                if (f.flying) f.slamTicks = 60;
+                else f.shake = 1.2F;
+            }
+            case STORM_BLINK -> {
+                if (f.flying) {
+                    f.blinkTicks = 4;
+                } else {
+                    Vec3 look = Vec3.directionFromRotation(0, d.getYRot());
+                    d.setDeltaMovement(look.x * 2.2, 0.6, look.z * 2.2);
+                }
+                f.fovKick = 1.0F;
+            }
+            case WINTERS_WAKE -> {
+                f.frostTicks = 200;
+                f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.3F);
+            }
+            default -> {}
+        }
+        f.shake = Math.max(f.shake, 0.6F);
+        stunt(d, skill.displayName().getString().toUpperCase(java.util.Locale.ROOT), 0.1F);
+    }
+
     static void stunt(DragonEntity d, String name, float flowGain) {
         FlightState f = d.flight;
         f.combo = f.comboTimer > 0 ? f.combo + 1 : 1;
         f.comboTimer = 90;
-        f.flow = Math.min(1.0F, f.flow + flowGain * (1.0F + 0.15F * (f.combo - 1)));
+        f.flow = Math.min(1.0F, f.flow + flowGain * d.getPersonality().flowGain * (1.0F + 0.15F * (f.combo - 1)));
         f.stunt = name;
         f.stuntTimer = 45;
         sound(d, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.35F, 0.9F + 0.08F * Math.min(f.combo, 10));
@@ -502,7 +568,7 @@ public final class FlightPhysics {
                 double boost = 0.55 + 0.12 * Math.min(f.ringChain - 1, 5);
                 f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.25F);
                 f.fovKick = 1.0F;
-                stunt(d, f.ringChain > 1 ? "RING CHAIN x" + f.ringChain : "GALE RING", 0.12F);
+                stunt(d, f.ringChain > 1 ? "RING CHAIN" : "GALE RING", 0.12F);
                 f.shake = 0.4F;
                 Vec3 dir = nv.lengthSqr() > 1.0E-4 ? nv.normalize() : fwd;
                 nv = nv.add(dir.scale(boost));

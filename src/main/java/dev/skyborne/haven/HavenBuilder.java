@@ -575,6 +575,8 @@ public final class HavenBuilder {
             dragon.setSpecies(all[i]);
             dragon.snapTo(roostPos.getX() + 0.5, roostPos.getY() + 1, roostPos.getZ() + 0.5, roostPos.getX() < this.origin.getX() ? -90F : 90F, 0F);
             dragon.tame(owner);
+            dragon.setTrust(DragonEntity.TRUST_MAX); // Haven dragons are fully bonded
+            dragon.setPersonality(dev.skyborne.entity.Personality.byId(i));
             dragon.setDragonSaddled(true);
             dragon.setCustomName(Component.literal(DRAGON_NAMES[i]));
             dragon.setPersistenceRequired();

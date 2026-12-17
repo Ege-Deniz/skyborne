@@ -90,6 +90,7 @@ public class DragonEggBlock extends Block {
         Player nearest = level.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 24, false);
         if (nearest != null) {
             baby.tame(nearest);
+            baby.setTrust(45); // imprinted: it already half trusts you
             nearest.sendSystemMessage(Component.literal("A ").append(species.displayName()).append(" hatched! It imprinted on you."));
         }
         level.addFreshEntity(baby);

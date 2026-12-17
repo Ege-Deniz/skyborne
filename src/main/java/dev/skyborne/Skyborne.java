@@ -9,6 +9,7 @@ import dev.skyborne.registry.ModBlockEntities;
 import dev.skyborne.registry.ModBlocks;
 import dev.skyborne.registry.ModCreativeTabs;
 import dev.skyborne.registry.ModEntities;
+import dev.skyborne.registry.ModDataComponents;
 import dev.skyborne.registry.ModItems;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -28,6 +29,7 @@ public class Skyborne {
         ModBlocks.BLOCKS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
+        ModDataComponents.COMPONENTS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModCreativeTabs.TABS.register(modEventBus);
 

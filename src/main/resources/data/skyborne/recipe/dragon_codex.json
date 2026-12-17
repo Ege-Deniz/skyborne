@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:book",
+    "minecraft:gold_ingot",
+    "minecraft:feather"
+  ],
+  "result": {
+    "id": "skyborne:dragon_codex",
+    "count": 1
+  }
+}

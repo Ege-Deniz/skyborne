@@ -50,6 +50,7 @@ public final class SkyborneCommands {
         dragon.setSpecies(species);
         dragon.snapTo(player.getX() + player.getLookAngle().x * 3, player.getY(), player.getZ() + player.getLookAngle().z * 3, player.getYRot() + 180F, 0F);
         dragon.tame(player);
+        dragon.setTrust(DragonEntity.TRUST_MAX);
         dragon.setDragonSaddled(true);
         dragon.setPersistenceRequired();
         source.getLevel().addFreshEntity(dragon);

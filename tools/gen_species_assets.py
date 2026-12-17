@@ -168,6 +168,44 @@ write_json(os.path.join(ASSETS, "models", "item", "haven_charter.json"),
 write_json(os.path.join(ASSETS, "items", "haven_charter.json"),
            {"model": {"type": "minecraft:model", "model": "skyborne:item/haven_charter"}})
 
+
+# ------------------------------------------------------------------ dragon codex (a leather field guide with a gold eye)
+rnd = random.Random(9)
+LEATHER, LEATHER_DARK, PAGES, GOLD, EYE = (120, 62, 40), (78, 38, 26), (236, 226, 200), (232, 186, 70), (40, 24, 16)
+book = [[(0, 0, 0, 0)] * 16 for _ in range(16)]
+for y in range(1, 15):
+    for x in range(2, 14):
+        if x >= 12:
+            c = PAGES if y % 2 else shade(PAGES, 0.88)   # page edges
+        elif x <= 3:
+            c = LEATHER_DARK                             # spine
+        else:
+            c = shade(LEATHER, 1 + rnd.uniform(-0.08, 0.08))
+        book[y][x] = (*c, 255)
+for x in range(2, 14):
+    book[1][x] = (*shade(LEATHER_DARK, 1.1), 255)
+    book[14][x] = (*shade(LEATHER_DARK, 0.9), 255)
+for y in (3, 12):  # gold bands on the spine
+    for x in (2, 3):
+        book[y][x] = (*GOLD, 255)
+for x, y in [(6, 7), (7, 6), (8, 6), (9, 6), (10, 7), (6, 8), (7, 9), (8, 9), (9, 9), (10, 8)]:
+    book[y][x] = (*GOLD, 255)   # an eye outline
+for x, y in [(7, 7), (9, 7), (7, 8), (9, 8)]:
+    book[y][x] = (*shade(GOLD, 0.75), 255)
+for y in (7, 8):
+    book[y][8] = (*EYE, 255)    # slit pupil
+write_png(os.path.join(ASSETS, "textures", "item", "dragon_codex.png"), book, 16, 16)
+write_json(os.path.join(ASSETS, "models", "item", "dragon_codex.json"),
+           {"parent": "minecraft:item/generated", "textures": {"layer0": "skyborne:item/dragon_codex"}})
+write_json(os.path.join(ASSETS, "items", "dragon_codex.json"),
+           {"model": {"type": "minecraft:model", "model": "skyborne:item/dragon_codex"}})
+write_json(os.path.join(DATA, "recipe", "dragon_codex.json"), {
+    "type": "minecraft:crafting_shapeless",
+    "category": "misc",
+    "ingredients": ["minecraft:book", "minecraft:gold_ingot", "minecraft:feather"],
+    "result": {"id": "skyborne:dragon_codex", "count": 1},
+})
+
 # ------------------------------------------------------------------ wild spawns
 for name, (biomes, weight) in SPAWNS.items():
     write_json(os.path.join(DATA, "neoforge", "biome_modifier", name + ".json"), {
@@ -186,6 +224,87 @@ lang.update({
     "item.skyborne.dragon_egg": "Dragon Egg",
     "item.skyborne.dragon_egg.named": "%s Egg",
     "item.skyborne.haven_charter": "Haven Charter",
+    "item.skyborne.dragon_codex": "Dragon Codex",
+    "key.category.skyborne.dragons": "Skyborne Dragons",
+    "key.skyborne.skill": "Dragon Skill",
+
+    # personalities
+    "personality.skyborne.brave": "Brave",
+    "personality.skyborne.brave.desc": "Never backs down. One extra breath shot, and loves flying into a fight.",
+    "personality.skyborne.shy": "Shy",
+    "personality.skyborne.shy.desc": "Slow to trust, but quick and twitchy in the air.",
+    "personality.skyborne.playful": "Playful",
+    "personality.skyborne.playful.desc": "Bounces around you. Stunts build flow faster.",
+    "personality.skyborne.lazy": "Lazy",
+    "personality.skyborne.lazy.desc": "A little slower, but gets its breath back fast.",
+    "personality.skyborne.greedy": "Greedy",
+    "personality.skyborne.greedy.desc": "Food is the way to its heart. Brings home more gifts.",
+
+    # the bond
+    "bond.skyborne.ride": "%s trusts you enough to carry you. Saddle up!",
+    "bond.skyborne.breath": "%s will now breathe fire for you when you ride.",
+    "bond.skyborne.skill": "%s has learned its skill for you: %s! Press the skill key while riding.",
+    "bond.skyborne.max": "%s would follow you anywhere. Your bond is complete.",
+    "bond.skyborne.need_ride": "%s shies away from the saddle. It doesn't trust you enough yet. Feed it, fly with it, give it a home.",
+    "bond.skyborne.need_breath": "%s holds its fire. It isn't sure about you yet.",
+    "bond.skyborne.need_skill": "%s isn't ready to show you that yet.",
+    "bond.skyborne.feeling.0": "wary of you",
+    "bond.skyborne.feeling.1": "warming up to you",
+    "bond.skyborne.feeling.2": "trusts you",
+    "bond.skyborne.feeling.3": "loyal to you",
+    "bond.skyborne.feeling.4": "would follow you anywhere",
+
+    # skills
+    "skill.skyborne.shadow_veil": "Shadow Veil",
+    "skill.skyborne.shadow_veil.desc": "Skill: melts into the dark. You and your dragon turn invisible, anything hunting you loses the trail, and it surges forward.",
+    "skill.skyborne.magma_quake": "Magma Quake",
+    "skill.skyborne.magma_quake.desc": "Skill: drops out of the sky like a meteor. Where it lands the ground erupts and throws enemies away.",
+    "skill.skyborne.tidal_roar": "Tidal Roar",
+    "skill.skyborne.tidal_roar.desc": "Skill: a roaring wave that throws enemies back, puts out fires and heals you and your dragons.",
+    "skill.skyborne.winters_wake": "Winter's Wake",
+    "skill.skyborne.winters_wake.desc": "Skill: for ten seconds it flies on frost alone. Boosting costs nothing, water freezes beneath it and enemies slow down.",
+    "skill.skyborne.storm_blink": "Storm Blink",
+    "skill.skyborne.storm_blink.desc": "Skill: becomes lightning for a heartbeat, flashes forward and strikes where it lands.",
+    "skill.skyborne.quill_nova": "Quill Nova",
+    "skill.skyborne.quill_nova.desc": "Skill: shakes out every quill at once, a ring of spines in all directions.",
+
+    # breath
+    "breath.skyborne.plasma": "Plasma bolts",
+    "breath.skyborne.lava": "Lava globs",
+    "breath.skyborne.steam": "Scalding steam",
+    "breath.skyborne.frost": "Frost breath",
+    "breath.skyborne.lightning": "Chain lightning",
+    "breath.skyborne.spines": "Spine volleys",
+
+    # the codex
+    "codex.skyborne.new_entry": "You sketch a %s into your Codex.",
+    "codex.skyborne.complete": "Your Dragon Codex is complete. You have met every kind of dragon.",
+    "codex.skyborne.unknown": "Not yet seen. Carry this book near one to fill in its page.",
+    "codex.skyborne.breath": "Breath",
+    "codex.skyborne.home": "Lives in",
+    "codex.skyborne.skill": "Skill",
+    "codex.skyborne.speed": "Speed",
+    "codex.skyborne.agility": "Agility",
+    "codex.skyborne.health": "Health",
+    "codex.skyborne.shots": "Shots",
+    "codex.skyborne.nightglide.home": "Forests and the open night",
+    "codex.skyborne.nightglide.lore": "A sleek night hunter that rides the wind on huge wings. You rarely hear it coming. Its plasma bolts hit hard and fly true.",
+    "codex.skyborne.nightglide.hint": "Watch the skies over dark forests.",
+    "codex.skyborne.cinderhorn.home": "Badlands, savanna and the Nether",
+    "codex.skyborne.cinderhorn.lore": "A heavy, horned brute with lava in its veins. Slow to turn, impossible to stop. Fire doesn't hurt it.",
+    "codex.skyborne.cinderhorn.hint": "Look where the ground is red and hot.",
+    "codex.skyborne.tidewyrm.home": "Oceans, beaches and rivers",
+    "codex.skyborne.tidewyrm.lore": "A long, finned serpent of the coast that swims as well as it flies. Its glowing spots shine in deep water.",
+    "codex.skyborne.tidewyrm.hint": "Follow the coastline and the rivers.",
+    "codex.skyborne.rimeback.home": "Snowy plains and cold taiga",
+    "codex.skyborne.rimeback.lore": "Crusted with ice crystals that glow in the dark. Sturdy and patient, it can glide for ages on cold air.",
+    "codex.skyborne.rimeback.hint": "Climb into the snow.",
+    "codex.skyborne.twinstorm.home": "Windswept hills and mountains",
+    "codex.skyborne.twinstorm.lore": "Two heads that never agree on anything, except where the lightning should go.",
+    "codex.skyborne.twinstorm.hint": "Go where the wind howls and the peaks are high.",
+    "codex.skyborne.thornquill.home": "Plains, meadows and flower forests",
+    "codex.skyborne.thornquill.lore": "Small, round and covered in quills. It puffs up when it's excited and fires spines in fans.",
+    "codex.skyborne.thornquill.hint": "Search the flowery meadows.",
 })
 write_json(lang_path, lang)
 print("species assets written:", len(variants), "egg variants")

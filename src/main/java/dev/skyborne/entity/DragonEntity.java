@@ -110,6 +110,12 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private static final EntityDataAccessor<Boolean> DATA_FED = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_SHOTS = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_SPECIES = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_TRUST = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_PERSONALITY = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_SKILL_CD = SynchedEntityData.defineId(DragonEntity.class, EntityDataSerializers.INT);
+
+    // ---- the bond: trust needed before a dragon will do each thing for you
+    public static final int TRUST_RIDE = 30, TRUST_BREATH = 50, TRUST_MAX = 100;
 
     private static final int TAME_CHANCE = 3;
 
@@ -135,6 +141,13 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private @Nullable Vec3 volleyTarget;
     private int volleyDelay;
 
+    // ---- bond and skill (server)
+    private int skillActive;
+    private int foodTrustCooldown;
+    private int flightTrustTimer;
+    private boolean ownerAway;
+    private int greetTicks;
+
     public DragonEntity(EntityType<? extends DragonEntity> type, Level level) {
         super(type, level);
     }
@@ -159,6 +172,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         builder.define(DATA_FED, false);
         builder.define(DATA_SHOTS, 6);
         builder.define(DATA_SPECIES, 0);
+        builder.define(DATA_TRUST, 0);
+        builder.define(DATA_PERSONALITY, 0);
+        builder.define(DATA_SKILL_CD, 0);
     }
 
     @Override
@@ -192,6 +208,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         output.putBoolean("SleepingAtHome", this.sleepingAtHome);
         output.putInt("Shots", this.getShots());
         output.putString("Species", this.getSpecies().id);
+        output.putInt("Trust", this.getTrust());
+        output.putString("Personality", this.getPersonality().id);
+        output.putInt("SkillCooldown", this.getSkillCooldown());
         output.storeNullable("HomePos", BlockPos.CODEC, this.homePos);
     }
 
@@ -208,6 +227,15 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         for (DragonSpecies sp : DragonSpecies.values()) {
             if (sp.id.equals(speciesId)) this.entityData.set(DATA_SPECIES, sp.ordinal());
         }
+        // dragons from before the bond existed keep most of their trust; a personality is picked from their UUID
+        this.entityData.set(DATA_TRUST, input.getIntOr("Trust", this.isTame() ? 60 : 0));
+        String pid = input.getStringOr("Personality", "");
+        int personality = Math.floorMod(this.getUUID().hashCode(), Personality.values().length);
+        for (Personality p : Personality.values()) {
+            if (p.id.equals(pid)) personality = p.ordinal();
+        }
+        this.entityData.set(DATA_PERSONALITY, personality);
+        this.entityData.set(DATA_SKILL_CD, input.getIntOr("SkillCooldown", 0));
         this.entityData.set(DATA_SHOTS, input.getIntOr("Shots", this.getMaxShots()));
         this.applySpeciesSize();
         this.homePos = input.read("HomePos", BlockPos.CODEC).orElse(null);
@@ -223,11 +251,12 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     /** Sets the species and its stats (health, shots). Call right after creating a dragon. */
     public void setSpecies(DragonSpecies species) {
         this.entityData.set(DATA_SPECIES, species.ordinal());
+        this.entityData.set(DATA_PERSONALITY, Personality.random(this.random).ordinal());
         this.applySpeciesSize();
         var health = this.getAttribute(Attributes.MAX_HEALTH);
         if (health != null) health.setBaseValue(species.health);
         this.setHealth(this.getMaxHealth());
-        this.entityData.set(DATA_SHOTS, species.shots);
+        this.entityData.set(DATA_SHOTS, this.getMaxShots());
     }
 
     /**
@@ -243,7 +272,165 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     }
 
     public int getMaxShots() {
-        return this.getSpecies().shots;
+        return this.getSpecies().shots + this.getPersonality().extraShots;
+    }
+
+    // ================================================================ the bond
+
+    public Personality getPersonality() {
+        return Personality.byId(this.entityData.get(DATA_PERSONALITY));
+    }
+
+    public void setPersonality(Personality p) {
+        this.entityData.set(DATA_PERSONALITY, p.ordinal());
+    }
+
+    public int getTrust() {
+        return this.entityData.get(DATA_TRUST);
+    }
+
+    public void setTrust(int trust) {
+        this.entityData.set(DATA_TRUST, Mth.clamp(trust, 0, TRUST_MAX));
+    }
+
+    public DragonSkill getSkill() {
+        return DragonSkill.of(this.getSpecies());
+    }
+
+    public int getSkillCooldown() {
+        return this.entityData.get(DATA_SKILL_CD);
+    }
+
+    /**
+     * Server: earn (or lose) trust. The personality scales gains. Crossing a milestone tells the owner what the
+     * dragon will now do for them.
+     */
+    public void addTrust(float amount) {
+        if (!this.isTame() || !(this.level() instanceof ServerLevel level)) return;
+        int before = this.getTrust();
+        int gain = amount > 0 ? Math.max(1, Math.round(amount * this.getPersonality().trustGain)) : Math.round(amount);
+        this.setTrust(before + gain);
+        int after = this.getTrust();
+        if (after == before) return;
+        if (gain > 0) {
+            level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.getBbHeight() + 0.2, this.getZ(), 1, 0.4, 0.2, 0.4, 0);
+        } else {
+            level.sendParticles(ParticleTypes.ANGRY_VILLAGER, this.getX(), this.getY() + this.getBbHeight() + 0.2, this.getZ(), 2, 0.4, 0.2, 0.4, 0);
+        }
+        String milestone = null;
+        if (before < TRUST_RIDE && after >= TRUST_RIDE) milestone = "ride";
+        else if (before < TRUST_BREATH && after >= TRUST_BREATH) milestone = "breath";
+        else if (before < DragonSkill.TRUST && after >= DragonSkill.TRUST) milestone = "skill";
+        else if (before < TRUST_MAX && after >= TRUST_MAX) milestone = "max";
+        if (milestone != null && this.getOwner() instanceof ServerPlayer owner) {
+            Component msg = milestone.equals("skill")
+                    ? Component.translatable("bond.skyborne.skill", this.getDisplayName(), this.getSkill().displayName())
+                    : Component.translatable("bond.skyborne." + milestone, this.getDisplayName());
+            owner.sendSystemMessage(msg.copy().withStyle(ChatFormatting.GOLD));
+            level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.getBbHeight() * 0.7, this.getZ(), 12, 1.0, 0.6, 1.0, 0);
+            level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, this.getX(), this.getY() + this.getBbHeight() * 0.6, this.getZ(), 30, 0.8, 0.8, 0.8, 0.3);
+            this.playSound(SoundEvents.PLAYER_LEVELUP, 0.8F, 1.2F);
+        }
+    }
+
+    /** One line about this dragon for its owner: name, kind, temperament and trust. */
+    public Component bondSummary() {
+        int t = this.getTrust();
+        ChatFormatting trustColor = t >= DragonSkill.TRUST ? ChatFormatting.GOLD : t >= TRUST_BREATH ? ChatFormatting.AQUA
+                : t >= TRUST_RIDE ? ChatFormatting.GREEN : ChatFormatting.GRAY;
+        return Component.empty()
+                .append(this.getDisplayName().copy().withStyle(ChatFormatting.WHITE))
+                .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(this.getPersonality().displayName().copy().withColor(this.getPersonality().color))
+                .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(Component.translatable("bond.skyborne.feeling." + this.feeling()).withStyle(trustColor));
+    }
+
+    /** How it feels about you, in words: 0 wary, 1 warming up, 2 trusting, 3 loyal, 4 devoted. */
+    public int feeling() {
+        int t = this.getTrust();
+        return t >= TRUST_MAX ? 4 : t >= DragonSkill.TRUST ? 3 : t >= TRUST_BREATH ? 2 : t >= TRUST_RIDE ? 1 : 0;
+    }
+
+    /** Server: the rider pressed the skill key. */
+    public void riderSkill(ServerLevel level, Player rider) {
+        if (this.isBaby() || this.getSkillCooldown() > 0 || this.skillActive > 0) return;
+        if (this.getTrust() < DragonSkill.TRUST) {
+            rider.sendOverlayMessage(Component.translatable("bond.skyborne.need_skill", this.getDisplayName()).withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        this.entityData.set(DATA_SKILL_CD, this.getSkill().cooldown);
+        this.skillActive = SkillEffects.start(this, level, rider);
+    }
+
+    /** Server: a timed skill finished early (the quake landed). */
+    void endSkill() {
+        this.skillActive = 0;
+    }
+
+    private void bondTick(ServerLevel level) {
+        if (this.getSkillCooldown() > 0) this.entityData.set(DATA_SKILL_CD, this.getSkillCooldown() - 1);
+        if (this.skillActive > 0) {
+            SkillEffects.tick(this, level, this.skillActive);
+            if (this.skillActive > 0) this.skillActive--;
+        }
+        if (this.foodTrustCooldown > 0) this.foodTrustCooldown--;
+        // flying together builds trust: a point every 30 seconds in the air with you
+        if (this.isTame() && this.isVehicle() && this.entityData.get(DATA_FLYING) && ++this.flightTrustTimer >= 600) {
+            this.flightTrustTimer = 0;
+            this.addTrust(this.getPersonality().flightTrust);
+        }
+        this.greetTick(level);
+        // playful dragons bounce around you when they're happy
+        if (this.isTame() && this.getPersonality() == Personality.PLAYFUL && !this.isVehicle() && !this.isOrderedToSit() && this.onGround()
+                && !this.entityData.get(DATA_FLYING) && this.random.nextInt(400) == 0 && this.getOwner() != null && this.distanceToSqr(this.getOwner()) < 12 * 12) {
+            this.setDeltaMovement(this.getDeltaMovement().add(0, 0.55, 0));
+            level.sendParticles(ParticleTypes.NOTE, this.getX(), this.getY() + this.getBbHeight() + 0.3, this.getZ(), 3, 0.5, 0.2, 0.5, 1);
+        }
+    }
+
+    /**
+     * When you come back after being away, a dragon that trusts you comes over to say hello: it trots up, rumbles
+     * and nuzzles you. A wary one just watches.
+     */
+    private void greetTick(ServerLevel level) {
+        if (!this.isTame() || this.isBaby() || this.isVehicle() || this.tickCount % 10 != 0) return;
+        LivingEntity owner = this.getOwner();
+        if (owner == null || owner.level() != level) return;
+        double d2 = this.distanceToSqr(owner);
+        if (d2 > 40 * 40) {
+            this.ownerAway = true;
+            return;
+        }
+        if (this.greetTicks > 0) {
+            this.greetTicks -= 10;
+            if (d2 > 3.5 * 3.5) {
+                this.getNavigation().moveTo(owner, 1.2);
+            } else {
+                this.getNavigation().stop();
+                this.getLookControl().setLookAt(owner);
+                if (this.greetTicks % 20 == 0) {
+                    level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.getBbHeight() + 0.2, this.getZ(), 1, 0.3, 0.2, 0.3, 0);
+                }
+            }
+            return;
+        }
+        if (this.ownerAway && d2 < 14 * 14 && this.onGround() && !this.entityData.get(DATA_FLYING) && this.mode == Mode.NONE && !this.sleepingAtHome) {
+            this.ownerAway = false;
+            if (this.feeling() >= 1 && !this.isOrderedToSit()) {
+                this.greetTicks = 80;
+                this.playSound(SoundEvents.ENDER_DRAGON_AMBIENT, 0.5F, this.getVoicePitch() * 1.3F);
+            } else {
+                this.getLookControl().setLookAt(owner); // a wary dragon only watches you come back
+            }
+        }
+    }
+
+    /** Trust from food: a little each time, at most once a minute. */
+    private void trustFromFood() {
+        if (this.foodTrustCooldown > 0) return;
+        this.foodTrustCooldown = 1200;
+        this.addTrust(3 * this.getPersonality().foodTrust);
     }
 
     @Override
@@ -304,11 +491,15 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     }
 
     public float staminaRegen() {
-        return 1.0F + 0.1F * this.getHomeTier() + (this.isFed() ? 0.35F : 0F);
+        return (1.0F + 0.1F * this.getHomeTier() + (this.isFed() ? 0.35F : 0F)) * this.getPersonality().regen;
     }
 
     public float flapPower() {
-        return (1.0F + 0.03F * this.getHomeTier()) * this.getSpecies().speed;
+        return (1.0F + 0.03F * this.getHomeTier()) * this.getSpecies().speed * this.getPersonality().power;
+    }
+
+    public float agility() {
+        return this.getSpecies().agility * this.getPersonality().agility;
     }
 
     public float groundSpeed() {
@@ -446,6 +637,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
         this.breathTick(level);
+        this.bondTick(level);
         this.flightMind(level);
     }
 
@@ -508,6 +700,10 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     /** Server: the rider pressed attack. Fire along their view, and have the flock follow up. */
     public void riderBreath(ServerLevel level, Player rider) {
+        if (this.getTrust() < TRUST_BREATH) {
+            rider.sendOverlayMessage(Component.translatable("bond.skyborne.need_breath", this.getDisplayName()).withStyle(ChatFormatting.GRAY));
+            return;
+        }
         Vec3 look = rider.getLookAngle();
         if (!this.fireBlast(level, look)) return;
         Vec3 eye = rider.getEyePosition();
@@ -646,8 +842,13 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.entityData.set(DATA_RESTED, true);
         this.entityData.set(DATA_FED, false);
         this.heal(this.getMaxHealth());
+        this.addTrust(4);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.5, this.getZ(), 8, 0.8, 0.5, 0.8, 0);
-        if (this.getHomeTier() >= 3 && this.homePos != null) this.leaveGift(level);
+        int giftTier = this.getPersonality() == Personality.GREEDY ? 2 : 3;
+        if (this.getHomeTier() >= giftTier && this.homePos != null) {
+            this.leaveGift(level);
+            if (this.getPersonality() == Personality.GREEDY && this.random.nextBoolean()) this.leaveGift(level);
+        }
     }
 
     /** Aerie and Sky Citadel dragons come back from their dawn flight with something for you. */
@@ -687,6 +888,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         if (FeedingTroughBlock.takeFood(level, best)) {
             this.heal(8.0F);
             this.entityData.set(DATA_FED, true);
+            this.addTrust(1);
             this.playSound(SoundEvents.GENERIC_EAT.value(), 0.8F, 0.7F);
             level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.6, this.getZ(), 2, 0.4, 0.2, 0.4, 0);
         }
@@ -801,6 +1003,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
 
         boolean owner = this.isOwnedBy(player);
+        if (owner && this.isFood(stack) && !this.level().isClientSide()) this.trustFromFood();
         if (owner && !this.isBaby()) {
             if (stack.is(ModItems.DRAGON_SADDLE.get()) && !this.hasDragonSaddle()) {
                 if (!this.level().isClientSide()) {
@@ -835,6 +1038,14 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
         // Saddled: right-click to ride, sneak + right-click to sit or stand.
         if (owner && this.hasDragonSaddle() && !this.isBaby() && !player.isSecondaryUseActive() && !this.isFood(stack)) {
+            if (this.getTrust() < TRUST_RIDE) {
+                if (!this.level().isClientSide()) {
+                    player.sendOverlayMessage(Component.translatable("bond.skyborne.need_ride", this.getDisplayName())
+                            .withStyle(ChatFormatting.GRAY));
+                    this.level().broadcastEntityEvent(this, (byte) 6);
+                }
+                return InteractionResult.SUCCESS;
+            }
             if (!this.level().isClientSide()) {
                 this.setOrderedToSit(false);
                 this.setInSittingPose(false);
@@ -850,6 +1061,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         InteractionResult result = super.mobInteract(player, hand);
         if (!result.consumesAction() && owner) {
             this.setOrderedToSit(!this.isOrderedToSit());
+            if (!this.level().isClientSide()) player.sendOverlayMessage(this.bondSummary());
             this.sleepingAtHome = false;
             this.jumping = false;
             this.navigation.stop();
@@ -862,6 +1074,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private void tryToTame(Player player) {
         if (this.random.nextInt(TAME_CHANCE) == 0 && !net.neoforged.neoforge.event.EventHooks.onAnimalTame(this, player)) {
             this.tame(player);
+            this.setTrust(20);
             this.navigation.stop();
             this.setTarget(null);
             this.setOrderedToSit(true);
@@ -895,6 +1108,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         Entity attacker = source.getEntity();
         if (attacker != null && this.hasPassenger(attacker)) return false;
         if (attacker instanceof Player player && this.isOwnedBy(player) && !player.isShiftKeyDown()) return false;
+        if (attacker instanceof Player player && this.isOwnedBy(player)) this.addTrust(-8);
         this.setOrderedToSit(false);
         this.sleepingAtHome = false;
         return super.hurtServer(level, source, damage);
@@ -913,6 +1127,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             if (this.isTame() && this.getOwnerReference() != null) {
                 baby.setOwnerReference(this.getOwnerReference());
                 baby.setTame(true, true);
+                baby.setTrust(45);
             }
         }
         return baby;

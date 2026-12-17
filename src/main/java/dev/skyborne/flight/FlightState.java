@@ -23,6 +23,8 @@ public final class FlightState {
     public double momentum;
     public boolean boosting;
     public int surgeTicks;
+    /** Species skills on the rider's side: Winter's Wake (free stamina), Storm Blink (the dash), Magma Quake (the drop). */
+    public int frostTicks, blinkTicks, slamTicks;
     public int barrelTicks;
     public int barrelDir;
     public boolean jumpWas;

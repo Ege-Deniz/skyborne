@@ -6,7 +6,14 @@ import dev.skyborne.entity.DragonEntity;
 import dev.skyborne.flight.FlightInput;
 import dev.skyborne.flight.FlightPhysics;
 import dev.skyborne.flight.FlightState;
+import dev.skyborne.entity.DragonSkill;
 import dev.skyborne.network.BreathPayload;
+import dev.skyborne.network.SkillPayload;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import dev.skyborne.network.RiderStatePayload;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
@@ -48,6 +55,17 @@ public final class FlightClient {
     private static boolean wasFlying;
     private static boolean switchedCamera;
     private static WindSound wind;
+    private static int skillLock;
+    private static int mountedTicks;
+
+    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath(Skyborne.MODID, "dragons"));
+    /** Your dragon's species skill. R by default. */
+    public static final KeyMapping SKILL_KEY = new KeyMapping("key.skyborne.skill", InputConstants.KEY_R, CATEGORY);
+
+    public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.registerCategory(CATEGORY);
+        event.register(SKILL_KEY);
+    }
 
     private FlightClient() {}
 
@@ -69,7 +87,12 @@ public final class FlightClient {
         Minecraft mc = Minecraft.getInstance();
         ticks++;
         if (breathCooldown > 0) breathCooldown--;
+        if (skillLock > 0) skillLock--;
         DragonEntity d = steeredDragon();
+        mountedTicks = d == null ? 0 : mountedTicks + 1;
+        while (SKILL_KEY.consumeClick()) {
+            if (d != null) trySkill(mc, d);
+        }
         boolean flying = d != null && d.flight.flying;
         autoCamera(mc, flying);
         wasFlying = flying;
@@ -105,6 +128,19 @@ public final class FlightClient {
         }
     }
 
+    /** The skill key: checks the bond and cooldown here so the flight half starts with no delay. */
+    private static void trySkill(Minecraft mc, DragonEntity d) {
+        if (d.isBaby() || skillLock > 0 || mc.player == null) return;
+        if (d.getTrust() < DragonSkill.TRUST) {
+            mc.player.sendOverlayMessage(Component.translatable("bond.skyborne.need_skill", d.getDisplayName()).withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        if (d.getSkillCooldown() > 0) return;
+        skillLock = 20;
+        FlightPhysics.startSkill(d);
+        ClientPacketDistributor.sendToServer(SkillPayload.INSTANCE);
+    }
+
     /** Takes you into third person when you take off and back to first person when you land, if you started there. */
     private static void autoCamera(Minecraft mc, boolean flying) {
         if (!SkyborneClientConfig.AUTO_THIRD_PERSON.get()) {
@@ -131,6 +167,7 @@ public final class FlightClient {
         if (breathCooldown > 0 || d.getShots() <= 0) return;
         breathCooldown = 7;
         ClientPacketDistributor.sendToServer(BreathPayload.INSTANCE);
+        if (d.getTrust() < DragonEntity.TRUST_BREATH) return; // the server will say why
         d.flight.shake = Math.max(d.flight.shake, 0.35F);
         d.flight.fovKick = Math.max(d.flight.fovKick, 0.35F);
     }
@@ -215,35 +252,58 @@ public final class FlightClient {
             g.fill(x, y + 6, x + 5, y + 9, i < shots ? 0xFF7FD7FF : 0x50000000);
         }
 
-        if (!f.flying) {
-            String hint = "[ SPACE ] take off";
-            g.text(font, hint, cx - font.width(hint) / 2, y - 18, 0xFFF4F3EE, true);
-            return;
-        }
-        int speed = (int) Math.round(f.speed * 20);
-        int alt = (int) Math.round(FlightPhysics.gapBelow(d.level(), d.position(), 256));
-        String line = speed + " m/s   ↑ " + alt + " m";
-        g.text(font, line, cx - font.width(line) / 2, y - 18, 0xFFF4F3EE, true);
-        if (ready && f.surgeTicks == 0) {
-            String r = "SURGE READY · SPRINT";
-            g.text(font, r, cx - font.width(r) / 2, y - 29, flowCol, true);
-        }
+        // the bond: a small heart that glows warmer the closer you are. No numbers.
+        int trust = d.getTrust();
+        float warmth = Mth.clamp(trust / 100.0F, 0, 1);
+        int heartCol = lerpColor(0xFF8A7F86, 0xFFFF7A9C, warmth);
+        g.text(font, "\u2764", x0 - 12, y - 2, heartCol, true);
 
-        // stunt callout, big and centred above the crosshair, fading out
-        if (f.stuntTimer > 0 && !f.stunt.isEmpty()) {
-            float life = (f.stuntTimer - pt) / 45.0F;
-            int alpha = (int) (255 * Mth.clamp(life * 2.5F, 0, 1));
-            if (alpha > 8) {
-                String txt = f.combo > 1 ? f.stunt + "  x" + f.combo : f.stunt;
-                float scale = 1.6F + (1.0F - Mth.clamp((1.0F - life) * 6.0F, 0, 1)) * 0.6F; // pops in, then settles
-                var pose = g.pose();
-                pose.pushMatrix();
-                pose.translate(cx, h / 2.0F - 42);
-                pose.scale(scale, scale);
-                g.text(font, txt, -font.width(txt) / 2, 0, (alpha << 24) | 0xFFE28A, true);
-                pose.popMatrix();
+        // the species skill: its name glows when it's ready, and stays dim while it gathers itself
+        DragonSkill skill = d.getSkill();
+        if (trust >= DragonSkill.TRUST) {
+            int sx = x0 + full + 6;
+            if (d.getSkillCooldown() > 0) {
+                float back = 1 - d.getSkillCooldown() / (float) skill.cooldown;
+                g.text(font, skill.displayName().getString(), sx, y - 2, lerpColor(0x60FFFFFF, 0xB0FFFFFF, back), true);
+            } else {
+                float glow = 0.5F + 0.5F * Mth.sin((d.tickCount + pt) * 0.15F);
+                String key = SKILL_KEY.getTranslatedKeyMessage().getString();
+                g.text(font, key + "  " + skill.displayName().getString(), sx, y - 2, lerpColor(0xFFFFC44D, 0xFFFFF0B8, glow), true);
             }
         }
+
+        if (!f.flying) {
+            if (mountedTicks < 120) { // a gentle reminder right after you climb on
+                String hint = "Space to take off";
+                g.text(font, hint, cx - font.width(hint) / 2, y - 18, 0xC0F4F3EE, true);
+            }
+            return;
+        }
+
+        // stunts: a quiet word that drifts up and fades, not a score
+        if (f.stuntTimer > 0 && !f.stunt.isEmpty()) {
+            float life = (f.stuntTimer - pt) / 45.0F;
+            int alpha = (int) (200 * Mth.clamp(life * 2.0F, 0, 1));
+            if (alpha > 8) {
+                String txt = sentenceCase(f.stunt);
+                float rise = (1.0F - life) * 8.0F;
+                g.text(font, txt, cx - font.width(txt) / 2, (int) (h / 2.0F + 22 - rise), (alpha << 24) | 0xFFF1D6, true);
+            }
+        }
+    }
+
+    private static String sentenceCase(String s) {
+        String lower = s.toLowerCase(java.util.Locale.ROOT);
+        return lower.isEmpty() ? lower : Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
+
+    private static int lerpColor(int a, int b, float t) {
+        int out = 0;
+        for (int sh = 0; sh <= 24; sh += 8) {
+            int ca = a >>> sh & 255, cb = b >>> sh & 255;
+            out |= Math.round(ca + (cb - ca) * t) << sh;
+        }
+        return out;
     }
 
     private static void bar(GuiGraphicsExtractor g, int x0, int y, int width, float fill, int color) {
