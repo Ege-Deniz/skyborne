@@ -87,7 +87,7 @@ Carry a **Dragon Codex** (book + gold ingot + feather) and every species you get
 | ◆ | **05 Life cycle** | Eggs that hatch near warmth, babies you feed up (done); growth stages, genetics next |
 | □ | **06 Real art** | Hand-made Blockbench model and animations |
 | ■ | **07 Species** | All six species with their own bodies, breath and a signature skill each, plus a Dragon Codex that fills in |
-| ◆ | **08 World** | Wild dragons by biome, the Haven village, wild flocks you can fly with (done); nests in the wild next |
+| ◆ | **08 World** | Wild dragons by biome, the Haven village, wild flocks you can fly with, wild nests with guarding mothers, buried treasure, an advancement journey (done); dragon events next |
 | □ | **09 Ace + polish** | Advanced flight, sound, particles |
 
 ## What works today
@@ -120,6 +120,14 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 **The sky is alive.** Now and then a wild flock of one species circles in the distance in a loose V before it moves on. Fly up and join them: their slipstream carries you and refills your stamina. Stay with them long enough and one breaks away and follows you home. Land, offer it a fish, and it's yours, already trusting you enough to ride. Climb through the cloud deck and the mist rolls past you.
 
 **Dragons have their own lives.** If you watch, you'll see them sneeze a puff of whatever they breathe, nap in the sun (lazy ones more often), snap fish out of the shallows when they're hungry and sometimes bring you one, and play tag with your other dragons.
+
+**Every dragon has a favourite food.** Fish, meat, kelp, berries: each dragon loves one of them, and the only way to find out which is to try. When you hit on it, it lights up and you'll remember it from then on. A favourite is worth far more trust than any other meal, and a wild dragon offered its favourite comes with you on the spot. **Dragon Treats** (cod, salmon, sweet berries and sugar) are a favourite of every dragon alive.
+
+**Nests in the wild.** Out in the world you'll come across wild nests, built from whatever that species likes: dark-oak and hay for a Nightglide, basalt and magma for a Cinderhorn, packed ice for a Rimeback, gravel and kelp for a Tidewyrm. Each has an egg or two, a small hoard, and the mother close by. You can take an egg. She will see you do it.
+
+**Buried treasure.** A dragon that's grown fond of you will sometimes stop, dig, and nose something up for you: bones and nuggets mostly, now and then an emerald, a diamond, a name tag, even a dragon egg. Greedy dragons dig twice as often.
+
+**A journey to remember.** Open the advancements screen (L) and you'll find a Skyborne tab that grows with your story: your first tame, your first flight, breaking through the clouds, breaching out of the sea on a Tidewyrm, skimming lava on a Cinderhorn, riding a Twinstorm through thunder, flying with a wild flock, giving a dragon the roost it deserves. Twenty-two moments, some of them hard to find.
 
 **The flight.** Put a **Dragon Saddle** on a grown dragon, then right-click to climb on.
 

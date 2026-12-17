@@ -33,6 +33,9 @@ public final class ModItems {
     public static final DeferredItem<DragonCodexItem> DRAGON_CODEX = ITEMS.registerItem("dragon_codex", DragonCodexItem::new,
             p -> p.stacksTo(1));
 
+    /** A dragon's idea of a perfect snack. Every dragon loves these, wild or tame. */
+    public static final DeferredItem<Item> DRAGON_TREAT = ITEMS.registerSimpleItem("dragon_treat", p -> p.stacksTo(64));
+
     static {
         ITEMS.registerSimpleBlockItem(ModBlocks.ROOST);
         ITEMS.registerSimpleBlockItem(ModBlocks.FEEDING_TROUGH);

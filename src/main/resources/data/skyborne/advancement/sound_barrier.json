@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:first_flight",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:firework_rocket"
+    },
+    "title": {
+      "translate": "advancements.skyborne.sound_barrier.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.sound_barrier.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

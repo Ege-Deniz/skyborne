@@ -1,0 +1,55 @@
+{
+  "parent": "skyborne:signature_move",
+  "criteria": {
+    "nightglide": {
+      "trigger": "minecraft:impossible"
+    },
+    "cinderhorn": {
+      "trigger": "minecraft:impossible"
+    },
+    "tidewyrm": {
+      "trigger": "minecraft:impossible"
+    },
+    "rimeback": {
+      "trigger": "minecraft:impossible"
+    },
+    "twinstorm": {
+      "trigger": "minecraft:impossible"
+    },
+    "thornquill": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:nether_star"
+    },
+    "title": {
+      "translate": "advancements.skyborne.six_tricks.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.six_tricks.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "nightglide"
+    ],
+    [
+      "cinderhorn"
+    ],
+    [
+      "tidewyrm"
+    ],
+    [
+      "rimeback"
+    ],
+    [
+      "twinstorm"
+    ],
+    [
+      "thornquill"
+    ]
+  ]
+}

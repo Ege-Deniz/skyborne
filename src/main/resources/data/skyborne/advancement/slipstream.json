@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:first_flight",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:phantom_membrane"
+    },
+    "title": {
+      "translate": "advancements.skyborne.slipstream.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.slipstream.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:cod"
+    },
+    "title": {
+      "translate": "advancements.skyborne.tame.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.tame.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

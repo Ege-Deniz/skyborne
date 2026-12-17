@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:bone"
+    },
+    "title": {
+      "translate": "advancements.skyborne.egg_thief.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.egg_thief.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

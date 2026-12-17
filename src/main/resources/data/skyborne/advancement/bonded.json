@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:tame",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:golden_apple"
+    },
+    "title": {
+      "translate": "advancements.skyborne.bonded.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.bonded.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:field_notes",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:dragon_codex"
+    },
+    "title": {
+      "translate": "advancements.skyborne.naturalist.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.naturalist.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

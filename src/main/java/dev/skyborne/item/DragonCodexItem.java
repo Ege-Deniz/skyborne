@@ -74,6 +74,7 @@ public class DragonCodexItem extends Item {
             }
         }
         if (bits == before) return;
+        dev.skyborne.progress.Achievements.grant(player, "field_notes");
         codex.set(ModDataComponents.CODEX_SEEN.get(), bits);
         int count = Integer.bitCount(bits);
         player.sendSystemMessage(Component.translatable("codex.skyborne.new_entry", found.displayName().copy().withColor(found.color))
@@ -81,6 +82,7 @@ public class DragonCodexItem extends Item {
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 0.8F);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.5F, 1.4F);
         if (count == DragonSpecies.values().length) {
+            dev.skyborne.progress.Achievements.grant(player, "naturalist");
             player.sendSystemMessage(Component.translatable("codex.skyborne.complete").withStyle(ChatFormatting.GOLD));
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8F, 1.0F);
         }

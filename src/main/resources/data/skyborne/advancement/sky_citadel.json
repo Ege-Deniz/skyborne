@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:a_place_to_sleep",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:gold_block"
+    },
+    "title": {
+      "translate": "advancements.skyborne.sky_citadel.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.sky_citadel.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

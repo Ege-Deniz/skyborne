@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:tame",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:roost"
+    },
+    "title": {
+      "translate": "advancements.skyborne.a_place_to_sleep.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.a_place_to_sleep.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

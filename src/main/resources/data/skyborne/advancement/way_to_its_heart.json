@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:tame",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:salmon"
+    },
+    "title": {
+      "translate": "advancements.skyborne.way_to_its_heart.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.way_to_its_heart.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

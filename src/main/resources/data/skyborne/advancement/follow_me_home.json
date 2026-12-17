@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:slipstream",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:tropical_fish"
+    },
+    "title": {
+      "translate": "advancements.skyborne.follow_me_home.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.follow_me_home.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

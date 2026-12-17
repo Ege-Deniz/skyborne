@@ -1,0 +1,176 @@
+"""Writes Skyborne's progression data: the advancement tree, wild dragon nests (worldgen and their hoard loot),
+the Dragon Treat item, extra dragon foods, and the lang lines for all of it.
+
+Run from the repo root:  python3 -I tools/gen_progression.py
+"""
+import json
+import os
+import random
+import struct
+import zlib
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources")
+ASSETS = os.path.join(ROOT, "assets", "skyborne")
+DATA = os.path.join(ROOT, "data", "skyborne")
+SPECIES = ["nightglide", "cinderhorn", "tidewyrm", "rimeback", "twinstorm", "thornquill"]
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+
+
+def write_png(path, rows, w, h):
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + bytes(v for px in row for v in px) for row in rows)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+lang = {}
+
+# ------------------------------------------------------------------ the advancement tree
+# id, parent, icon, title, description, frame, criteria (None = one "done")
+TREE = [
+    ("root", None, "skyborne:dragon_egg", "Skyborne", "Find a wild dragon, earn its trust, and fly.", "task", "tick"),
+    ("tame", "root", "minecraft:cod", "A Wary Friend", "Win over a wild dragon with food", "task", None),
+    ("way_to_its_heart", "tame", "minecraft:salmon", "Way to Its Heart", "Find out what a dragon loves to eat", "task", None),
+    ("first_flight", "tame", "skyborne:dragon_saddle", "Wings", "Take off on your own dragon", "task", None),
+    ("above_clouds", "first_flight", "minecraft:feather", "Above the Clouds", "Climb up through the cloud deck", "task", None),
+    ("needle", "first_flight", "minecraft:oak_sapling", "Thread the Needle", "Fly through a narrow gap at speed", "task", None),
+    ("sound_barrier", "first_flight", "minecraft:firework_rocket", "Sound Barrier", "Fly fast enough to break it", "goal", None),
+    ("breach", "first_flight", "minecraft:prismarine_shard", "Breach", "Dive under the sea on a Tidewyrm and burst back out", "task", None),
+    ("lava_skim", "first_flight", "minecraft:magma_cream", "Firewalker", "Skim across lava on a Cinderhorn", "task", None),
+    ("storm_rider", "first_flight", "minecraft:lightning_rod", "Storm Rider", "Fly a Twinstorm through a thunderstorm", "goal", None),
+    ("slipstream", "first_flight", "minecraft:phantom_membrane", "Slipstream", "Fly alongside a wild flock", "task", None),
+    ("follow_me_home", "slipstream", "minecraft:tropical_fish", "Follow Me Home", "Tame a dragon that left its flock to follow you", "goal", None),
+    ("signature_move", "first_flight", "minecraft:blaze_powder", "Signature Move", "Use your dragon's skill", "task", None),
+    ("six_tricks", "signature_move", "minecraft:nether_star", "Six Tricks", "Use the skill of every species", "challenge", SPECIES),
+    ("a_place_to_sleep", "tame", "skyborne:roost", "A Place to Sleep", "Give your dragon a roost", "task", None),
+    ("sky_citadel", "a_place_to_sleep", "minecraft:gold_block", "Sky Citadel", "Build a roost worthy of a Sky Citadel", "goal", None),
+    ("bonded", "tame", "minecraft:golden_apple", "Would Follow You Anywhere", "Earn a dragon's complete trust", "goal", None),
+    ("buried_treasure", "tame", "minecraft:gold_nugget", "Buried Treasure", "Have your dragon dig something up for you", "task", None),
+    ("hatch", "root", "skyborne:dragon_egg", "It Chose You", "Hatch a dragon egg", "task", None),
+    ("egg_thief", "root", "minecraft:bone", "Egg Thief", "Take an egg from under a wild dragon's nose", "task", None),
+    ("field_notes", "root", "skyborne:dragon_codex", "Field Notes", "Sketch a dragon into your Codex", "task", None),
+    ("naturalist", "field_notes", "skyborne:dragon_codex", "Naturalist", "Fill every page of the Dragon Codex", "challenge", None),
+]
+for aid, parent, icon, title, desc, frame, crit in TREE:
+    if crit == "tick":
+        criteria = {"done": {"trigger": "minecraft:tick"}}
+        reqs = [["done"]]
+    elif crit:
+        criteria = {c: {"trigger": "minecraft:impossible"} for c in crit}
+        reqs = [[c] for c in crit]
+    else:
+        criteria = {"done": {"trigger": "minecraft:impossible"}}
+        reqs = [["done"]]
+    display = {
+        "icon": {"id": icon},
+        "title": {"translate": f"advancements.skyborne.{aid}.title"},
+        "description": {"translate": f"advancements.skyborne.{aid}.description"},
+        "frame": frame,
+    }
+    if parent is None:
+        display.update({"background": "minecraft:gui/advancements/backgrounds/stone", "show_toast": False, "announce_to_chat": False})
+    adv = {"criteria": criteria, "display": display, "requirements": reqs}
+    if parent:
+        adv = {"parent": f"skyborne:{parent}", **adv}
+    write_json(os.path.join(DATA, "advancement", aid + ".json"), adv)
+    lang[f"advancements.skyborne.{aid}.title"] = title
+    lang[f"advancements.skyborne.{aid}.description"] = desc
+
+# ------------------------------------------------------------------ wild nests
+write_json(os.path.join(DATA, "worldgen", "feature", "dragon_nest.json"), {"type": "skyborne:dragon_nest"})
+write_json(os.path.join(DATA, "worldgen", "placed_feature", "dragon_nest.json"), {
+    "feature": "skyborne:dragon_nest",
+    "placement": [
+        {"type": "minecraft:rarity_filter", "chance": 140},
+        {"type": "minecraft:in_square"},
+        {"type": "minecraft:heightmap", "heightmap": "WORLD_SURFACE_WG"},
+        {"type": "minecraft:biome"},
+    ],
+})
+write_json(os.path.join(DATA, "neoforge", "biome_modifier", "dragon_nests.json"), {
+    "type": "neoforge:add_features",
+    "biomes": "#minecraft:is_overworld",
+    "features": "skyborne:dragon_nest",
+    "step": "surface_structures",
+})
+
+
+def item(name, lo=1, hi=1, weight=10):
+    e = {"type": "minecraft:item", "name": name, "weight": weight}
+    if hi > 1:
+        e["modifier"] = {"type": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": lo, "max": hi}}
+    return e
+
+
+write_json(os.path.join(DATA, "loot_table", "chests", "dragon_nest.json"), {
+    "type": "minecraft:chest",
+    "pools": [
+        {"rolls": {"type": "minecraft:uniform", "min": 3, "max": 6}, "entries": [
+            item("minecraft:gold_nugget", 4, 12, 20), item("minecraft:gold_ingot", 1, 3, 10), item("minecraft:bone", 2, 6, 15),
+            item("minecraft:emerald", 1, 3, 8), item("minecraft:amethyst_shard", 2, 5, 8), item("minecraft:salmon", 2, 5, 10),
+            item("skyborne:dragon_treat", 1, 3, 8), item("minecraft:diamond", 1, 1, 3), item("minecraft:name_tag", 1, 1, 4),
+        ]},
+        {"rolls": 1, "entries": [
+            item("skyborne:dragon_saddle", 1, 1, 3), item("skyborne:dragon_codex", 1, 1, 3), item("minecraft:golden_apple", 1, 1, 2),
+            {"type": "minecraft:empty", "weight": 8},
+        ]},
+    ],
+})
+
+# ------------------------------------------------------------------ dragon treat (a fish rolled in berries)
+rnd = random.Random(12)
+treat = [[(0, 0, 0, 0)] * 16 for _ in range(16)]
+FISH, FISH_DARK, BERRY, BERRY_HI, GLOW = (226, 140, 96), (176, 96, 64), (178, 34, 52), (230, 80, 90), (255, 210, 110)
+for y in range(4, 13):
+    for x in range(2, 14):
+        dx, dy = (x - 7.5) / 6.0, (y - 8.5) / 4.5
+        if dx * dx + dy * dy <= 1.0:
+            c = FISH if dy < 0.3 else FISH_DARK
+            treat[y][x] = (*[max(0, min(255, int(v * rnd.uniform(0.92, 1.06)))) for v in c], 255)
+for x, y in [(4, 6), (7, 5), (10, 6), (5, 9), (9, 8), (12, 9), (7, 11), (3, 8)]:
+    treat[y][x] = (*BERRY, 255)
+    if y > 0:
+        treat[y - 1][x] = (*BERRY_HI, 255)
+for x, y in [(8, 7), (6, 8), (11, 10)]:
+    treat[y][x] = (*GLOW, 255)
+write_png(os.path.join(ASSETS, "textures", "item", "dragon_treat.png"), treat, 16, 16)
+write_json(os.path.join(ASSETS, "models", "item", "dragon_treat.json"),
+           {"parent": "minecraft:item/generated", "textures": {"layer0": "skyborne:item/dragon_treat"}})
+write_json(os.path.join(ASSETS, "items", "dragon_treat.json"),
+           {"model": {"type": "minecraft:model", "model": "skyborne:item/dragon_treat"}})
+write_json(os.path.join(DATA, "recipe", "dragon_treat.json"), {
+    "type": "minecraft:crafting_shapeless",
+    "category": "misc",
+    "ingredients": ["minecraft:cod", "minecraft:salmon", "minecraft:sweet_berries", "minecraft:sugar"],
+    "result": {"id": "skyborne:dragon_treat", "count": 4},
+})
+
+# ------------------------------------------------------------------ what dragons will eat
+write_json(os.path.join(DATA, "tags", "item", "dragon_food.json"), {"values": [
+    "minecraft:cod", "minecraft:salmon", "minecraft:tropical_fish", "minecraft:pufferfish", "minecraft:cooked_cod",
+    "minecraft:cooked_salmon", "minecraft:beef", "minecraft:cooked_beef", "minecraft:porkchop", "minecraft:mutton",
+    "minecraft:chicken", "minecraft:dried_kelp", "minecraft:glow_berries", "minecraft:sweet_berries", "skyborne:dragon_treat",
+]})
+
+# ------------------------------------------------------------------ lang
+lang.update({
+    "item.skyborne.dragon_treat": "Dragon Treat",
+    "bond.skyborne.loves": "%s loves %s!",
+    "bond.skyborne.loves_short": "loves %s",
+    "nest.skyborne.angry": "The dragons saw you take that.",
+    "habit.skyborne.dug_up": "%s digs up %s.",
+})
+lang_path = os.path.join(ASSETS, "lang", "en_us.json")
+merged = json.load(open(lang_path))
+merged.update(lang)
+write_json(lang_path, merged)
+print("progression written:", len(TREE), "advancements")

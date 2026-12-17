@@ -21,6 +21,7 @@ import dev.skyborne.flight.FlightInput;
 import dev.skyborne.flight.FlightPhysics;
 import dev.skyborne.flight.FlightPose;
 import dev.skyborne.flight.FlightState;
+import dev.skyborne.progress.Achievements;
 import dev.skyborne.registry.ModEntities;
 import dev.skyborne.registry.ModItems;
 import dev.skyborne.registry.ModTags;
@@ -156,6 +157,15 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private int napTicks;
     private @Nullable DragonEntity playmate;
     private int playTicks;
+    private @Nullable BlockPos nestPos;
+    private int favorite;
+    private boolean favoriteKnown;
+    private int favoriteCooldown;
+
+    /** What a dragon might love most. Each one has its own favourite; you find out by trying. */
+    private static final net.minecraft.world.item.Item[] FAVORITES = {
+            Items.COD, Items.SALMON, Items.TROPICAL_FISH, Items.PUFFERFISH, Items.COOKED_COD, Items.COOKED_SALMON,
+            Items.BEEF, Items.COOKED_BEEF, Items.PORKCHOP, Items.MUTTON, Items.CHICKEN, Items.DRIED_KELP, Items.GLOW_BERRIES, Items.SWEET_BERRIES};
 
     public DragonEntity(EntityType<? extends DragonEntity> type, Level level) {
         super(type, level);
@@ -222,6 +232,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         output.putString("Personality", this.getPersonality().id);
         output.putInt("SkillCooldown", this.getSkillCooldown());
         output.putBoolean("Napping", this.napTicks > 0);
+        output.putInt("Favorite", this.favorite);
+        output.putBoolean("FavoriteKnown", this.favoriteKnown);
+        output.storeNullable("NestPos", BlockPos.CODEC, this.nestPos);
         output.storeNullable("HomePos", BlockPos.CODEC, this.homePos);
     }
 
@@ -247,6 +260,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         this.entityData.set(DATA_PERSONALITY, personality);
         this.entityData.set(DATA_SKILL_CD, input.getIntOr("SkillCooldown", 0));
+        this.favorite = Math.floorMod(input.getIntOr("Favorite", this.getUUID().hashCode() >>> 3), FAVORITES.length);
+        this.favoriteKnown = input.getBooleanOr("FavoriteKnown", false);
+        this.nestPos = input.read("NestPos", BlockPos.CODEC).orElse(null);
         if (input.getBooleanOr("Napping", false)) {
             this.setOrderedToSit(false); // a nap doesn't survive a reload
             this.setInSittingPose(false);
@@ -267,6 +283,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     public void setSpecies(DragonSpecies species) {
         this.entityData.set(DATA_SPECIES, species.ordinal());
         this.entityData.set(DATA_PERSONALITY, Personality.random(this.random).ordinal());
+        this.favorite = this.random.nextInt(FAVORITES.length);
         this.applySpeciesSize();
         var health = this.getAttribute(Attributes.MAX_HEALTH);
         if (health != null) health.setBaseValue(species.health);
@@ -337,6 +354,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         else if (before < TRUST_BREATH && after >= TRUST_BREATH) milestone = "breath";
         else if (before < DragonSkill.TRUST && after >= DragonSkill.TRUST) milestone = "skill";
         else if (before < TRUST_MAX && after >= TRUST_MAX) milestone = "max";
+        if (after >= TRUST_MAX) Achievements.grant(this.getOwner(), "bonded");
         if (milestone != null && this.getOwner() instanceof ServerPlayer owner) {
             Component msg = milestone.equals("skill")
                     ? Component.translatable("bond.skyborne.skill", this.getDisplayName(), this.getSkill().displayName())
@@ -358,7 +376,10 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
                 .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY))
                 .append(this.getPersonality().displayName().copy().withColor(this.getPersonality().color))
                 .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY))
-                .append(Component.translatable("bond.skyborne.feeling." + this.feeling()).withStyle(trustColor));
+                .append(Component.translatable("bond.skyborne.feeling." + this.feeling()).withStyle(trustColor))
+                .append(this.favoriteKnown ? Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY)
+                        .append(Component.translatable("bond.skyborne.loves_short", new ItemStack(FAVORITES[this.favorite]).getHoverName()).withStyle(ChatFormatting.GRAY))
+                        : Component.empty());
     }
 
     /** How it feels about you, in words: 0 wary, 1 warming up, 2 trusting, 3 loyal, 4 devoted. */
@@ -376,6 +397,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         this.entityData.set(DATA_SKILL_CD, this.getSkill().cooldown);
         this.skillActive = SkillEffects.start(this, level, rider);
+        Achievements.grant(rider, "signature_move");
+        Achievements.grant(rider, "six_tricks", this.getSpecies().id);
     }
 
     /** Server: a timed skill finished early (the quake landed). */
@@ -390,6 +413,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             if (this.skillActive > 0) this.skillActive--;
         }
         if (this.foodTrustCooldown > 0) this.foodTrustCooldown--;
+        if (this.favoriteCooldown > 0) this.favoriteCooldown--;
         // flying together builds trust: a point every 30 seconds in the air with you
         if (this.isTame() && this.isVehicle() && this.entityData.get(DATA_FLYING) && ++this.flightTrustTimer >= 600) {
             this.flightTrustTimer = 0;
@@ -520,6 +544,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         // a Twinstorm in a thunderstorm crackles, gets its skill back fast, and now and then calls the lightning down on itself
         if (sp == DragonSpecies.TWINSTORM && level.isThundering() && level.canSeeSky(this.blockPosition())) {
+            if (this.entityData.get(DATA_FLYING) && this.tickCount % 20 == 0) Achievements.grant(this.getControllingPassenger(), "storm_rider");
             if (this.getSkillCooldown() > 1) this.entityData.set(DATA_SKILL_CD, this.getSkillCooldown() - 2);
             if (this.tickCount % 5 == 0) {
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + this.getBbHeight() * 0.7, this.getZ(), 2, 0.8, 0.5, 0.8, 0.2);
@@ -568,6 +593,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         if (!this.isFed() && this.tickCount % 100 == 0 && this.random.nextInt(this.getSpecies() == DragonSpecies.TIDEWYRM ? 3 : 10) == 0) {
             this.tryFishing(level);
         }
+        // dig: a bonded dragon sometimes noses something up out of the ground for you
+        int digChance = this.getPersonality() == Personality.GREEDY ? 2500 : 5000;
+        if (this.isTame() && this.feeling() >= 2 && this.random.nextInt(digChance) == 0) this.dig(level);
         // play with another of your dragons
         if (this.isTame() && this.random.nextInt(3000) == 0) {
             for (DragonEntity other : level.getEntitiesOfClass(DragonEntity.class, this.getBoundingBox().inflate(12),
@@ -622,6 +650,75 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
     }
 
+    /** A wild mother: never strays far from her nest, and circles back to it. */
+    public void guardNest(BlockPos nest) {
+        this.nestPos = nest.immutable();
+        this.setHomeTo(nest, 10);
+        this.setPersistenceRequired();
+    }
+
+    private void tickGuard(ServerLevel level) {
+        this.flightTarget = null;
+        if (this.getTarget() != null) return; // she's busy with you
+        double d2 = this.distanceToSqr(Vec3.atCenterOf(this.nestPos));
+        if (d2 > 40 * 40) {
+            this.flightTarget = Vec3.atCenterOf(this.nestPos).add(5, 1, 0);
+            this.takeOffIfGrounded();
+        } else if (d2 > 9 * 9 && this.tickCount % 40 == 0) {
+            this.getNavigation().moveTo(this.nestPos.getX() + 5.5, this.nestPos.getY(), this.nestPos.getZ() + 0.5, 1.0);
+        }
+    }
+
+    /** Server: someone took an egg. Every wild dragon close by turns on them, and nest mothers roar. */
+    public static void eggTaken(ServerLevel level, BlockPos pos, Player thief) {
+        boolean guarded = false;
+        for (DragonEntity d : level.getEntitiesOfClass(DragonEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(24),
+                e -> !e.isTame() && !e.isBaby() && e.isAlive())) {
+            d.setTarget(thief);
+            d.setPersistenceRequired();
+            guarded = true;
+            level.sendParticles(ParticleTypes.ANGRY_VILLAGER, d.getX(), d.getY() + d.getBbHeight() + 0.3, d.getZ(), 4, 0.6, 0.3, 0.6, 0);
+            d.playSound(SoundEvents.ENDER_DRAGON_GROWL, 1.2F, d.getVoicePitch());
+        }
+        if (guarded) {
+            thief.sendOverlayMessage(Component.translatable("nest.skyborne.angry").withStyle(ChatFormatting.RED));
+            Achievements.grant(thief, "egg_thief");
+        }
+    }
+
+    /** Digs a little hole and comes up with something. Usually small, now and then wonderful. */
+    private void dig(ServerLevel level) {
+        BlockPos below = this.blockPosition().below();
+        var ground = level.getBlockState(below);
+        if (!(ground.is(net.minecraft.tags.BlockTags.DIRT) || ground.is(net.minecraft.tags.BlockTags.SAND)
+                || ground.is(net.minecraft.world.level.block.Blocks.GRAVEL) || ground.is(net.minecraft.world.level.block.Blocks.SNOW_BLOCK))) return;
+        this.getNavigation().stop();
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground),
+                this.getX(), this.getY() + 0.2, this.getZ(), 40, 0.8, 0.3, 0.8, 0.2);
+        level.playSound(null, below, ground.getSoundType().getBreakSound(), SoundSource.NEUTRAL, 1.0F, 0.8F);
+        int roll = this.random.nextInt(100);
+        ItemStack find;
+        if (roll < 18) find = new ItemStack(Items.BONE, 1 + this.random.nextInt(3));
+        else if (roll < 36) find = new ItemStack(Items.GOLD_NUGGET, 3 + this.random.nextInt(6));
+        else if (roll < 50) find = new ItemStack(Items.IRON_NUGGET, 4 + this.random.nextInt(6));
+        else if (roll < 60) find = new ItemStack(Items.EMERALD, 1 + this.random.nextInt(2));
+        else if (roll < 68) find = new ItemStack(Items.AMETHYST_SHARD, 2 + this.random.nextInt(3));
+        else if (roll < 74) find = new ItemStack(Items.RAW_GOLD, 1 + this.random.nextInt(2));
+        else if (roll < 79) find = new ItemStack(Items.NAUTILUS_SHELL);
+        else if (roll < 84) find = new ItemStack(Items.NAME_TAG);
+        else if (roll < 88) find = new ItemStack(ModItems.DRAGON_TREAT.get(), 2);
+        else if (roll < 92) find = new ItemStack(Items.DIAMOND);
+        else if (roll < 95) find = new ItemStack(Items.MUSIC_DISC_PIGSTEP);
+        else if (roll < 98) find = dev.skyborne.block.DragonEggBlock.eggStack(DragonSpecies.random(this.random));
+        else find = new ItemStack(Items.HEART_OF_THE_SEA);
+        level.addFreshEntity(new ItemEntity(level, this.getX(), this.getY() + 0.5, this.getZ(), find));
+        if (this.getOwner() instanceof ServerPlayer owner && owner.distanceToSqr(this) < 24 * 24) {
+            owner.sendOverlayMessage(Component.translatable("habit.skyborne.dug_up", this.getDisplayName(), find.getHoverName())
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            Achievements.grant(owner, "buried_treasure");
+        }
+    }
+
     /** A puff of whatever it breathes, from the nose. */
     private void sneeze(ServerLevel level) {
         Vec3 fwd = Vec3.directionFromRotation(0, this.yHeadRot);
@@ -665,8 +762,33 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
     }
 
-    /** Trust from food: a little each time, at most once a minute. */
-    private void trustFromFood() {
+    public boolean loves(ItemStack stack) {
+        return stack.is(FAVORITES[this.favorite]) || stack.is(ModItems.DRAGON_TREAT.get());
+    }
+
+    /** The first time you offer its favourite, it lights up, and you learn what it loves. */
+    private void discoverFavorite(Player player, ItemStack stack) {
+        if (!(this.level() instanceof ServerLevel level)) return;
+        level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.getBbHeight() * 0.8, this.getZ(), 10, 0.9, 0.5, 0.9, 0);
+        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + this.getBbHeight() * 0.6, this.getZ(), 14, 1.0, 0.5, 1.0, 0);
+        this.playSound(SoundEvents.ENDER_DRAGON_AMBIENT, 0.6F, this.getVoicePitch() * 1.5F);
+        this.setDeltaMovement(this.getDeltaMovement().add(0, 0.5, 0));
+        if (!this.favoriteKnown && !stack.is(ModItems.DRAGON_TREAT.get())) {
+            this.favoriteKnown = true;
+            player.sendSystemMessage(Component.translatable("bond.skyborne.loves", this.getDisplayName(), stack.getHoverName())
+                    .withStyle(ChatFormatting.GOLD));
+            Achievements.grant(player, "way_to_its_heart");
+        }
+    }
+
+    /** Trust from food: a little each time, at most once a minute. Its favourite food is worth far more. */
+    private void trustFromFood(Player player, ItemStack stack) {
+        if (this.loves(stack) && this.favoriteCooldown <= 0) {
+            this.favoriteCooldown = 1200;
+            this.discoverFavorite(player, stack);
+            this.addTrust(8 * this.getPersonality().foodTrust);
+            return;
+        }
         if (this.foodTrustCooldown > 0) return;
         this.foodTrustCooldown = 1200;
         this.addTrust(3 * this.getPersonality().foodTrust);
@@ -717,6 +839,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     /** Server: set by the rider's client (through a packet) or by the autopilot. */
     public void setServerFlight(boolean flying, FlightPose pose) {
+        if (flying && !this.entityData.get(DATA_FLYING)) Achievements.grant(this.getControllingPassenger(), "first_flight");
         this.entityData.set(DATA_FLYING, flying);
         this.entityData.set(DATA_POSE, (byte) pose.ordinal());
     }
@@ -982,6 +1105,10 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
                 this.tickCurious(level);
                 return;
             }
+            if (this.nestPos != null) {
+                this.tickGuard(level);
+                return;
+            }
         }
         if (this.isBaby() || !this.isTame()) {
             this.flightTarget = null;
@@ -1229,6 +1356,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.homePos = pos.immutable();
         this.entityData.set(DATA_HOME_TIER, tier);
         this.setHomeTo(pos, 24);
+        Achievements.grant(this.getOwner(), "a_place_to_sleep");
+        if (tier >= 4) Achievements.grant(this.getOwner(), "sky_citadel");
     }
 
     public void clearDragonHome() {
@@ -1249,8 +1378,10 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         if (!this.isTame()) {
             if (this.isFood(stack)) {
                 if (!this.level().isClientSide()) {
+                    boolean loved = this.loves(stack);
+                    if (loved) this.discoverFavorite(player, stack);
                     stack.consume(1, player);
-                    this.tryToTame(player);
+                    this.tryToTame(player, loved);
                 }
                 return InteractionResult.SUCCESS;
             }
@@ -1258,7 +1389,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
 
         boolean owner = this.isOwnedBy(player);
-        if (owner && this.isFood(stack) && !this.level().isClientSide()) this.trustFromFood();
+        if (owner && this.isFood(stack) && !this.level().isClientSide()) this.trustFromFood(player, stack);
         if (owner && !this.isBaby()) {
             if (stack.is(ModItems.DRAGON_SADDLE.get()) && !this.hasDragonSaddle()) {
                 if (!this.level().isClientSide()) {
@@ -1326,12 +1457,15 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         return result;
     }
 
-    private void tryToTame(Player player) {
+    private void tryToTame(Player player, boolean loved) {
         boolean curious = player.getUUID().equals(this.curiousOf);
-        if ((curious || this.random.nextInt(TAME_CHANCE) == 0) && !net.neoforged.neoforge.event.EventHooks.onAnimalTame(this, player)) {
+        if ((curious || loved || this.random.nextInt(TAME_CHANCE) == 0) && !net.neoforged.neoforge.event.EventHooks.onAnimalTame(this, player)) {
             this.tame(player);
             this.setTrust(curious ? TRUST_RIDE : 20); // you've already flown together
+            Achievements.grant(player, "tame");
+            if (curious) Achievements.grant(player, "follow_me_home");
             this.curiousOf = null;
+            this.nestPos = null;
             this.setWildFlock(null);
             this.navigation.stop();
             this.setTarget(null);

@@ -91,6 +91,7 @@ public class DragonEggBlock extends Block {
         if (nearest != null) {
             baby.tame(nearest);
             baby.setTrust(45); // imprinted: it already half trusts you
+            dev.skyborne.progress.Achievements.grant(nearest, "hatch");
             nearest.sendSystemMessage(Component.literal("A ").append(species.displayName()).append(" hatched! It imprinted on you."));
         }
         level.addFreshEntity(baby);
@@ -113,5 +114,12 @@ public class DragonEggBlock extends Block {
             player.sendOverlayMessage(species.displayName().copy().append(" egg: " + stages[state.getValue(HATCH)] + ". " + warmth));
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** Taking an egg makes every wild dragon nearby furious with you. */
+    @Override
+    public BlockState playerWillDestroy(net.minecraft.world.level.Level level, BlockPos pos, BlockState state, Player player) {
+        if (level instanceof ServerLevel server && !player.isCreative()) DragonEntity.eggTaken(server, pos, player);
+        return super.playerWillDestroy(level, pos, state, player);
     }
 }

@@ -51,6 +51,11 @@ public final class FlightPhysics {
 
     /** Set by the client so the physics can tell the server about flying/pose changes without touching client classes here. */
     public static java.util.function.Consumer<DragonEntity> clientSync = d -> {};
+    /** Set by the client: tells the server a memorable moment happened, for the advancement tree. */
+    public static java.util.function.Consumer<String> clientAchieve = id -> {};
+    private static final java.util.Map<String, String> STUNT_MOMENTS = java.util.Map.of(
+            "ABOVE THE CLOUDS", "above_clouds", "BREACH", "breach", "SONIC BOOM", "sound_barrier",
+            "THREAD THE NEEDLE", "needle", "FLYING WITH THE FLOCK", "slipstream");
 
     private FlightPhysics() {}
 
@@ -301,6 +306,7 @@ public final class FlightPhysics {
             Vec3 bounce = new Vec3(nv.x, Math.max(nv.y, springy ? Math.max(0.6, -nv.y * 0.75) : 0.22), nv.z);
             if (springy && f.stuntTimer < 30) stunt(d, "BOUNCE", 0.05F);
             if (inLava) {
+                clientAchieve.accept("lava_skim");
                 for (int i = 0; i < 10; i++) {
                     level.addParticle(ParticleTypes.LAVA, d.getX() + (level.getRandom().nextDouble() - 0.5) * 3, d.getY() + 0.3,
                             d.getZ() + (level.getRandom().nextDouble() - 0.5) * 3, 0, 0.3, 0);
@@ -432,6 +438,8 @@ public final class FlightPhysics {
 
     static void stunt(DragonEntity d, String name, float flowGain) {
         FlightState f = d.flight;
+        String moment = STUNT_MOMENTS.get(name);
+        if (moment != null) clientAchieve.accept(moment);
         f.combo = f.comboTimer > 0 ? f.combo + 1 : 1;
         f.comboTimer = 90;
         f.flow = Math.min(1.0F, f.flow + flowGain * d.getPersonality().flowGain * (1.0F + 0.15F * (f.combo - 1)));

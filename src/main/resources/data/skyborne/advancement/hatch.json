@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:dragon_egg"
+    },
+    "title": {
+      "translate": "advancements.skyborne.hatch.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.hatch.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

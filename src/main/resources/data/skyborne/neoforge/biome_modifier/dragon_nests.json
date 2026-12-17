@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "skyborne:dragon_nest",
+  "step": "surface_structures"
+}

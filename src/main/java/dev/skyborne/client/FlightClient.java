@@ -72,6 +72,10 @@ public final class FlightClient {
     public static void init() {
         FlightPhysics.clientSync = d -> ClientPacketDistributor.sendToServer(
                 new RiderStatePayload(d.getId(), d.flight.flying, (byte) d.flight.pose.ordinal()));
+        java.util.Set<String> sent = new java.util.HashSet<>();
+        FlightPhysics.clientAchieve = id -> {
+            if (sent.add(id)) ClientPacketDistributor.sendToServer(new dev.skyborne.network.AchievePayload(id));
+        };
     }
 
     private static DragonEntity steeredDragon() {
