@@ -8,6 +8,7 @@ raising one from an egg, and learning to fly together. Then somebody starts taki
 </p>
 
 <p align="center">
+<b><a href="https://ege-deniz.github.io/skyborne/">See the website and fly a dragon in your browser</a></b><br>
 <b><a href="docs/site/video/trailer.mp4">Watch the trailer</a></b> (52 seconds, rendered from the mod's own models)
 </p>
 
