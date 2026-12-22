@@ -18,6 +18,7 @@ Bone names the animations rely on: root, body, neck*, head, jaw, tail1..tailN, t
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dragonkit import (Model, Painter, kf, const, wave, loop, merge, mix, shade, clamp, write_json, write_png)
+from coats import COATS, mark
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "assets", "skyborne")
 
@@ -91,7 +92,8 @@ class Base(Painter):
         return col, None
 
     def style_hide(self, c, f, fx, fy, i, j, w, h):
-        return self.pattern(c, f, fx, fy, i, j, w, h, self.hide_color(c, f, fx, fy, i, j))
+        col = mark(self.hide_color(c, f, fx, fy, i, j), self.p.get("marks"), c, f, fx, fy, mix)
+        return self.pattern(c, f, fx, fy, i, j, w, h, col)
 
     def style_belly(self, c, f, fx, fy, i, j, w, h):
         k = 0.86 if (j % 3 == 0 and f not in ("up", "down")) or (f in ("up", "down") and j % 3 == 0) else 1.0
@@ -100,6 +102,7 @@ class Base(Painter):
     def style_plate(self, c, f, fx, fy, i, j, w, h):
         edge = i == 0 or j == 0 or i == w - 1 or j == h - 1
         col = shade(self.p.get("plate", self.p["dark"]), (1.18 if edge else 1.0) * self.noise(0.06))
+        col = mark(col, self.p.get("marks"), c, f, fx, fy, lambda a, b, t: mix(a, shade(b, 0.9), t * 0.8))
         return self.pattern(c, f, fx, fy, i, j, w, h, col)
 
     def style_horn(self, c, f, fx, fy, i, j, w, h):
@@ -497,6 +500,7 @@ def cinderhorn():
 
         def style_rock(self, c, f, fx, fy, i, j, w, h):
             base = shade(self.p["plate"], (1.25 if f == "up" else 1.0) * self.noise(0.12))
+            base = mark(base, self.p.get("marks"), c, f, fx, fy, lambda a, b, t: mix(a, shade(b, 0.92 * self.noise(0.1)), t * 0.85))
             if f != "down" and (i, j) in self.crack_set(c, f, w, h):
                 return shade(self.p["lava"], 0.9), self.p["lava"]
             return base
@@ -844,13 +848,57 @@ SPECIES = [nightglide, cinderhorn, tidewyrm, rimeback, twinstorm, thornquill]
 def build(fn):
     m, PaintCls, P, necks, tails = fn()
     used = m.layout()
-    painter = PaintCls(m, seed=sum(map(ord, m.sid)))
-    painter.paint()
     write_json(os.path.join(ROOT, "geckolib", "models", "entity", f"dragon_{m.sid}.geo.json"), m.geo_json())
     write_json(os.path.join(ROOT, "geckolib", "animations", "entity", f"dragon_{m.sid}.animation.json"), Anim(m, necks, tails, P).build())
-    painter.write(os.path.join(ROOT, "textures", "entity"), f"dragon_{m.sid}")
+    # coat 0 keeps the plain name; the others are dragon_<species>_<coat>.png
+    for n, (coat, changes) in enumerate(COATS[m.sid]):
+        painter = PaintCls(m, seed=sum(map(ord, m.sid)))
+        painter.p = dict(PaintCls.p, **changes)
+        if hasattr(PaintCls, "cracks"):
+            painter.cracks = {}
+        painter.paint()
+        PAINTED.setdefault(m.sid, painter.px)
+        painter.write(os.path.join(ROOT, "textures", "entity"), f"dragon_{m.sid}" + (f"_{coat}" if n else ""))
+    starlight(m)
     cubes = sum(len(b.cubes) for b in m.bones)
-    print(f"{m.sid}: {len(m.bones)} bones, {cubes} cubes, texture rows {used}/{m.tex}")
+    print(f"{m.sid}: {len(m.bones)} bones, {cubes} cubes, {len(COATS[m.sid])} coats, texture rows {used}/{m.tex}")
+
+
+def starlight(m):
+    """dragon_<species>_stars.png: the constellations that light up on a dragon that has eaten a fallen star."""
+    import random
+    n = m.tex
+    px = [[(0, 0, 0, 0)] * n for _ in range(n)]
+    rng = random.Random(m.sid + "stars")
+    for b in m.bones:
+        for c in b.cubes:
+            if c.style in ("eye", "claw", "tooth", "mouth", "membrane", "horn", "quill", "crystal", "fin", "fin_flat", "dark"):
+                if c.style != "membrane":
+                    continue
+            for f, (u, v, w, h) in c.uv.items():
+                if f == "down" or w * h < 9 or (c.style == "membrane" and f != "up"):
+                    continue
+                # a few stars per face, each joined to the next by a faint thread
+                k = max(1, w * h // 34)
+                pts = [(rng.randrange(w), rng.randrange(h)) for _ in range(k)]
+                for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                    steps = max(abs(x1 - x0), abs(y1 - y0))
+                    if 2 < steps < 9:
+                        for q in range(1, steps):
+                            px[v + round(y0 + (y1 - y0) * q / steps)][u + round(x0 + (x1 - x0) * q / steps)] = (150, 176, 240, 70)
+                for x, y in pts:
+                    big = rng.random() < 0.3
+                    px[v + y][u + x] = (255, 250, 226, 255) if big else (206, 222, 255, 220)
+    # membranes are cut out of the skin: don't put stars where there is no wing
+    skin = PAINTED[m.sid]
+    for y in range(n):
+        for x in range(n):
+            if skin[y][x][3] == 0:
+                px[y][x] = (0, 0, 0, 0)
+    write_png(os.path.join(ROOT, "textures", "entity", f"dragon_{m.sid}_stars.png"), px, n, n)
+
+
+PAINTED = {}
 
 
 if __name__ == "__main__":

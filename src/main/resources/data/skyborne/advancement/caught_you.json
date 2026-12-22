@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:bonded",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:feather"
+    },
+    "title": {
+      "translate": "advancements.skyborne.caught_you.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.caught_you.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -175,7 +175,7 @@ public final class SkillEffects {
             level.sendParticles(ParticleTypes.CLOUD, p.x, p.y, p.z, 2, spread, spread * 0.3, spread, 0.02);
         }
         sound(level, c, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, 2.0F, 0.6F);
-        sound(level, c, SoundEvents.ENDER_DRAGON_GROWL, 0.8F, 1.3F);
+        sound(level, c, dev.skyborne.registry.ModSounds.ROARS.get(DragonSpecies.TIDEWYRM).get(), 1.2F, 1.0F);
     }
 
     private static void wintersWake(DragonEntity d, ServerLevel level, int left) {

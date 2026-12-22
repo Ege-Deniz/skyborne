@@ -128,6 +128,7 @@ public record AerieScore(int space, int launch, int warmth, int bedding, int hoa
         if (b == Blocks.NETHERITE_BLOCK) return 10;
         if (b == Blocks.DIAMOND_BLOCK) return 6;
         if (b == Blocks.EMERALD_BLOCK) return 4;
+        if (b == dev.skyborne.registry.ModBlocks.STAR_LANTERN.get()) return 4; // it is, after all, a star
         if (b == Blocks.GOLD_BLOCK) return 3;
         if (b == Blocks.RAW_GOLD_BLOCK || b == Blocks.AMETHYST_BLOCK || b == Blocks.LAPIS_BLOCK) return 1;
         return 0;

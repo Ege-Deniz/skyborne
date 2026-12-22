@@ -141,7 +141,8 @@ write_json(os.path.join(DATA, "loot_table", "blocks", "dragon_egg.json"), {
         "entries": [{
             "type": "minecraft:item",
             "name": "skyborne:dragon_egg",
-            "modifier": [{"type": "minecraft:copy_state", "block": "skyborne:dragon_egg", "properties": ["species"]}],
+            "modifier": [{"type": "minecraft:copy_state", "block": "skyborne:dragon_egg", "properties": ["species"]},
+                         {"type": "minecraft:copy_components", "source": "block_entity", "include": ["skyborne:egg_lineage"]}],
         }],
     }],
     "random_sequence": "skyborne:blocks/dragon_egg",

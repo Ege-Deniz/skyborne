@@ -3,6 +3,9 @@ package dev.skyborne.world;
 import com.mojang.serialization.MapCodec;
 import dev.skyborne.Skyborne;
 import dev.skyborne.block.DragonEggBlock;
+import dev.skyborne.block.DragonEggBlockEntity;
+import dev.skyborne.block.EggLineage;
+import dev.skyborne.entity.Coat;
 import dev.skyborne.entity.DragonEntity;
 import dev.skyborne.entity.DragonSpecies;
 import dev.skyborne.registry.ModBlocks;
@@ -99,6 +102,13 @@ public record DragonNestFeature() implements Feature {
         BlockState egg = ModBlocks.DRAGON_EGG.get().defaultBlockState().setValue(DragonEggBlock.SPECIES, species.ordinal());
         level.setBlock(origin, egg, 2);
         if (random.nextInt(3) == 0) level.setBlock(origin.offset(random.nextBoolean() ? 1 : -1, 0, 0), egg, 2);
+        // the eggs really are hers: they carry her coats, and whatever their father had
+        int motherGenes = Coat.wild(random);
+        for (int dx = -1; dx <= 1; dx++) {
+            if (level.getBlockEntity(origin.offset(dx, 0, 0)) instanceof DragonEggBlockEntity be) {
+                be.setLineage(new EggLineage(Coat.child(motherGenes, Coat.wild(random), random), "", ""));
+            }
+        }
         // the hoard, tucked against the wall
         BlockPos chest = origin.offset(0, 0, random.nextBoolean() ? 2 : -2);
         level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2);
@@ -108,6 +118,7 @@ public record DragonNestFeature() implements Feature {
         DragonEntity mother = ModEntities.DRAGON.get().create(level.getLevel(), EntitySpawnReason.CHUNK_GENERATION);
         if (mother != null) {
             mother.setSpecies(species);
+            mother.setGenes(motherGenes);
             mother.snapTo(origin.getX() + 0.5 + (random.nextBoolean() ? 5.5 : -5.5), y0, origin.getZ() + 0.5, random.nextFloat() * 360F, 0F);
             mother.guardNest(origin);
             level.addFreshEntity(mother);

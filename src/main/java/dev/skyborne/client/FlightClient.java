@@ -62,19 +62,37 @@ public final class FlightClient {
     /** Your dragon's species skill. R by default. */
     public static final KeyMapping SKILL_KEY = new KeyMapping("key.skyborne.skill", InputConstants.KEY_R, CATEGORY);
 
+    private static net.minecraft.sounds.@org.jspecify.annotations.Nullable Music highAir;
+
+    /** Above the clouds the game's own music gives way to a quieter one. */
+    private static void selectMusic(net.neoforged.neoforge.client.event.SelectMusicEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || !SkyborneClientConfig.HIGH_AIR_MUSIC.get()) return;
+        if (mc.player.getVehicle() instanceof DragonEntity d && d.flight.flying && d.getY() > 200 && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            if (highAir == null) highAir = new net.minecraft.sounds.Music(dev.skyborne.registry.ModSounds.HIGH_AIR, 20 * 20, 20 * 150, false);
+            event.setMusic(highAir);
+        }
+    }
+
+    /** Jump off in mid-air. Your dragon catches you; press it again to be caught sooner. G by default. */
+    public static final KeyMapping LEAP_KEY = new KeyMapping("key.skyborne.leap", InputConstants.KEY_G, CATEGORY);
+
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.registerCategory(CATEGORY);
         event.register(SKILL_KEY);
+        event.register(LEAP_KEY);
     }
 
     private FlightClient() {}
 
     public static void init() {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(FlightClient::selectMusic);
         FlightPhysics.clientSync = d -> ClientPacketDistributor.sendToServer(
                 new RiderStatePayload(d.getId(), d.flight.flying, (byte) d.flight.pose.ordinal()));
         java.util.Set<String> sent = new java.util.HashSet<>();
         FlightPhysics.clientAchieve = id -> {
-            if (sent.add(id)) ClientPacketDistributor.sendToServer(new dev.skyborne.network.AchievePayload(id));
+            DragonEntity ridden = steeredDragon(); // once per dragon: each of them has its own story to fill
+            if (sent.add(id + (ridden == null ? "" : ridden.getUUID()))) ClientPacketDistributor.sendToServer(new dev.skyborne.network.AchievePayload(id));
         };
     }
 
@@ -98,6 +116,10 @@ public final class FlightClient {
             if (d != null) trySkill(mc, d);
         }
         boolean flying = d != null && d.flight.flying;
+        while (LEAP_KEY.consumeClick()) {
+            boolean freefall = d == null && mc.player != null && !mc.player.onGround() && mc.player.getDeltaMovement().y < 0;
+            if (flying || freefall) ClientPacketDistributor.sendToServer(dev.skyborne.network.LeapPayload.INSTANCE);
+        }
         autoCamera(mc, flying);
         wasFlying = flying;
         if (d == null || mc.player == null) {

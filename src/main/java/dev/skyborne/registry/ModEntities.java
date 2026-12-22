@@ -23,6 +23,16 @@ public final class ModEntities {
             "dragon_blast", DragonBlastEntity::new, MobCategory.MISC,
             builder -> builder.sized(0.6F, 0.6F).clientTrackingRange(8).updateInterval(1));
 
+    /** A star on its way down, on starfall nights. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.FallingStarEntity>> FALLING_STAR = ENTITIES.registerEntityType(
+            "falling_star", dev.skyborne.entity.FallingStarEntity::new, MobCategory.MISC,
+            builder -> builder.sized(0.8F, 0.8F).clientTrackingRange(20).updateInterval(20).noSave().fireImmune());
+
+    /** The giant that crosses the sky above the clouds. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.ElderEntity>> ELDER = ENTITIES.registerEntityType(
+            "elder", dev.skyborne.entity.ElderEntity::new, MobCategory.MISC,
+            builder -> builder.sized(8.0F, 6.0F).clientTrackingRange(32).updateInterval(1).noSave().fireImmune());
+
     @SubscribeEvent
     static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(DRAGON.get(), DragonEntity.createAttributes().build());

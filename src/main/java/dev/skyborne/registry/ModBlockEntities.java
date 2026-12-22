@@ -19,5 +19,8 @@ public final class ModBlockEntities {
     public static final Supplier<BlockEntityType<WindBlockEntity>> GALE_RING = BLOCK_ENTITIES.register("gale_ring",
             () -> new BlockEntityType<>((pos, state) -> new WindBlockEntity(ModBlockEntities.GALE_RING.get(), pos, state), ModBlocks.GALE_RING.get()));
 
+    public static final Supplier<BlockEntityType<dev.skyborne.block.DragonEggBlockEntity>> DRAGON_EGG = BLOCK_ENTITIES.register("dragon_egg",
+            () -> new BlockEntityType<>(dev.skyborne.block.DragonEggBlockEntity::new, ModBlocks.DRAGON_EGG.get()));
+
     private ModBlockEntities() {}
 }

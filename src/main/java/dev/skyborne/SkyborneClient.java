@@ -30,6 +30,16 @@ public class SkyborneClient {
     }
 
     @SubscribeEvent
+    static void registerPayloads(net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent event) {
+        event.register(dev.skyborne.network.StoryPayload.TYPE, (msg, context) -> {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.level != null && mc.level.getEntity(msg.dragon()) instanceof dev.skyborne.entity.DragonEntity dragon) {
+                mc.gui.setScreen(new dev.skyborne.client.StoryScreen(msg, dragon));
+            }
+        });
+    }
+
+    @SubscribeEvent
     static void registerKeys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) {
         FlightClient.registerKeys(event);
     }
@@ -37,6 +47,8 @@ public class SkyborneClient {
     @SubscribeEvent
     static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.DRAGON.get(), DragonRenderer::new);
+        event.registerEntityRenderer(ModEntities.FALLING_STAR.get(), context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 4.0F, true));
+        event.registerEntityRenderer(ModEntities.ELDER.get(), dev.skyborne.client.ElderRenderer::new);
         event.registerEntityRenderer(ModEntities.DRAGON_BLAST.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
     }
 

@@ -1,0 +1,128 @@
+{
+  "dragon.nightglide.call": {
+    "sounds": [
+      "skyborne:dragon/nightglide_call1",
+      "skyborne:dragon/nightglide_call2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.nightglide.call"
+  },
+  "dragon.nightglide.roar": {
+    "sounds": [
+      "skyborne:dragon/nightglide_roar1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.nightglide.roar"
+  },
+  "dragon.cinderhorn.call": {
+    "sounds": [
+      "skyborne:dragon/cinderhorn_call1",
+      "skyborne:dragon/cinderhorn_call2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.cinderhorn.call"
+  },
+  "dragon.cinderhorn.roar": {
+    "sounds": [
+      "skyborne:dragon/cinderhorn_roar1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.cinderhorn.roar"
+  },
+  "dragon.tidewyrm.call": {
+    "sounds": [
+      "skyborne:dragon/tidewyrm_call1",
+      "skyborne:dragon/tidewyrm_call2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.tidewyrm.call"
+  },
+  "dragon.tidewyrm.roar": {
+    "sounds": [
+      "skyborne:dragon/tidewyrm_roar1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.tidewyrm.roar"
+  },
+  "dragon.rimeback.call": {
+    "sounds": [
+      "skyborne:dragon/rimeback_call1",
+      "skyborne:dragon/rimeback_call2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.rimeback.call"
+  },
+  "dragon.rimeback.roar": {
+    "sounds": [
+      "skyborne:dragon/rimeback_roar1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.rimeback.roar"
+  },
+  "dragon.twinstorm.call": {
+    "sounds": [
+      "skyborne:dragon/twinstorm_call1",
+      "skyborne:dragon/twinstorm_call2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.twinstorm.call"
+  },
+  "dragon.twinstorm.roar": {
+    "sounds": [
+      "skyborne:dragon/twinstorm_roar1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.twinstorm.roar"
+  },
+  "dragon.thornquill.call": {
+    "sounds": [
+      "skyborne:dragon/thornquill_call1",
+      "skyborne:dragon/thornquill_call2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.thornquill.call"
+  },
+  "dragon.thornquill.roar": {
+    "sounds": [
+      "skyborne:dragon/thornquill_roar1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.thornquill.roar"
+  },
+  "dragon.purr": {
+    "sounds": [
+      "skyborne:dragon/purr"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.purr"
+  },
+  "dragon.hurt": {
+    "sounds": [
+      "skyborne:dragon/hurt1",
+      "skyborne:dragon/hurt2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.hurt"
+  },
+  "dragon.flap": {
+    "sounds": [
+      "skyborne:dragon/flap1",
+      "skyborne:dragon/flap2",
+      "skyborne:dragon/flap3"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.flap"
+  },
+  "star.fall": {
+    "sounds": [
+      "skyborne:star/fall"
+    ],
+    "subtitle": "subtitles.skyborne.star.fall"
+  },
+  "star.chime": {
+    "sounds": [
+      "skyborne:star/chime"
+    ],
+    "subtitle": "subtitles.skyborne.star.chime"
+  },
+  "elder.song": {
+    "sounds": [
+      "skyborne:elder/song1",
+      "skyborne:elder/song2"
+    ],
+    "subtitle": "subtitles.skyborne.elder.song"
+  },
+  "music.high_air": {
+    "sounds": [
+      {
+        "name": "skyborne:music/high_air",
+        "stream": true
+      }
+    ]
+  }
+}

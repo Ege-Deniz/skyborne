@@ -64,6 +64,15 @@ public final class FlightState {
     public float barrel, barrelO;
     public float visualPitch, visualPitchO;
 
+    /** You just landed on a dragon that was already flying: carry its speed over and pull up into a swoop. */
+    public void caughtMidair(double horizontal) {
+        this.speed = Math.max(this.speed, Math.max(0.9, horizontal));
+        this.momentum = Math.max(this.momentum, 0.5);
+        this.pitchVel = -3.0F;
+        this.shake = 0.7F;
+        this.fovKick = 0.8F;
+    }
+
     public void tickTimers() {
         this.flowO = this.flow;
         if (this.surgeTicks > 0) this.surgeTicks--;

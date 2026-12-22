@@ -109,7 +109,22 @@ Phases 0–2 are the big ones. Once flying feels great, everything else is fun t
 
 ---
 
+## 6. Notes from the "above the clouds" pass
+
+What people say they love in this kind of game is collecting, hatching and bonding, and what they remember are moments, not meters. So this pass added things that happen, and none of them put a number on the screen.
+
+- **Being caught.** Trust is easiest to feel when you need it. A loyal dragon catches you when you fall; one that would follow you anywhere does it even when told to stay.
+- **A story per dragon.** The codex page is a diary, not a stat sheet. It keeps firsts for good, and only the first and latest of things that repeat.
+- **Two coats per dragon.** A hidden second coat makes breeding a guess worth making. Two carriers of the rare coat have a rare baby about one time in four; wild rares are under one in a hundred.
+- **A reason to go up.** Isles are reachable only by flying. Their stone lets daylight through, so the land below doesn't go dark.
+- **Rare things you can miss.** Starfall on about one clear night in four; the Elder only for riders already up high, then not again for a couple of days.
+- **Original sound.** Every voice is synthesised in `tools/gen_sounds.py`.
+
+---
+
 ## Sources
+- [Designing Trico, The Last Guardian (Game Developer)](https://gamedeveloper.com/design/calling-trico-in-the-last-guardian)
+- [Flight in AER (Kotaku)](https://kotaku.com/aer-has-some-of-the-best-flight-in-video-games-1820667655)
 - [Best dragon mods (CurseForge blog)](https://blog.curseforge.com/best-minecraft-dragon-mods/)
 - [10 Best Dragon Mods 2026 (8bittoast)](https://8bittoast.com/minecraft-dragon-mods/)
 - [Dragon Mounts Remastered](https://modrinth.com/project/dmr)

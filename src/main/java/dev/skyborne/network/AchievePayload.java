@@ -22,8 +22,9 @@ public record AchievePayload(String id) implements CustomPacketPayload {
 
     public static void handle(AchievePayload msg, IPayloadContext context) {
         var player = context.player();
-        if (Achievements.FROM_CLIENT.contains(msg.id()) && player.getVehicle() instanceof DragonEntity) {
+        if (Achievements.FROM_CLIENT.contains(msg.id()) && player.getVehicle() instanceof DragonEntity dragon) {
             Achievements.grant(player, msg.id());
+            dragon.remember(msg.id());
         }
     }
 }

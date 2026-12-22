@@ -98,7 +98,7 @@ public final class HavenBuilder {
         b.moveIn(owner);
         b.villagers();
 
-        level.playSound(null, center, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.NEUTRAL, 2.0F, 1.1F);
+        level.playSound(null, center, dev.skyborne.registry.ModSounds.ROARS.get(DragonSpecies.CINDERHORN).get(), SoundSource.NEUTRAL, 2.0F, 1.1F);
         level.playSound(null, center, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
         owner.sendSystemMessage(Component.literal("✦ A Haven rises. ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal("Six dragons have moved into their stables and they are yours: ").withStyle(ChatFormatting.GRAY))
@@ -577,6 +577,9 @@ public final class HavenBuilder {
             dragon.tame(owner);
             dragon.setTrust(DragonEntity.TRUST_MAX); // Haven dragons are fully bonded
             dragon.setPersonality(dev.skyborne.entity.Personality.byId(i));
+            // every Haven dragon quietly carries its kind's rarest coat, so the hatchery has surprises in it
+            dragon.setGenes(dev.skyborne.entity.Coat.pack(this.level.getRandom().nextInt(4), dev.skyborne.entity.Coat.RARE));
+            dragon.remember("haven");
             dragon.setDragonSaddled(true);
             dragon.setCustomName(Component.literal(DRAGON_NAMES[i]));
             dragon.setPersistenceRequired();

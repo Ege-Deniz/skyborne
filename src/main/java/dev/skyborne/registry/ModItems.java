@@ -36,7 +36,16 @@ public final class ModItems {
     /** A dragon's idea of a perfect snack. Every dragon loves these, wild or tame. */
     public static final DeferredItem<Item> DRAGON_TREAT = ITEMS.registerSimpleItem("dragon_treat", p -> p.stacksTo(64));
 
+    /** What a falling star leaves behind. Give it to a dragon you love, or put it in a lantern. */
+    public static final DeferredItem<Item> FALLEN_STAR = ITEMS.registerSimpleItem("fallen_star",
+            p -> p.stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE).fireResistant());
+
     static {
+        ITEMS.registerSimpleBlockItem(ModBlocks.SKYSTONE);
+        ITEMS.registerSimpleBlockItem(ModBlocks.SKYSTONE_BRICKS);
+        ITEMS.registerSimpleBlockItem(ModBlocks.SKY_SOIL);
+        ITEMS.registerSimpleBlockItem(ModBlocks.SKY_TURF);
+        ITEMS.registerSimpleBlockItem(ModBlocks.STAR_LANTERN);
         ITEMS.registerSimpleBlockItem(ModBlocks.ROOST);
         ITEMS.registerSimpleBlockItem(ModBlocks.FEEDING_TROUGH);
         ITEMS.registerSimpleBlockItem(ModBlocks.FISH_TRAP);

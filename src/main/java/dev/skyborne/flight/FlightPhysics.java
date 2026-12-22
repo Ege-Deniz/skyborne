@@ -123,7 +123,7 @@ public final class FlightPhysics {
             }
             level.addParticle(ParticleTypes.CLOUD, d.getX() + vx * 2.5, d.getY() + 0.2, d.getZ() + vz * 2.5, vx * 0.6, 0.02, vz * 0.6);
         }
-        sound(d, SoundEvents.ENDER_DRAGON_FLAP, 1.0F, 0.9F);
+        sound(d, dev.skyborne.registry.ModSounds.FLAP.get(), 1.0F, 0.9F);
         sound(d, SoundEvents.BREEZE_WHIRL, 0.5F, 1.4F);
     }
 
@@ -178,6 +178,8 @@ public final class FlightPhysics {
         // ---------------------------------------------------------- speed: ease toward a target, never stall
         float power = d.flapPower();
         double cruise = CRUISE * power * (1.0 + 0.3 * f.flow);
+        // beside the Elder you fall in with its pace, unless you're pushing on
+        if (withElder(d) != null && in.forward() <= 0) cruise = dev.skyborne.entity.ElderEntity.SPEED;
         double target = hover ? 0.0 : braking ? 0.35 : in.forward() > 0 ? cruise * FAST : cruise;
 
         f.boosting = in.sprint() && !hover && !braking && f.stamina > 0.02F;
@@ -384,8 +386,20 @@ public final class FlightPhysics {
     }
 
     /** Flying close to a wild flock: you ride their slipstream, and if you stay with them long enough they notice. */
+    /** The Elder, if you are flying beside it. */
+    private static dev.skyborne.entity.@org.jspecify.annotations.Nullable ElderEntity withElder(DragonEntity d) {
+        for (dev.skyborne.entity.ElderEntity e : d.level().getEntitiesOfClass(dev.skyborne.entity.ElderEntity.class, d.getBoundingBox().inflate(64))) {
+            if (e.near(d.position())) return e;
+        }
+        return null;
+    }
+
     private static void drafting(DragonEntity d) {
         FlightState f = d.flight;
+        if (withElder(d) != null) { // the air it moves would carry anything
+            f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.012F);
+            f.flow = Math.min(1.0F, f.flow + 0.003F);
+        }
         boolean near = !d.level().getEntitiesOfClass(DragonEntity.class, d.getBoundingBox().inflate(14), o -> o != d && o.isInWildFlock()).isEmpty();
         if (!near) {
             f.flockTicks = Math.max(0, f.flockTicks - 2);
@@ -504,7 +518,7 @@ public final class FlightPhysics {
             Vec3 r = perpendicular(fwd, a);
             level.addParticle(ParticleTypes.CLOUD, c.x + r.x * 1.5, c.y + r.y * 1.5, c.z + r.z * 1.5, r.x * 0.7 - fwd.x * 0.3, r.y * 0.7 - fwd.y * 0.3, r.z * 0.7 - fwd.z * 0.3);
         }
-        sound(d, SoundEvents.ENDER_DRAGON_FLAP, 1.4F, 0.7F);
+        sound(d, dev.skyborne.registry.ModSounds.FLAP.get(), 1.4F, 0.7F);
         sound(d, SoundEvents.WIND_CHARGE_BURST.value(), 1.2F, 0.6F);
         sound(d, SoundEvents.BREEZE_WHIRL, 1.0F, 0.8F);
     }
@@ -536,7 +550,7 @@ public final class FlightPhysics {
             f.shake = (float) Math.min(1.0, impact);
             sound(d, below.getSoundType().getFallSound(), 1.2F, 0.6F);
         }
-        sound(d, SoundEvents.ENDER_DRAGON_FLAP, 0.7F, 1.2F);
+        sound(d, dev.skyborne.registry.ModSounds.FLAP.get(), 0.7F, 1.2F);
     }
 
     // ================================================================ unridden flight (server)

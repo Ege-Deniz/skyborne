@@ -83,7 +83,7 @@ public class RoostBlock extends BaseEntityBlock {
         if (previous != null && previous != dragon) previous.clearDragonHome();
         roost.setDragon(dragon.getUUID());
         dragon.setDragonHome(pos, roost.rescan().tier());
-        level.playSound(null, pos, SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL, 0.6F, 1.4F);
+        level.playSound(null, pos, dev.skyborne.registry.ModSounds.FLAP.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
         player.sendSystemMessage(Component.literal("✦ ").withStyle(ChatFormatting.GOLD)
                 .append(dragon.getDisplayName().copy().withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" has made this roost its home.").withStyle(ChatFormatting.GRAY)));

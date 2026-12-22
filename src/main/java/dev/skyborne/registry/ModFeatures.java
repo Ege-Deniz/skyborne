@@ -14,5 +14,8 @@ public final class ModFeatures {
     /** A wild dragon's nest with eggs, a hoard and the mother. */
     public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<DragonNestFeature>> DRAGON_NEST = FEATURE_TYPES.register("dragon_nest", () -> DragonNestFeature.CODEC);
 
+    /** Islands above the clouds. Runs once for every chunk and draws whatever part of an isle belongs in it. */
+    public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<dev.skyborne.world.SkyIsleFeature>> SKY_ISLE = FEATURE_TYPES.register("sky_isle", () -> dev.skyborne.world.SkyIsleFeature.CODEC);
+
     private ModFeatures() {}
 }

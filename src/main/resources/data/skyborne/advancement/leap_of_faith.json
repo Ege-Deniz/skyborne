@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:bonded",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:white_wool"
+    },
+    "title": {
+      "translate": "advancements.skyborne.leap_of_faith.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.leap_of_faith.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -7,7 +7,7 @@
   <code>[ NEOFORGE 26.3.0 ]</code>&nbsp;
   <code>[ GECKOLIB 5.5 ]</code>&nbsp;
   <code>[ JAVA 25 ]</code>&nbsp;
-  <code>[ PHASE 01 / 09 ]</code>
+  <code>[ PHASE 08 / 09 ]</code>
 </p>
 
 <h3 align="center"><em>Not a mount. A dragon that is yours.</em></h3>
@@ -56,6 +56,12 @@ Six species, all in the game. Each has its own body, size, speed, handling, brea
 
 Eyes, lava, spots, crystals and lightning glow in the dark.
 
+Every species comes in five coats: four you'll meet in the wild, and a rare one (the right-hand column) you'll mostly have to breed or hunt for.
+
+<p align="center">
+  <img src="docs/art/coats.png" alt="Thirty dragons in a grid: six species, each in five different coats" width="100%">
+</p>
+
 <p align="center">
   <img src="docs/art/field-guide.png" alt="Six collectible species cards: Nightglide, Cinderhorn, Tidewyrm, Rimeback, Twinstorm, Thornquill" width="100%">
 </p>
@@ -84,11 +90,11 @@ Carry a **Dragon Codex** (book + gold ingot + feather) and every species you get
 | ■ | **02 Flight + Aerie** | Physics flight, stamina, thermals, gale rings, formation flying; roosts that score your build and make your dragon stronger |
 | ◆ | **03 Bond** | A bond that grows from wary to devoted and unlocks riding, breath and skills; five personalities; greetings; the whistle (done). More commands next |
 | ◆ | **04 Breath** | Fire blasts with limited shots and flock volleys (done); charged breath and dogfights next |
-| ◆ | **05 Life cycle** | Eggs that hatch near warmth, babies you feed up (done); growth stages, genetics next |
+| ■ | **05 Life cycle** | Eggs that hatch near warmth, babies that grow a little every day, coats passed down from both parents |
 | □ | **06 Real art** | Hand-made Blockbench model and animations |
 | ■ | **07 Species** | All six species with their own bodies, breath and a signature skill each, plus a Dragon Codex that fills in |
-| ◆ | **08 World** | Wild dragons by biome, the Haven village, wild flocks you can fly with, wild nests with guarding mothers, buried treasure, an advancement journey (done); dragon events next |
-| □ | **09 Ace + polish** | Advanced flight, sound, particles |
+| ◆ | **08 World** | Wild dragons by biome, the Haven village, wild flocks you can fly with, wild nests with guarding mothers, buried treasure, sky isles, starfall nights, the Elder, an advancement journey (done); a riders' academy next |
+| ◆ | **09 Ace + polish** | A voice for every species and music above the clouds (done); advanced flight next |
 
 ## What works today
 
@@ -108,6 +114,10 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 | **Lazy** | a little slower, but gets its stamina back fast |
 | **Greedy** | food builds trust twice as fast; brings more gifts, and starts bringing them from a lower roost tier |
 
+**It will catch you.** Fall off something high with a loyal, saddled dragon nearby and it's already on its way: it dives in under you and you land in the saddle. Or jump on purpose. Press **G** in mid-air (20 blocks up or more) and you leap off; your dragon folds its wings, drops beside you and scoops you up before the ground does. Press G again and it catches you right away. Tell a dragon to stay and it stays, unless it would follow you anywhere.
+
+**Every dragon has a story.** Right-click a dragon with the Dragon Codex and you get its page: its portrait, its temper, what it loves, who its parents were, and a diary of what you two have been through. *"You told it to stay. You fell. It didn't stay."* It writes itself as you play, and no two dragons end up with the same one.
+
 **Every species is at home somewhere.**
 
 - **Tidewyrm** doesn't stop at the water: hold Shift to dive under and it keeps flying underwater, trailing bubbles, and bursts out in a spray. You can breathe and see down there while you ride it.
@@ -125,9 +135,27 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 
 **Nests in the wild.** Out in the world you'll come across wild nests, built from whatever that species likes: dark-oak and hay for a Nightglide, basalt and magma for a Cinderhorn, packed ice for a Rimeback, gravel and kelp for a Tidewyrm. Each has an egg or two, a small hoard, and the mother close by. You can take an egg. She will see you do it.
 
+**Coats run in the family.** A dragon carries two coats, one from each parent, and wears the more common one. The other stays hidden and can turn up in its young, so two ordinary-looking dragons can surprise you with a rare one. A dragon's page hints at what it's carrying. Babies start out mostly head and grow bit by bit instead of all at once.
+
+**Islands in the sky.** Above the clouds, in newly explored land, there are isles: gardens with waterfalls, a giant blossom tree, a crystal peak, the ruined watchtower of riders who lived up there and left their journals, a place where an old dragon lay down to rest, and high nests where rare coats are common. You need a dragon to reach them.
+
+<p align="center">
+  <img src="docs/art/isles.png" alt="Six floating islands: a garden, a giant blossom tree, a ruined tower, amethyst spires, a dragon's skeleton and a nest" width="100%">
+</p>
+
+**Starfall.** On some clear nights the stars come down. Fly into one before it burns out and it's yours; now and then one survives the landing, too. Feed it to your dragon and it shines with its own constellation from then on, or build it into a **Star Lantern** for the roost.
+
+**The Elder.** Something very big lives up there. It's about sixty blocks long, with a small wood growing on its back, and it's old enough not to mind you. You'll hear it before you see it. Fly beside it for a while and see what happens.
+
+<p align="center">
+  <img src="docs/art/elder.png" alt="The Elder: a vast dark-blue dragon with four star-flecked wings and trees growing on its back, by day and by night" width="100%">
+</p>
+
+**Voices.** Every species has its own calls and roar: the Tidewyrm sings like a whale, the Twinstorm's two heads finish each other's sentences, the Thornquill chirps and rattles its quills. They purr when they're happy. Fly above the clouds and quiet music comes in (you can turn it off in the settings).
+
 **Buried treasure.** A dragon that's grown fond of you will sometimes stop, dig, and nose something up for you: bones and nuggets mostly, now and then an emerald, a diamond, a name tag, even a dragon egg. Greedy dragons dig twice as often.
 
-**A journey to remember.** Open the advancements screen (L) and you'll find a Skyborne tab that grows with your story: your first tame, your first flight, breaking through the clouds, breaching out of the sea on a Tidewyrm, skimming lava on a Cinderhorn, riding a Twinstorm through thunder, flying with a wild flock, giving a dragon the roost it deserves. Twenty-two moments, some of them hard to find.
+**A journey to remember.** Open the advancements screen (L) and you'll find a Skyborne tab that grows with your story: your first tame, your first flight, breaking through the clouds, breaching out of the sea on a Tidewyrm, skimming lava on a Cinderhorn, riding a Twinstorm through thunder, flying with a wild flock, giving a dragon the roost it deserves, jumping off and being caught. Twenty-seven moments, some of them hard to find.
 
 **The flight.** Put a **Dragon Saddle** on a grown dragon, then right-click to climb on.
 
@@ -140,6 +168,7 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 | Shift | get off | dive (it won't throw you off up high) |
 | Sprint | run | hold to boost · with a full flow bar: **Surge** |
 | Attack | | **breathe fire** (6 shots, they recharge) |
+| G | | **leap off**: your dragon catches you (again to be caught at once) |
 | R | **species skill** | **species skill**, once your dragon trusts you enough (rebind under *Skyborne Dragons* in Controls) |
 
 It's built for feel, not realism. The nose follows your view on a spring that never overshoots, so turns are quick when you're slow and wide, sweeping arcs when you're fast. You can't stall: cruising is free, and only boosting uses stamina. Diving banks speed that carries through the pull-out, so a dive into a long swoop low over the water feels as big as it looks. Touch the ground too fast and you bounce back up and keep skimming instead of crashing. The camera switches to third person on take-off, pulls back as you speed up, leans into turns, and widens with speed lines; every effect can be turned off in the mod's settings.
@@ -170,9 +199,14 @@ It's built for feel, not realism. The nose follows your view on a spring that ne
 - a fish pond whose traps keep the troughs on its bank stocked
 - a saddle-maker's smithy, a log palisade with four gates, and a ring of gale rings circling the sky for laps
 
-`/skyborne dragon <species>` gives you a single tamed, saddled, fully bonded dragon of any species.
+**To see things without waiting for them** (needs cheats):
 
-The current model is a placeholder; Phase 6 replaces it.
+| Command | What it does |
+|---|---|
+| `/skyborne dragon <species> [coat 1-5]` | a tamed, saddled, fully bonded dragon; coat 5 is the rare one |
+| `/skyborne isle` | tells you where the nearest sky isle is; click the message, then press Enter to go |
+| `/skyborne starfall` | makes the stars fall for a while |
+| `/skyborne elder` | brings the Elder by |
 
 ## Run it
 
@@ -198,7 +232,8 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@25
 src/main/java/dev/skyborne/
   entity/      DragonEntity: AI, taming, breeding, animation states; DragonSpecies; the breath projectile
   haven/       HavenBuilder: the village generator behind /skyborne haven
-  client/      GeckoLib renderer
+  world/       nests, sky isles, starfall, the Elder's visits
+  client/      renderers, rider controls, the codex and the story page
   registry/    entities, items, creative tab, tags
   config/      server-synced settings (griefing is off by default)
 src/main/resources/assets/skyborne/
@@ -207,6 +242,12 @@ tools/
   gen_dragons.py              writes all six dragons: body, skin, glowmask and personality animations
   dragonkit.py                the model, texture-layout and animation helpers behind it
   preview_dragons.py          renders the dragons to images, to check them without starting the game
+  coats.py                    paints the five coats of every species
+  gen_elder.py                writes the Elder
+  gen_sounds.py               makes every sound from scratch: no recordings, no samples (needs Blender to write the files)
+  gen_sky_assets.py           writes the sky isles' blocks, loot, journals and most of the mod's text
+  preview_isles.py            draws the sky isles without starting the game
+  check_assets.py             finds textures, models, sounds, text and data that point nowhere
   gen_aerie_assets.py         writes the aerie blocks' textures, models, recipes and loot
   gen_species_assets.py       writes the eggs, the Haven Charter, wild spawn rules and species names
   art/                        writes every image in this README
@@ -217,7 +258,7 @@ docs/
 
 ### The art is code
 
-Every image here is drawn by [`tools/art/make_art.py`](tools/art/make_art.py): no stock art and no AI images. A dragon silhouette is built from curves, sliced into Minecraft-style block pixels and set against a sky of halftone dots. The idea in one line: **the dragon is made of blocks, the sky is made of light.**
+Every image here comes out of a script: no stock art and no AI images. The dragons, the isles and the Elder are renders of the mod's own models and terrain, made by the preview tools above. The rest is drawn by [`tools/art/make_art.py`](tools/art/make_art.py). A dragon silhouette is built from curves, sliced into Minecraft-style block pixels and set against a sky of halftone dots. The idea in one line: **the dragon is made of blocks, the sky is made of light.**
 
 ```bash
 python3 tools/art/make_art.py --fonts <folder with the fonts>

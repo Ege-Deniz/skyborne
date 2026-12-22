@@ -14,6 +14,13 @@
               "properties": [
                 "species"
               ]
+            },
+            {
+              "type": "minecraft:copy_components",
+              "source": "block_entity",
+              "include": [
+                "skyborne:egg_lineage"
+              ]
             }
           ]
         }

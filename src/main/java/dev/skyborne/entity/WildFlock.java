@@ -130,7 +130,7 @@ public final class WildFlock {
                 curious.becomeCuriousOf(p);
                 p.sendSystemMessage(Component.translatable("flock.skyborne.curious", curious.getSpecies().displayName().copy().withColor(curious.getSpecies().color))
                         .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
-                this.level.playSound(null, curious.getX(), curious.getY(), curious.getZ(), SoundEvents.ENDER_DRAGON_AMBIENT, SoundSource.NEUTRAL, 1.0F, 1.4F);
+                this.level.playSound(null, curious.getX(), curious.getY(), curious.getZ(), curious.callSound(), SoundSource.NEUTRAL, 1.4F, 1.1F);
             }
         }
     }

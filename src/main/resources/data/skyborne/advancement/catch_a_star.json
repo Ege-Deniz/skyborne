@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:first_flight",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:fallen_star"
+    },
+    "title": {
+      "translate": "advancements.skyborne.catch_a_star.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.catch_a_star.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

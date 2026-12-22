@@ -32,7 +32,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * then hatches into a baby of its species, tamed to the nearest player. Left cold, it just waits.
  * Right-click it to see how close it is.
  */
-public class DragonEggBlock extends Block {
+public class DragonEggBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
     public static final IntegerProperty SPECIES = IntegerProperty.create("species", 0, DragonSpecies.values().length - 1);
     public static final IntegerProperty HATCH = IntegerProperty.create("hatch", 0, 3);
     private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 12, 12);
@@ -52,6 +52,11 @@ public class DragonEggBlock extends Block {
         BlockItemStateProperties props = stack.get(DataComponents.BLOCK_STATE);
         Integer id = props == null ? null : props.get(SPECIES);
         return DragonSpecies.byId(id == null ? 0 : id);
+    }
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new DragonEggBlockEntity(pos, state);
     }
 
     @Override
@@ -79,18 +84,21 @@ public class DragonEggBlock extends Block {
 
     public static void hatch(ServerLevel level, BlockPos pos, BlockState state) {
         DragonSpecies species = DragonSpecies.byId(state.getValue(SPECIES));
+        EggLineage lineage = level.getBlockEntity(pos) instanceof DragonEggBlockEntity be ? be.lineage() : null;
         level.removeBlock(pos, false);
         level.playSound(null, pos, SoundEvents.TURTLE_EGG_HATCH, SoundSource.BLOCKS, 1.0F, 0.7F);
         level.sendParticles(ParticleTypes.POOF, pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, 20, 0.3, 0.3, 0.3, 0.05);
         DragonEntity baby = ModEntities.DRAGON.get().create(level, EntitySpawnReason.BREEDING);
         if (baby == null) return;
         baby.setSpecies(species);
+        baby.inherit(lineage);
         baby.setBaby(true);
         baby.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.getRandom().nextFloat() * 360F, 0);
         Player nearest = level.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 24, false);
         if (nearest != null) {
             baby.tame(nearest);
             baby.setTrust(45); // imprinted: it already half trusts you
+            baby.remember("hatched");
             dev.skyborne.progress.Achievements.grant(nearest, "hatch");
             nearest.sendSystemMessage(Component.literal("A ").append(species.displayName()).append(" hatched! It imprinted on you."));
         }

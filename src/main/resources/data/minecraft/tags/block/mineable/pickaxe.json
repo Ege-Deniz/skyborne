@@ -1,6 +1,9 @@
 {
   "values": [
     "skyborne:updraft_vent",
-    "skyborne:gale_ring"
+    "skyborne:gale_ring",
+    "skyborne:skystone",
+    "skyborne:skystone_bricks",
+    "skyborne:star_lantern"
   ]
 }

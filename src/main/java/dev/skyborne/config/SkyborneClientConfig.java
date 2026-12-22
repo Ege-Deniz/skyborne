@@ -36,6 +36,11 @@ public final class SkyborneClientConfig {
             .translation("skyborne.configuration.speedLines")
             .define("speedLines", true);
 
+    public static final ModConfigSpec.BooleanValue HIGH_AIR_MUSIC = BUILDER
+            .comment("Play a quiet piece of music now and then when you fly above the clouds.")
+            .translation("skyborne.configuration.highAirMusic")
+            .define("highAirMusic", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private SkyborneClientConfig() {}

@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:catch_a_star",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:end_rod"
+    },
+    "title": {
+      "translate": "advancements.skyborne.starlit.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.starlit.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

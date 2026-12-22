@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:above_clouds",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:heart_of_the_sea"
+    },
+    "title": {
+      "translate": "advancements.skyborne.elder.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.elder.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

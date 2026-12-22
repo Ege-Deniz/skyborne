@@ -150,6 +150,7 @@ public class CodexScreen extends Screen {
             if (d != null) {
                 d.setId(-4200 - s.ordinal()); // never added to the world, but the renderer wants an id
                 d.setSpecies(s);
+                d.setGenes(0); // the classic coat
             }
             return d;
         });
