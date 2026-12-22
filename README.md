@@ -129,7 +129,8 @@ It only goes where nobody has lived and nothing else stands, and a setting keeps
 - **Feeding Trough:** fill it by hand, or let a **Fish Trap** in nearby water stock it for you.
 - **Updraft Vent:** set it over a campfire, magma or lava and it throws a column of warm air 40 blocks up. Circle in it to climb without flapping.
 - **Gale Ring:** fly through it for a push. Chain them for a course.
-- **Dragon Whistle:** calls your dragons from 128 blocks away. Sneak to send them home instead.
+- **One of them comes with you:** the dragon you rode last. The others stay around their roosts and get on with their day.
+- **Dragon Whistle:** everybody within 128 blocks comes along, and flies on your wings when you fly. Sneak to send them home again.
 - **Saddlebags** carry 27 stacks. Any dye changes the saddle cloth. A **Flower Garland** goes round its neck.
 - **Eggs** hatch within two blocks of something hot. Babies start out mostly head and grow a little every day.
 - **Goat Basket:** sticks, wool and a hay bale. Any bell within about 28 blocks of the gold one starts a run.
@@ -184,7 +185,11 @@ The Bound One is a dragon somebody chained when it was small. It grew, and the c
 
 ## Get it
 
-There isn't a finished download yet. Until there is, you can build it yourself. You need **Java 25** (on a Mac: `brew install openjdk@25`).
+**[Download the beta](https://github.com/Ege-Deniz/skyborne/releases)** and put it in your `mods` folder next to [GeckoLib](https://modrinth.com/mod/geckolib) 5.5.7 or newer, with [NeoForge](https://neoforged.net) 26.3.0.119 or newer. It's a beta, so keep a backup of any world you care about.
+
+### Build it yourself
+
+You need **Java 25** (on a Mac: `brew install openjdk@25`).
 
 ```bash
 git clone https://github.com/Ege-Deniz/skyborne.git
@@ -198,7 +203,7 @@ On macOS, point Gradle at Java 25 first:
 export JAVA_HOME=/opt/homebrew/opt/openjdk@25
 ```
 
-The mod lands in `build/libs/`. Put it in your `mods` folder next to [GeckoLib](https://modrinth.com/mod/geckolib) 5.5.7 or newer, with [NeoForge](https://neoforged.net) 26.3.0.119 or newer. `./gradlew runClient` starts a game with everything already in place.
+The mod lands in `build/libs/`. `./gradlew runClient` starts a game with everything already in place.
 
 It's a beta, and the newest parts have had the least testing, so keep a backup of any world you care about. Because the mod adds a place of its own, Minecraft may say a new world uses "experimental settings". That's its standard notice for any added dimension. Dragon breath never touches blocks unless a server owner turns that on.
 

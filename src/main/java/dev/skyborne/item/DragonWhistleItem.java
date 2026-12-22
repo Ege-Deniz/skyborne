@@ -33,11 +33,11 @@ public class DragonWhistleItem extends Item {
                     d -> d.isTame() && d.isOwnedBy(player) && !d.isBaby() && !d.isVehicle());
             int n = 0;
             for (DragonEntity d : dragons) {
-                if (home ? d.sendHome() : d.callTo(player)) n++;
+                if (home ? d.sendHome() : d.comeAlong(player)) n++;
             }
             Component msg = n == 0
                     ? Component.literal(home ? "None of your dragons has a roost to go home to." : "No dragon of yours heard the whistle.").withStyle(ChatFormatting.GRAY)
-                    : Component.literal(n + (n == 1 ? " dragon " : " dragons ") + (home ? "flying home." : "on the way.")).withStyle(ChatFormatting.AQUA);
+                    : Component.literal(n + (n == 1 ? " dragon " : " dragons ") + (home ? "flying home." : "coming along.")).withStyle(ChatFormatting.AQUA);
             player.sendOverlayMessage(msg);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.PLAYERS, 1.0F, home ? 1.2F : 1.8F);
         }

@@ -690,24 +690,30 @@ public final class FlightPhysics {
         if (target == null) {
             target = new Vec3(pos.x, pos.y - 20, pos.z); // nothing to do: glide down and land
         }
+        Vec3 goal = target;
+        if (d.getFlightTarget() != null) target = d.wayRound(target);
+        boolean round = target != goal;
         Vec3 to = target.subtract(pos);
         double hd = Math.sqrt(to.x * to.x + to.z * to.z);
         boolean formation = d.isInFormation();
 
-        double cruiseY = target.y + (hd > 14 && !formation ? 7 : 0);
+        double cruiseY = target.y + (hd > 14 && !formation && !round ? 7 : 0);
         double groundY = pos.y - gapBelow(d.level(), pos, 24);
-        cruiseY = Math.max(cruiseY, Math.min(groundY + 4, target.y + 4) + (hd > 8 ? 0 : -4));
+        if (!round) cruiseY = Math.max(cruiseY, Math.min(groundY + 4, target.y + 4) + (hd > 8 ? 0 : -4));
 
         Vec3 flat = hd > 1.0E-3 ? new Vec3(to.x / hd, 0, to.z / hd) : Vec3.directionFromRotation(0, d.getYRot());
         Vec3 eye = pos.add(0, 1.0, 0);
-        BlockHitResult hit = d.level().clip(new ClipContext(eye, eye.add(flat.scale(9)).add(0, -0.5, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, d));
-        if (hit.getType() != HitResult.Type.MISS) cruiseY = Math.max(cruiseY, pos.y + 5);
+        double ahead = Math.min(9, hd); // a cliff behind the nest is no reason not to land on it
+        if (ahead > 1.5 && !round) {
+            BlockHitResult hit = d.level().clip(new ClipContext(eye, eye.add(flat.scale(ahead)).add(0, -0.5, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, d));
+            if (hit.getType() != HitResult.Type.MISS || d.horizontalCollision) cruiseY = Math.max(cruiseY, pos.y + 5);
+        }
 
         double maxSpeed = formation ? 2.0 : 0.95;
-        double hSpeed = Math.min(maxSpeed, hd * (formation ? 0.16 : 0.07) + 0.1);
-        double vSpeed = Mth.clamp((cruiseY - pos.y) * 0.08, -0.4, 0.45);
+        double hSpeed = Math.min(maxSpeed, round ? hd * 0.12 + 0.05 : hd * (formation ? 0.16 : 0.07) + 0.1);
+        double vSpeed = Mth.clamp((cruiseY - pos.y) * (round ? 0.15 : 0.08), -0.4, 0.45);
         Vec3 desired = new Vec3(flat.x * hSpeed, vSpeed, flat.z * hSpeed);
-        Vec3 nv = v.add(desired.subtract(v).scale(formation ? 0.16 : 0.08));
+        Vec3 nv = v.add(desired.subtract(v).scale(formation ? 0.16 : round ? 0.2 : 0.08));
 
         float targetYaw = hd > 0.5 ? (float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90.0F : d.getYRot();
         if (formation && d.getFormationLeader() != null) {
@@ -729,7 +735,8 @@ public final class FlightPhysics {
         else pose = speed > 1.3 ? FlightPose.GLIDE : FlightPose.FLAP;
         d.setServerFlight(true, pose);
 
-        boolean arrived = d.getFlightTarget() == null || (hd < 2.5 && pos.y - target.y < 2.5 && !formation);
+        boolean arrived = d.getFlightTarget() == null || !round && (hd < 2.5 && pos.y - target.y < 2.5 && !formation)
+                || d.isCalled() && pos.distanceToSqr(goal.x, pos.y, goal.z) < 10 * 10 && pos.y - goal.y >= 2.5; // you're indoors: the roof will do
         if ((d.onGround() || d.isInWater()) && (arrived || d.getFlightTarget() == null)) {
             d.setServerFlight(false, FlightPose.GROUNDED);
             d.onAutopilotLanded();

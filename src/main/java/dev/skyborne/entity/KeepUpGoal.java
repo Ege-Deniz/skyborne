@@ -3,9 +3,9 @@ package dev.skyborne.entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.FollowOwnerGoal;
 
-/** Comes along with you, as pets do. But the more of them there are, the wider they spread: nine dragons can't all stand on your toes. */
+/** Comes along with you, as pets do. One of them at a time, or whichever you whistled for, and never close enough to stand on your toes. */
 final class KeepUpGoal extends FollowOwnerGoal {
-    private static final float START = 8, STOP = 3;
+    private static final float START = 11, STOP = 5;
     private final DragonEntity d;
 
     KeepUpGoal(DragonEntity d) {
@@ -21,11 +21,11 @@ final class KeepUpGoal extends FollowOwnerGoal {
 
     @Override
     public boolean canUse() {
-        return super.canUse() && this.furtherThan(START);
+        return this.d.comesAlong() && super.canUse() && this.furtherThan(START);
     }
 
     @Override
     public boolean canContinueToUse() {
-        return super.canContinueToUse() && this.furtherThan(STOP);
+        return this.d.comesAlong() && super.canContinueToUse() && this.furtherThan(STOP);
     }
 }

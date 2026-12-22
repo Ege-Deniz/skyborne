@@ -8,6 +8,7 @@ import dev.skyborne.flight.FlightInput;
 import dev.skyborne.flight.FlightState;
 import dev.skyborne.network.LetGoPayload;
 import dev.skyborne.network.SomewherePayload;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -56,7 +57,8 @@ final class LetGo {
     }
 
     static void stop() {
-        if (asked > 0) ClientPacketDistributor.sendToServer(new LetGoPayload(false));
+        // if they've left the game altogether, there's nobody to tell
+        if (asked > 0 && Minecraft.getInstance().getConnection() != null) ClientPacketDistributor.sendToServer(new LetGoPayload(false));
         if (to != null && led < 160) shy = SHY;
         still = asked = led = 0;
         to = null;
