@@ -2,7 +2,7 @@
 from stage import *                                      # noqa: F401,F403
 from stage import HERE, ROOT
 
-HAVEN = os.path.join(HERE, "haven.csv")
+HAVEN = os.path.join(HERE, "haven.csv.gz")
 PAINT = {
     "dirt": "#7a5a3c", "grass_block": "#77a848", "coarse_dirt": "#6e5037", "spruce_planks": "#8a6238", "spruce_log": "#4a3420", "spruce_slab": "#86602f", "spruce_fence": "#6a4c2c",
     "podzol": "#6f4d28", "stone_bricks": "#8b8984", "dark_oak_stairs": "#4d3422", "stripped_spruce_log": "#a07c4c", "mossy_stone_bricks": "#77805f", "cobblestone": "#7f7d7a",
@@ -11,8 +11,28 @@ PAINT = {
     "red_wool": "#b3312c", "pink_wool": "#ee9cb8", "orange_wool": "#ee7a1f", "lime_wool": "#78c02a", "light_blue_wool": "#49b4dd", "green_wool": "#5a7a24", "cyan_wool": "#1a8a92", "blue_wool": "#3a46a8",
     "feeding_trough": "#8a6238", "chiseled_stone_bricks": "#908e88", "ladder": "#9a7440", "glass_pane": "#ffd898", "gale_ring": "#a9f0ff", "roost": "#a5834c", "diamond_block": "#6ceadf", "lily_pad": "#2f7a35",
     "dragon_egg": "#6a5acd", "dark_oak_log": "#3b2817", "fish_trap": "#8a6238", "target": "#e8d8d0", "chest": "#8f6424", "updraft_vent": "#b9c4cc", "dark_oak_fence": "#4d3422", "smithing_table": "#3a3d4a",
-    "grindstone": "#8c8c90", "blast_furnace": "#5a5a5e", "bell": "#f2c040", "barrel": "#7a5a33", "anvil": "#454549"}
-SHINES = {"lantern": 2.2, "campfire": 1.6, "gale_ring": 0.35, "glass_pane": 0.5}
+    "grindstone": "#8c8c90", "blast_furnace": "#5a5a5e", "bell": "#f2c040", "barrel": "#7a5a33", "anvil": "#454549",
+    # the rest: the average colour of each block in the game
+    "acacia_fence": "#c1612f", "allium": "#ad99c5", "amethyst_block": "#9370cc", "andesite": "#959596", "azalea": "#7aa03a", "azure_bluet": "#b8d891", "basalt": "#525158",
+    "birch_door": "#e8e0c6", "birch_planks": "#cdbc89", "birch_trapdoor": "#dbd0b0", "blackstone": "#322930", "blue_bed": "#3339b5", "blue_carpet": "#3339b5", "bone_block": "#efe9d6",
+    "bookshelf": "#876a3e", "bricks": "#aa6958", "brown_bed": "#854f28", "brown_carpet": "#854f28", "brown_wool": "#854f28", "bush": "#77a844", "cake": "#d7a78b",
+    "calcite": "#e4e2dc", "candle": "#f1d7b1", "cartography_table": "#766248", "cherry_leaves": "#f2bcd0", "cherry_log": "#412534", "cherry_planks": "#edc8c3", "cherry_slab": "#edc8c3",
+    "cobbled_deepslate": "#56565a", "cobblestone_slab": "#8c8c8c", "cobblestone_stairs": "#8c8c8c", "composter": "#844f1e", "copper_trapdoor": "#cb775c", "cornflower": "#5387a6", "crafting_table": "#937341",
+    "cut_copper": "#cc785e", "cut_sandstone": "#e5dcb4", "cyan_bed": "#0fa1ab", "dandelion": "#a8c727", "dark_oak_door": "#5c3c19", "dark_oak_slab": "#513214", "dark_oak_trapdoor": "#5b3917",
+    "dark_prismarine": "#376a56", "decorated_pot": "#a5553c", "deepslate_tiles": "#3f3f3f", "diorite_wall": "#cdcccd", "exposed_cut_copper": "#a78671", "fern": "#6f9f48", "flowering_azalea": "#7e814f",
+    "flowering_azalea_leaves": "#717f40", "furnace": "#848484", "green_bed": "#628119", "green_carpet": "#628119", "iron_chain": "#394156", "lava": "#ff8a2a", "lava_cauldron": "#5b5b60",
+    "lectern": "#ba965f", "light_blue_bed": "#48bce6", "light_gray_wool": "#9b9b94", "lightning_rod": "#d17d61", "loom": "#a66f4b", "magma_block": "#c4501f", "mangrove_planks": "#883831",
+    "mangrove_trapdoor": "#81302b", "melon": "#83ab1a", "moss_block": "#6d8a34", "moss_carpet": "#657f2e", "mossy_cobblestone": "#7a8467", "mud": "#454145", "muddy_mangrove_roots": "#4f4336",
+    "netherrack": "#722727", "orange_bed": "#fe821f", "orange_carpet": "#fe821f", "orange_stained_glass_pane": "#dd873c", "oxeye_daisy": "#c2d7a1", "packed_ice": "#aac8ff", "pink_petals": "#fcd2ea",
+    "polished_andesite": "#919393", "polished_andesite_slab": "#919393", "polished_basalt": "#626266", "polished_blackstone": "#3d3742", "polished_blackstone_bricks": "#38313a", "polished_blackstone_slab": "#3d3742", "polished_blackstone_wall": "#3d3742",
+    "poppy": "#964624", "potted_azalea_bush": "#6d8a2f", "prismarine": "#6faf9e", "prismarine_bricks": "#70b8ab", "pumpkin": "#e37f0f", "red_bed": "#bb231e", "red_stained_glass_pane": "#aa2f2f",
+    "rooted_dirt": "#a37150", "sandstone": "#e4d9b0", "sea_lantern": "#bed6ce", "short_grass": "#7fb045", "shroomlight": "#fba159", "smoker": "#746653", "smooth_basalt": "#515158",
+    "smooth_sandstone": "#ebe3c0", "snow": "#ecfdfd", "snow_block": "#f4fbff", "soul_lantern": "#4c6f82", "spruce_door": "#7b5a32", "spruce_leaves": "#4f7d4c", "spruce_trapdoor": "#785932",
+    "stone": "#8b8a88", "stripped_dark_oak_log": "#564127", "stripped_spruce_wood": "#856536", "sweet_berry_bush": "#4e5a38", "tuff": "#7c7d74", "warped_planks": "#2c7a73", "water": "#2a6fa8",
+    "waxed_copper_block": "#cd795d", "waxed_cut_copper": "#cc785e", "waxed_cut_copper_slab": "#cc785e", "waxed_exposed_copper": "#ae8a74", "weathered_cut_copper": "#799e77", "white_bed": "#f3f5f5", "white_stained_glass_pane": "#f4f4f4",
+    "white_wool": "#f3f5f5", "yellow_bed": "#ffcf3c", "yellow_stained_glass_pane": "#e9e93d"}
+SHINES = {"lantern": 2.2, "campfire": 1.6, "gale_ring": 0.35, "glass_pane": 0.9, "lava": 3.0, "magma_block": 0.5, "shroomlight": 2.2, "sea_lantern": 1.2, "soul_lantern": 1.4, "candle": 1.2}
+PLANTS = {"short_grass", "fern", "bush", "dandelion", "oxeye_daisy", "cornflower", "azure_bluet", "poppy", "allium", "sweet_berry_bush"}
 WALK = ("grass_block", "podzol", "dirt_path")
 
 
@@ -27,41 +47,49 @@ def water_mat(color="#1f5f8f", rough=0.06):
 
 
 def haven(at=(0, 0, 0), heading=0, lit=1.0):
-    """The village, block for block as /skyborne haven builds it (haven.csv is written by the mod's own builder)."""
-    lo, hi, col, glow, keep, wet = [], [], [], [], [], []
-    rows = [l.rstrip("\n").split(",", 5) for l in open(HAVEN)]
-    full = {(int(r[0]), int(r[1]), int(r[2])) for r in rows if r[5] == "0.0000 0.0000 0.0000 1.0000 1.0000 1.0000;"}
-    lights = []
-    for x, y, z, name, _, bs in rows:
-        x, y, z = int(x), int(y), int(z)
-        n = name.split(":")[1].split("}")[0]
-        if n in ("goat_basket", "gale_ring"):
+    """The village, block for block as the mod's own builder puts it up: only what can be seen, and which of its faces can."""
+    import gzip
+    order = [5, 4, 2, 3, 1, 0]                             # the game's down, up, north, south, west, east among FACES
+    lo, hi, col, glow, keep, wet, lights = [], [], [], [], [], [], []
+    leaf = np.random.default_rng(4)
+    for line in gzip.open(HAVEN, "rt"):
+        x, y, z, name, _, hidden, bs = line.rstrip("\n").split(",", 6)
+        x, y, z, hidden = int(x), int(y), int(z), int(hidden)
+        n = name.split("[")[0].split(":")[-1]
+        if n == "goat_basket":
+            team = ("gold", "blue", "orange", "pink")[int(name.split("team=")[1][0])]
+            basket(team, (x + 0.5, -z - 0.5, y))
+        if n in ("goat_basket", "gale_ring", "light"):
             continue
         if n == "water":
             wet.append((x, y, z))
             continue
-        solid = (x, y, z) in full
-        near = [(x + dx, y + dz, z - dy) in full if solid else False for (dx, dy, dz), _ in FACES]
-        if all(near):
-            continue
-        if n == "lantern" or n == "campfire":
+        if n in ("lantern", "campfire", "lava", "shroomlight"):
             lights.append((x + 0.5, -(z + 0.5), y + 0.4))
+        base = np.array(rgb(PAINT.get(n, "#888888")))
+        shine = SHINES.get("glass_pane" if n.endswith("glass_pane") else n, 0) * lit
+        if n.endswith("_leaves"):
+            base = base * leaf.uniform(0.82, 1.14)
+        cut = [f for d, f in enumerate(order) if hidden >> d & 1]
         for b in filter(None, bs.split(";")):
             a = [float(v) for v in b.split()]
+            if n in PLANTS:                                # a tuft, not a box
+                a = [0.28, 0, 0.28, 0.72, 0.55 * a[4], 0.72]
             lo.append((x + a[0], -(z + a[5]), y + a[1]))
             hi.append((x + a[3], -(z + a[2]), y + a[4]))
-            c = rgb(PAINT.get(n, "#888888"))
             for f in range(6):
-                keep.append(not near[f])
-                col.append(rgb(PAINT["dirt"]) if n in WALK and f != 4 else c)
-                glow.append(SHINES.get(n, 0) * lit)
+                keep.append(f not in cut)
+                col.append(rgb(PAINT["dirt"]) if n in WALK and f != 4 else tuple(base))
+                glow.append(shine)
     keep = np.array(keep)
     ob = quads("haven", boxes(lo, hi)[keep], col=np.array(col)[keep], glow=np.array(glow)[keep], mat=block_mat())
     place(ob, at, (heading, 0, 0))
-    w = np.array(wet, float)
-    top = w[[(x, y + 1, z) not in set(wet) for x, y, z in wet]]
-    V = boxes(np.stack([top[:, 0], -top[:, 2] - 1, top[:, 1]], 1), np.stack([top[:, 0] + 1, -top[:, 2], top[:, 1] + 0.88], 1)).reshape(-1, 6, 4, 3)[:, 4]
-    place(quads("pond", V, mat=water_mat("#2a6fa8")), at, (heading, 0, 0))
+    w, full = np.array(wet, float), set(wet)
+    top = w[[(x, y + 1, z) not in full for x, y, z in wet]]
+    top = top[top[:, 1] >= 0]                              # the sea is somebody else's
+    if len(top):
+        V = boxes(np.stack([top[:, 0], -top[:, 2] - 1, top[:, 1]], 1), np.stack([top[:, 0] + 1, -top[:, 2], top[:, 1] + 0.88], 1))
+        place(quads("pond", V, mat=water_mat("#2a6fa8")), at, (heading, 0, 0))
     return ob, lights
 
 

@@ -18,9 +18,9 @@ SRC, OUT, TALL = args[0], args[1], "--tall" in sys.argv
 W, H = (1080, 1920) if TALL else (1920, 1080)
 SAYS = {"hand": "It starts with an empty hand.", "pip": "There's room for one more.", "goats": "There are goats to steal.", "hatchling": "There's somebody to carry.",
         "fetch": "And somebody who won't stop.", "shelter": "And when it rains,", "elder": ""}
-SAYS2 = {"shelter": (2.3, "it holds up a wing.")}
+SAYS2 = {"shelter": (2.3, "it holds up a wing."), "village": (1.75, "That isn't a hill.")}
 RIGHT = {"hatchling"}                                    # somebody is standing where the words would go
-FOCUS = {"hand": .3, "key": .3, "pip": .5, "goats": .5, "hatchling": .36, "fetch": .52, "shelter": .46, "crossing": .4, "elder": .22, "lights": .48, "hollow": .5}
+FOCUS = {"hand": .3, "key": .3, "pip": .5, "village": .36, "goats": .5, "hatchling": .36, "fetch": .52, "shelter": .46, "crossing": .4, "elder": .22, "lights": .48, "hollow": .5}
 CREAM, NIGHT = (255, 246, 232), (22, 20, 58)
 
 

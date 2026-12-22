@@ -14,7 +14,7 @@ from gen_sounds import Desk, play, SR, secs              # noqa: E402
 
 BEAT = 0.75
 # scene, how many beats it's on for, seconds into the footage it starts
-CUT = [("hand", 6, 0.0), ("key", 6, 0.3), ("pip", 4, 0.1), ("goats", 5, 0.0), ("hatchling", 4, 0.2), ("fetch", 3, 0.3),
+CUT = [("hand", 6, 0.0), ("key", 6, 0.3), ("pip", 4, 0.1), ("village", 5, 0.1), ("goats", 4, 0.4), ("hatchling", 3, 0.3), ("fetch", 3, 0.3),
        ("shelter", 6, 0.05), ("crossing", 5, 0.1), ("elder", 5, 0.3), ("lights", 10, 0.3)]
 TITLE = 8                                                # beats of the name, over the last of the lanterns
 DARK, STING, END = 1.1, 3.0, 1.6                         # then a second of nothing, then not nothing
@@ -82,12 +82,11 @@ def score():
 
     big, tick = G.drum(rng, 60, 0.30, 1.0) * 0.6, G.drum(rng, 240, 0.05, 2.0) * 0.8
     # up: the tune, from here to the rain
-    chords(6, line[:7], 1)
+    chords(6, line, 1)
     for t, note, long in tune:
-        if t < 21:
-            d.put(play("flute", note, b(long) * 0.96), b(6 + t), 0.36, 0.42)
-            d.put(play("pluck", note, b(long)), b(6 + t), 0.18, 0.6)
-            d.put(play("choir", note - 12, b(long) * 0.95), b(6 + t), 0.07, 0.5)
+        d.put(play("flute", note, b(long) * 0.96), b(6 + t), 0.36, 0.42)
+        d.put(play("pluck", note, b(long)), b(6 + t), 0.18, 0.6)
+        d.put(play("choir", note - 12, b(long) * 0.95), b(6 + t), 0.07, 0.5)
     # the rain: nearly nothing
     r0 = at["shelter"] / BEAT
     for t, note, long in ((0, 74, 2), (2, 69, 1), (3, 71, 2), (5, 73, 1)):
@@ -118,7 +117,7 @@ def score():
     air = np.random.default_rng(3)
     s.put(bed(air, 4.6, 200, 900), 0, 0.10, 0.4)
     s.put(clip("dragon/rimeback_call1"), 2.35, 0.40, 0.62)
-    for name, vol, lo, hi in (("key", 0.26, 120, 900), ("pip", 0.30, 200, 1800), ("goats", 0.16, 160, 1000), ("crossing", 0.10, 140, 700), ("elder", 0.12, 90, 500), ("lights", 0.12, 140, 800)):
+    for name, vol, lo, hi in (("key", 0.26, 120, 900), ("pip", 0.30, 200, 1800), ("village", 0.12, 120, 700), ("goats", 0.16, 160, 1000), ("crossing", 0.10, 140, 700), ("elder", 0.12, 90, 500), ("lights", 0.12, 140, 800)):
         beats = next(n for c, n, _ in CUT if c == name)
         s.put(bed(air, beats * BEAT + 0.2, lo, hi, 0.5), max(0, at[name] - 0.1), vol, 0.5)
     wing = [clip(f"dragon/flap{i}") for i in (1, 2, 3)]
@@ -130,9 +129,9 @@ def score():
         s.put(wing[k % 3], at["lights"] + t, 0.42, 0.5)
     s.put(clip("dragon/nightglide_call1"), at["key"] + 2.1, 0.34, 0.45)
     s.put(clip("dragon/tidewyrm_call1"), at["pip"] + 1.0, 0.30, 0.35)
-    s.put(clip("dragon/rimeback_call2"), at["goats"] + 2.6, 0.26, 0.6)
+    s.put(clip("dragon/rimeback_call2"), at["goats"] + 2.2, 0.26, 0.6)
     small = clip("dragon/thornquill_call1")
-    s.put(np.interp(np.arange(0, len(small), 1.55), np.arange(len(small)), small), at["hatchling"] + 1.55, 0.42, 0.42)      # small ones are higher
+    s.put(np.interp(np.arange(0, len(small), 1.55), np.arange(len(small)), small), at["hatchling"] + 1.35, 0.42, 0.42)      # small ones are higher
     s.put(clip("dragon/purr"), at["fetch"] + 1.5, 0.30, 0.5)
     wet = bed(air, 4.9, 900, 9000, 0.1) * 0.7 + bed(air, 4.9, 180, 700, 0.2) * 0.5
     s.put(wet, at["shelter"] - 0.2, 0.34, 0.5)

@@ -61,64 +61,64 @@ def nine(o):
     return dict(bloom=0.4, exposure=0.25)
 
 
+def shore(leaf=("#5f8d40", "#6d9a44"), sand="#dccfa0", sea="#1f5f8f", trees=420, tone=None):
+    """Where Haven is: its back to the woods and its mouth to the sea."""
+    r, W = np.random.default_rng(8), 340
+    n, m = fbm((W, W), (26, 26), 9), fbm((W, W), (70, 70), 5)
+    def height(x, y):
+        f = np.hypot(x, y) - 70
+        land = (y - 14 + (m - 0.5) * 150 + np.abs(x) * 0.12) * 0.20
+        h = np.minimum(land, np.maximum(f, 0) * 0.45 + 1) + (n - 0.5) * 7 * np.clip(f / 30, 0, 1)
+        return np.where(f <= 0, -9, np.clip(h, -7, 24))
+    h = terrain(W, W, height, lambda x, y, h: np.where(h <= 1, sand, np.where(n > 0.55, *leaf)))
+    t = Blocks()
+    for _ in range(trees * 4):
+        x, y = r.integers(-150, 150, 2)
+        z = h[x + W // 2, y + W // 2]
+        if np.hypot(x, y) > 80 and z > 2 and m[x + W // 2, y + W // 2] + r.random() * 0.3 > 0.6:
+            spruce(t, x, y, z, int(r.integers(7, 14)), r)
+    t.build()
+    quads("sea", np.array([[(-900, -900, -0.12), (900, -900, -0.12), (900, 900, -0.12), (-900, 900, -0.12)]]), mat=water_mat(sea, 0.10))
+    return h
+
+
+# the hearth, the green, the market, under the wing, the harbour, the forge, the lantern tree, along the shelves
+WARM = ((0, 46, 12), (-16, 43, 12), (16, 43, 12), (-30, 32, 11), (30, 32, 11), (4, 13, 6), (-10, 4, 8), (-22, 4, 14), (-24, -6, 9), (10, -22, 6), (-24, -44, 6), (-12, -46, 5), (21, -27, 13), (34, -4, 12), (32, -18, 7), (-36, 3, 11), (17, 23, 12))
+
+
 @shot()
 def village(o):
     """Haven, just as the lamps are lit."""
-    sky(DUSK, sun=(-38, 5), sun_color="#ffa050", glow="#ff7a40", power=4.2, fill=1.0)
+    sky(DUSK, sun=(-34, 6), sun_color="#ffa050", glow="#ff7a40", power=4.6, fill=1.15)
     haven()
-    r = np.random.default_rng(8)
-    n = fbm((170, 170), (22, 22), 9)
-    far = lambda x, y: np.maximum(np.abs(x + 0.5), np.abs(y + 0.5)) - 34.5
-    def height(x, y):
-        f = far(x, y)
-        return np.where(f <= 0, -9, np.where(f < 40, (n - 0.5) * np.clip(f, 0, 20) * 0.75 - np.clip(f - 14, 0, 99) * 0.55, -30))
-    h = terrain(170, 170, height, lambda x, y, h: np.where(n > 0.55, "#5f8d40", "#6d9a44"), at=(0, 0, 0))
-    t = Blocks()
-    for _ in range(420):
-        x, y = r.integers(-62, 62, 2)
-        f = max(abs(x + 0.5), abs(y + 0.5)) - 34.5
-        if 3 < f < 27 and not (abs(x) < 5 and f < 12) and h[x + 85, y + 85] > -14:
-            spruce(t, x, y, h[x + 85, y + 85], int(r.integers(7, 14)), r)
-    t.build()
-    for x, y, z in ((0, 0, 3), (0, 16, 5), (-13, 2, 3), (13, 2, 3), (-13, 12, 3), (13, 12, 3), (-13, -12, 3), (13, -12, 3), (12, 22, 4), (-14, -28, 13), (0, -22, 4)):
-        lamp((x, y, z), "#ffb055", 260, 0.6)
-    for sid, at, turn, a, t0 in (("rimeback", (-15, -18, 17), (60, 4, -18), "glide", 0.5), ("twinstorm", (22, 6, 22), (110, 0, 20), "fly", 0.2), ("lumenmoth", (3, -26, 12), (75, 6, -10), "fly", 0.1), ("nightglide", (-31, 12, 24), (-70, 8, 16), "glide", 1)):
-        dragon(sid, [(a, t0, 1)], at=at, turn=turn, size=1.15)
-    cloud_sea(100, 100, 9, 5, 21, cover=0.5, at=(0, 90, -52), mat=cloud_mat(0.3, "#ffe4d8"))
-    camera((44, -66, 36), (0, 3, 2), lens=34)
-    return dict(bloom=0.7, exposure=0.35)
+    shore(sea="#23507e")
+    for p in WARM:
+        lamp(p, "#ffb055", 420, 0.7)
+    for sid, at, turn, a, t0, size in (("rimeback", (46.5, -71, 21), (62, 6, -24), "glide", 0.5, 1.25), ("twinstorm", (-44, 30, 52), (110, 0, 20), "fly", 0.2, 1.2), ("lumenmoth", (21, -33, 30), (75, 6, -10), "fly", 0.1, 1.2), ("nightglide", (-66, -22, 40), (-70, 8, 16), "glide", 1, 1.2)):
+        dragon(sid, [(a, t0, 1)], at=at, turn=turn, size=size)
+    camera((38, -130, 53), (0, -2, 13), lens=32)
+    return dict(bloom=0.7, exposure=0.45, haze=("#ff9f73", 160, 420, 0.55))
 
 
 @shot()
 def goats(o):
     """The goat run: yours, for now."""
-    sky(NOON, sun=(-30, 24), sun_color="#fff0cf", glow="#fff2d8", power=6.5, fill=1.0, disc=False)
-    haven(lit=0.25)
-    r = np.random.default_rng(8)
-    n = fbm((170, 170), (22, 22), 9)
-    far = lambda x, y: np.maximum(np.abs(x + 0.5), np.abs(y + 0.5)) - 34.5
-    h = terrain(170, 170, lambda x, y: np.where(far(x, y) <= 0, -9, (n - 0.45) * np.clip(far(x, y), 0, 30) * 0.9), lambda x, y, h: np.where(n > 0.55, "#6fa045", "#80b04c"))
-    t = Blocks()
-    for _ in range(260):
-        x, y = r.integers(-80, 80, 2)
-        if 6 < max(abs(x), abs(y)) - 34.5 < 44:
-            spruce(t, x, y, h[x + 85, y + 85], int(r.integers(7, 13)), r)
-    t.build()
-    for team, x, z in (("gold", 0, 22), ("blue", -9, 29), ("orange", 9, 29), ("pink", 9, 17)):
-        basket(team, (x + 0.5, -z - 0.5, 6 if team == "gold" else 7))
-    d = dragon("rimeback", [("glide", 0.30, 1)], at=(-2.6, -21.4, 11.2), turn=(-118, -5, 24), wear=("tack", "cloth"), cloth="#f2c230", tweak={"head": (10, 14, 0)}, through=0.85)
+    sky(NOON, sun=(152, 36), sun_color="#fff0cf", glow="#fff2d8", power=5.2, fill=1.0, disc=False)
+    haven(lit=0.08)
+    shore(leaf=("#6fa045", "#80b04c"), sea="#2f86b8")
+    d = dragon("rimeback", [("glide", 0.30, 1)], at=(5.4, 10.6, 14.2), turn=(-118, -5, 24), wear=("tack", "cloth"), cloth="#f2c230", tweak={"head": (10, 14, 0)}, through=0.85)
     rider(d, "folk_maren", {"head": (24, -10, 0), "arm_r": (-20, 0, 20)}, lean=26)
     goat(at=(0, 0.3, -1.45), parent=d, heading=20, legs=1.5, tilt=-10)
-    e = dragon("thornquill", [("fly", 0.1, 1)], at=(-9.8, -13.6, 14.2), turn=(-140, -4, -14), cloth="#e77fb0", tweak={"head": (0, -10, 0)})
+    e = dragon("thornquill", [("fly", 0.1, 1)], at=(-2, 13, 20.4), turn=(-140, -4, -14), cloth="#e77fb0", tweak={"head": (0, -10, 0)})
     rider(e, "folk_pip", {"arm_r": (-165, 0, 10), "arm_l": (-165, 0, -10), "head": (-10, 0, 0)}, size=0.74, lean=4)
-    f = dragon("tidewyrm", [("fly", 0.55, 1)], at=(8.5, -9, 16.0), turn=(150, -8, -22), cloth="#3c6fd0")
+    f = dragon("tidewyrm", [("fly", 0.55, 1)], at=(16.5, 23, 19), turn=(150, -8, -22), cloth="#3c6fd0")
     rider(f, "folk_isla")
-    for i, (x, y) in enumerate(((0.1, -22.2), (0.8, -23.0))):
-        goat(at=(x, y, 6.25), heading=40 + i * 150, coat=("#f0e8da", "#cbb79a")[i])
+    for i, (x, y) in enumerate(((8.1, 9.8), (8.8, 9.0))):
+        goat(at=(x, y, 9.25), heading=40 + i * 150, coat=("#f0e8da", "#cbb79a")[i])
     puffs = cloud_mat(0.6)
     for i, (x, y, z) in enumerate(((-70, 120, 52), (50, 150, 62), (110, 90, 44), (-10, 190, 74))):
         puff(30 + i, (20, 11, 6), 3.0, (x, y, z), puffs)
-    camera((3.9, -34.8, 9.3), (-0.9, -20, 11.0), lens=23, focus=(-2, -23, 8), fstop=11)
+    camera((11.9, -2.8, 12.0), (6.9, 12, 14.4), lens=23, focus=(6, 9, 11), fstop=11)
     return dict(bloom=0.25, exposure=0.1)
 
 
@@ -294,33 +294,27 @@ def shelter(o):
     return dict(bloom=0.5, exposure=0.55, haze=("#1d2950", 12, 70, 0.75))
 
 
+EYE, RIDER = np.array([15.0, -84.0, 50.0]), np.array([9.2, -65.0, 50.4])   # Lantern Night: the camera, and who it is for
+
+
 @shot()
 def lights(o):
     """Full moon, over Haven. They move over to let you through."""
-    sky(NIGHT, sun=(18, 13), sun_color="#c4d2ff", glow="#5a70c8", power=0.9, fill=0.8, stars=1.0)
-    haven(at=(0, 0, 0), lit=1.0)
+    sky(NIGHT, sun=(9, 5.5), sun_color="#c4d2ff", glow="#5a70c8", power=0.9, fill=0.8, stars=1.0)
+    haven(lit=1.0)
     r = np.random.default_rng(8)
-    n = fbm((170, 170), (22, 22), 9)
-    far = lambda x, y: np.maximum(np.abs(x + 0.5), np.abs(y + 0.5)) - 34.5
-    h = terrain(170, 170, lambda x, y: np.where(far(x, y) <= 0, -9, (n - 0.5) * np.clip(far(x, y), 0, 20) * 0.75 - np.clip(far(x, y) - 14, 0, 99) * 0.3), lambda x, y, h: np.where(n > 0.55, "#4d7a3a", "#5a873f"))
-    t = Blocks()
-    for _ in range(480):
-        x, y = r.integers(-76, 76, 2)
-        f = far(x, y)
-        if 3 < f < 42 and h[x + 85, y + 85] > -14:
-            spruce(t, x, y, h[x + 85, y + 85], int(r.integers(7, 14)), r)
-    t.build()
-    for x, y, z in ((0, 0, 3), (0, 16, 5), (-13, 2, 3), (13, 2, 3), (-13, 12, 3), (13, 12, 3), (-13, -12, 3), (13, -12, 3), (12, 22, 4), (-14, -28, 13), (0, -22, 4)):
-        lamp((x, y, z), "#ffb055", 240, 0.6)
-    eye, d0 = np.array([14.0, -50.0, 32.0]), np.array([6.4, -31.0, 25.6])
-    d = dragon("nightglide", [("glide", 0.3, 1)], at=tuple(d0), turn=(20, 4, -26), through=1.0, tweak={"head": (0, -14, 0)}, shine=4)
+    shore(leaf=("#4d7a3a", "#5a873f"), sea="#123a6a")
+    for p in WARM:
+        lamp(p, "#ffb055", 380, 0.7)
+    eye, d0 = EYE, RIDER
+    d = dragon("nightglide", [("glide", 0.3, 1)], at=tuple(d0 - (0, 0, 0.6)), turn=(24, 36, -20), through=1.0, tweak={"head": (-8, -14, 0)}, shine=5)
     rider(d, "folk_isla", {"head": (-14, -20, 0), "arm_r": (-150, 0, 26)}, lean=16)
-    dragon("lumenmoth", [("fly", 0.1, 1)], at=(-17, -4, 31), turn=(-40, 6, 14), wear=(), through=1.0)
-    dragon("rimeback", [("glide", 0.4, 1)], at=(26, 14, 36), turn=(70, 4, -16), wear=(), through=1.0)
+    dragon("lumenmoth", [("fly", 0.1, 1)], at=(-20, -30, 41), turn=(-40, 6, 14), wear=(), through=1.0)
+    dragon("rimeback", [("glide", 0.4, 1)], at=(27, -12, 45), turn=(70, 4, -16), wear=(), through=1.0)
     w = []
-    for _ in range(230):
-        y = r.uniform(-34, 40)
-        p = np.array([r.normal(2, 15), y, r.uniform(7, 24) + (y + 34) * 0.30 + r.exponential(4)])
+    for _ in range(210):                                 # out of the middle of it, and spreading as they go up
+        up = r.uniform(0, 1) ** 0.8
+        p = np.array([r.normal(1, 9 + 15 * up), r.normal(-6 - 26 * up, 11 + 8 * up), 14 + 46 * up])
         off = p - d0
         gap = np.linalg.norm(off / np.array([1.25, 1, 0.8]))
         if gap < 6:                                      # pushed aside
@@ -328,15 +322,15 @@ def lights(o):
         lean, way = (24 * max(0, 1 - gap / 12), math.degrees(math.atan2(off[0], -off[1]))) if gap < 12 else (r.uniform(0, 7), r.uniform(0, 360))
         if np.linalg.norm(p - eye) > 7:
             w.append((*p, lean, way, int(r.integers(0, 8))))
-    for x, y, z, k in ((9.0, -43.0, 27.2, 0), (19.0, -42.0, 31.6, 3), (17.2, -38.0, 25.4, 2), (1.0, -38.5, 31.8, 6), (12.6, -37.0, 34.4, 7)):
+    for x, y, z, k in ((5.4, -75.0, 45.4, 0), (22.6, -73.0, 50.6, 3), (19.0, -70.0, 45.0, 2), (0.6, -67.0, 54.6, 6), (15.8, -64.0, 57.4, 7)):
         w.append((x, y, z, r.uniform(3, 12), r.uniform(0, 360), k))
     lanterns(w, size=1.15, bright=5.5)
     for x, y, z, *_ in w[::9]:
         lamp((x, y, z + 0.3), "#ffab4a", 34, 0.4)
-    for x, y, z in ((3.5, -33, 24), (11, -33.5, 23.5), (8, -25, 28)):
-        lamp((x, y, z), "#ffab4a", 120, 0.6)
-    panel((24, -52, 38), tuple(d0), "#8fa6ff", 1500, 8)
-    camera(tuple(eye), (1.5, -10, 24.0), lens=27, focus=tuple(d0), fstop=9)
+    for x, y, z in ((6.0, -67.5, 48.2), (14.0, -68, 48), (11, -60, 53)):
+        lamp((x, y, z), "#ffab4a", 170, 0.6)
+    panel((25, -86, 58), tuple(d0), "#8fa6ff", 1500, 8)
+    camera(tuple(eye), (1.0, -20, 41.0), lens=27, focus=tuple(d0), fstop=9)
     return dict(bloom=0.75, exposure=0.5)
 
 

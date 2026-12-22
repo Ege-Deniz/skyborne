@@ -197,6 +197,21 @@ def pip():
     return step, kw
 
 
+@scene(4.2)
+def village():
+    """Out from under the ribs, until you can see whose they are."""
+    kw = S.village(None)
+    fly = [(c, np.array(c["at"]), c["turn"]) for c in (who("rimeback"), who("twinstorm"), who("lumenmoth"), who("nightglide"))]
+
+    def step(t):
+        alive(t)
+        for (c, at, turn), fast in zip(fly, (7.5, 5, 2.5, 5)):
+            act(c, at=at + ahead(turn) * fast * (t - 3.2), turn=(turn[0], turn[1], turn[2] + 5 * math.sin(t * 1.6)))
+        k = ease(t, -0.9, 4.3)
+        camera(mix((13, -50, 21), (40, -133, 54), k), mix((-4, 24, 15), (0, -2, 13), ease(t, 0, 3.4)), lens=32 - 6 * (1 - k))
+    return step, kw
+
+
 @scene(3.8)
 def goats():
     """In it goes."""
@@ -220,10 +235,10 @@ def goats():
                 prey.matrix_world = m
                 mem["from"] = at + np.array([0, 0, -1.6])
             u = min(1, (t - drop) / (land - drop))
-            a, b = mem["from"], np.array([0.5, -22.5, 6.35])
+            a, b = mem["from"], np.array([8.5, 9.5, 9.35])
             prey.matrix_world.translation = Vector((*(a[:2] * (1 - u) + b[:2] * u), a[2] + (b[2] - a[2]) * u * u))
         k = ease(t, 0, 3.8)
-        camera(mix((5.6, -38.2, 8.6), (2.6, -35.6, 9.0), k), mix((-6.5, -19, 11.8), (1.0, -21.5, 10.2), ease(t, 0.3, 2.6)), lens=24)
+        camera(mix((13.6, -6.2, 11.6), (10.6, -3.6, 12.0), k), mix((1.5, 13, 14.8), (9.0, 10.5, 13.2), ease(t, 0.3, 2.6)), lens=24)
     return step, kw
 
 
@@ -332,20 +347,20 @@ def lights():
     ob, V, at = _lit[-1]
     r = np.random.default_rng(5)
     quick, ph = r.uniform(0.75, 1.3, len(at)), r.uniform(0, 6.28, len(at))
-    d0, lit = np.array([6.4, -31.0, 25.6]), lamps()
-    close = lambda x: np.linalg.norm(x[1] - d0) < 9 or x[1][2] > 37
+    d0, lit = S.RIDER, lamps()
+    close = lambda x: np.linalg.norm(x[1] - d0) < 9 or x[0].data.type == "AREA"
     mine, theirs = [x for x in lit if close(x)], [x for x in lit if x[1][2] > 14 and not close(x)]
     others = [(c, np.array(c["at"]), c["turn"]) for c in (who("lumenmoth"), who("rimeback"))]
 
     def path(t):
         s = t - 1.6
-        return d0 + np.array([-(0.65 + 2.1 * ease(t, 2, 6)) * s, 5.4 * s, 1.25 * s + 0.25 * max(0, t - 2.5) ** 2])
+        return d0 + np.array([-(0.65 + 2.1 * ease(t, 2, 6)) * s, 5.2 * s, 1.7 * s - 0.6 + 0.3 * max(0, t - 2.5) ** 2])
 
     def step(t):
         now = path(t)
         glide = ease(t, 1.2, 2.0) - ease(t, 3.4, 4.0)
         alive(t, d)
-        act(d, layers=[("fly", t * 0.95, 1 - glide), ("glide", t, glide)], at=now, turn=(12 + 14 * ease(t, 2, 6), 9 + 9 * ease(t, 3, 5), -14 + 22 * ease(t, 1.4, 3.4) - 16 * ease(t, 4, 6)))
+        act(d, layers=[("fly", t * 0.95, 1 - glide), ("glide", t, glide)], at=now, turn=(14 + 12 * ease(t, 2, 6), 30 + 8 * ease(t, 2.5, 5), -20 + 26 * ease(t, 1.4, 3.4) - 16 * ease(t, 4, 6)))
         act(p, turns={"arm_r": (-150 + 60 * ease(t, 2.6, 3.4), 0, 26), "head": (-14, -20 + 24 * ease(t, 2.0, 3.0), 0)})
         for c, a, tn in others:
             act(c, at=a + ahead(tn) * 4.6 * (t - 3), turn=tn)
@@ -354,7 +369,7 @@ def lights():
         gap = np.linalg.norm(off / np.array([1.25, 1, 0.8]), axis=1)
         push = off / np.maximum(gap, 0.1)[:, None] * np.maximum(0, 5.2 - gap)[:, None]
         up, follow = ease(t, 3.6, 7.2), (now - path(1.6)) * 0.55
-        eye = np.array([14.0, -50.0, 32.0]) + follow * np.array([0.6, 0.7, 0.5])
+        eye = S.EYE + follow * np.array([0.6, 0.7, 0.5])
         line = now + np.array([0, 0, 1.0]) - eye         # and none of them between us and you
         far = np.linalg.norm(line)
         u = np.clip((at + rise + push - eye) @ line / far ** 2, 0, 1)
@@ -364,7 +379,7 @@ def lights():
         reshape(ob, V + (rise + push)[:, None, None])
         shift(mine, now - d0)
         shift(theirs, (0, 0, 0.75 * t))
-        camera(eye, np.array(mix((1.5, -10, 24.0), (-1.0, 14, 74.0), up)) + follow * (1 - up) * np.array([0.6, 0.8, 0.9]), lens=27)
+        camera(eye, np.array(mix((1.0, -20, 41.0), (-2.0, -14, 92.0), up)) + follow * (1 - up) * np.array([0.6, 0.8, 0.9]), lens=27)
     return step, kw
 
 

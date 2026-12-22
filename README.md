@@ -9,7 +9,7 @@ raising one from an egg, and learning to fly together. Then somebody starts taki
 
 <p align="center">
 <b><a href="https://ege-deniz.github.io/skyborne/">See the website and fly a dragon in your browser</a></b><br>
-<b><a href="docs/site/video/trailer.mp4">Watch the trailer</a></b> (52 seconds, rendered from the mod's own models)
+<b><a href="docs/site/video/trailer.mp4">Watch the trailer</a></b> (54 seconds, rendered from the mod's own models)
 </p>
 
 <p align="center">
@@ -106,18 +106,20 @@ That's everything you need. Three more keys are there if you want them: **B** le
 ## Somewhere to live
 
 <p align="center">
-  <img src="docs/site/img/village.jpg" alt="Haven at dusk: a great hall, stables and a bonfire inside a log palisade, with dragons overhead" width="100%">
+  <img src="docs/site/img/village.jpg" alt="Haven at dusk, seen from above: the bones of an enormous dragon curled up asleep on the shore, with a lamplit village built inside them" width="100%">
 </p>
 
 **The aerie.** A dragon is only as strong as its home. Put down a **Roost** and right-click it: it tells you what it thinks of the place and what to build next. Space, a way out to the sky, warmth, bedding, a hoard, height, a full trough. A better home means a stronger dragon, and one that brings you things at dawn.
 
 **Dragons with jobs.** Give one a roost and it finds something to do about the place. The Cinderhorn breathes on the furnace. The Tidewyrm waters the garden. The Nightglide can't stand a mess and puts what's lying about into the chest. All nine have something, and nobody tells them to do it.
 
-**Haven.** Somewhere out there, a good way from where you started, there's a village of people who live with dragons: a great hall, stables, an arena, a fish pond, a watchtower. Once you've flown, your dragon knows the way. Maren, Tobb, Isla, Oren and Pip live there, each with a dragon of their own that you can pat but not take. Four stables are standing empty, and Maren sweeps them every morning. Nobody hands out quests; what they say depends on what you've done. Land beside one, right-click, and they climb on behind you.
+**Haven.** A good way from where you started there's a hill by the sea with smoke coming out of it. Once you've flown, your dragon knows the way. Fly in over the harbour and there's a great hall under the ribs, a forge in the mouth, and a market in the shade of a wing patched with everybody's old blankets. It isn't a hill. She came down in a storm, a very long time ago, and put her wing over whoever was on the beach, and they never left. Go up high and look down.
 
-It only goes where nobody has lived and nothing else stands, and a setting keeps it out of your world altogether. To have one right here, with nine dragons that are already yours, run `/skyborne haven` or use a **Haven Charter** in creative. That levels a square 69 blocks wide, so pick open ground.
+Maren, Tobb, Isla, Oren and Pip live there, each with a dragon of their own that you can pat but not take. All nine kinds have a home there that suits them: a copper crown for the one that likes lightning, a bog, a snowy shoulder, the top of the lantern tree. Four are standing empty, and Maren sweeps them every morning. Nobody hands out quests; what they say depends on what you've done. Land beside one, right-click, and they climb on behind you.
 
-**The goat run.** Ring the bell by the arena twice, and somebody lets the goats out. Snatch them off the hill, drop them in your basket from the air, and roll if somebody comes up beside you, because they're after yours. Nobody has ever got Old Marigold into a basket.
+It only goes where nobody has lived and nothing else stands, and a setting keeps it out of your world altogether. To have one right here, with nine dragons that are already yours, run `/skyborne haven` or use a **Haven Charter** in creative. It takes up a round piece of country about 150 blocks across. If the sea is near it turns to face it, so a beach is best.
+
+**The goat run.** Ring the bell on the green twice, and somebody lets the goats out. Snatch them off the hill, drop them in your basket from the air, and roll if somebody comes up beside you, because they're after yours. Nobody has ever got Old Marigold into a basket.
 
 <details>
 <summary><b>Everything for the home</b></summary>
@@ -227,7 +229,7 @@ The pictures here are 3D renders of the mod's own models, not screenshots. [`too
 ```
 src/main/java/dev/skyborne/
   entity/      the dragons, their breath and moods, the wing, fetch, hatchlings; trappers, Haven folk, the giants
-  haven/       the village generator
+  haven/       puts the village up, a little at a time, and turns it to face the sea
   goatrun/     the goat run and the three who want your goats
   progress/    how far your own story has come, and who remembers you
   world/       nests, sky islands, starfall, Lantern Night, the Elder, the crossing, the trappers' works, the Hollow
@@ -237,6 +239,7 @@ tools/
   gen_dragons.py, dragonkit.py, rig.py     all nine dragons: body, skin, glow and personality
   gen_flock.py                             the same nine, light enough for a whole sky of them (run it after gen_dragons.py)
   gen_giants.py, gen_people.py, coats.py   the Elder and the Bound One, the people, the coats
+  gen_haven.py, haven/                     the village: the bones, what people built in them, and the light
   gen_*_assets.py, gen_progression.py      blocks, items, recipes, loot, text and advancements
   gen_sounds.py                            every sound and piece of music, from scratch
   check_assets.py                          finds textures, models, sounds and text that point nowhere
