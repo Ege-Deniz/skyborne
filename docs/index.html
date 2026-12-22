@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skyborne Dragons</title>
+<meta name="description" content="A Minecraft mod about finding a wild dragon, earning its trust and learning to fly together. Nine species, for Minecraft Java 26.3 and NeoForge.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2360">
+<meta property="og:title" content="Skyborne Dragons">
+<meta property="og:description" content="Find a wild dragon. Earn its trust. Learn to fly together. A mod for Minecraft Java.">
+<meta property="og:image" content="https://ege-deniz.github.io/skyborne/site/img/social.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="site/img/icon-64.png">
+<link rel="apple-touch-icon" href="site/img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap">
+<link rel="stylesheet" href="site/style.css">
+</head>
+<body>
+<a class="skip" href="#noise">Skip to the story</a>
+
+<header class="bar">
+  <a class="mark" href="#sky">Skyborne</a>
+  <nav aria-label="Main"><a href="#dragons">The dragons</a><a href="#home">Things to do</a><a href="#questions">Questions</a><a class="get" href="#get">Get the mod</a></nav>
+</header>
+
+<aside class="fall" aria-hidden="true"><div class="line"><i></i></div><p><b>312</b><span>first light</span></p></aside>
+
+<main>
+<section id="sky" data-y="312" data-when="first light">
+  <img class="still" src="site/img/key.jpg" alt="A rider on a dark blue dragon, banking over a sea of block-shaped cloud at sunrise">
+  <canvas id="flight" aria-label="A dragon and its rider gliding over clouds at dawn"></canvas>
+  <div class="hello">
+    <h1>Skyborne Dragons</h1>
+    <p>A Minecraft mod about finding a wild dragon, earning its trust, and learning to fly together.</p>
+    <div class="do"><a class="btn" href="#get">Get the mod</a><button class="btn ghost" id="take" hidden>Fly this one</button></div>
+    <small id="takenote" hidden>It's the mod's own dragon, on the mod's own flight model.</small>
+  </div>
+  <div class="reins" hidden>
+    <p class="how mouse"><b>Mouse</b> steers. <b>Hold click</b> to go faster. <b>Space</b> climbs, <b>Shift</b> dives. <b>A A</b> or <b>D D</b> rolls. Skim the clouds.</p>
+    <p class="how touch">Drag to steer. Skim the clouds.</p>
+    <div class="pads"><button data-hold="dive">Dive</button><button data-roll>Roll</button><button data-hold="boost">Faster</button></div>
+    <div class="ends"><button id="mute" aria-pressed="false">Sound off</button><button id="leave">Land</button></div>
+  </div>
+</section>
+
+<section id="crossing" class="scene" data-y="254" data-when="sunrise">
+  <img src="site/img/crossing.jpg" srcset="site/img/crossing-s.jpg 960w, site/img/crossing.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Two people and a sea dragon on a hilltop, looking up at hundreds of dragons crossing the whole sky">
+  <div class="say low-right">
+    <h2>Some mornings they all go over</h2>
+    <p>The birds stop, and you hear wings. Hundreds of them, crossing the whole sky at once. You can stand there with your mouth open, or you can get on your dragon and go with them.</p>
+  </div>
+</section>
+
+<section id="noise" class="scene" data-y="196" data-when="early morning">
+  <img src="site/img/hand.jpg" srcset="site/img/hand-s.jpg 960w, site/img/hand.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="In the snow, someone holds out an empty hand and looks away while an ice dragon with antlers leans its head down towards them">
+  <div class="say dark strip">
+    <h2>It starts with a noise</h2>
+    <div><p>A few minutes into a new world, something cries out, not far away. It doesn't sound like it's hunting. It sounds like it's stuck. Go and look: there's a dragon staked down under a net, and nobody else is coming.</p>
+    <p>After that it's up to the dragon. Offer fish, or crouch with nothing in your hand, look at something else, and wait.</p></div>
+  </div>
+</section>
+
+<section id="dragons" data-y="150" data-when="mid-morning">
+  <canvas id="dragon" tabindex="0" aria-label="A dragon you can turn round by dragging, or with the left and right arrow keys"></canvas>
+  <div class="cast">
+    <h2>Nine of them</h2>
+    <div class="names" role="tablist" aria-label="Species"></div>
+  </div>
+  <div class="about" aria-live="polite">
+    <h3></h3>
+    <p class="who"></p>
+    <dl></dl>
+    <div class="coats" role="group" aria-label="Coat"></div>
+    <div class="acts" role="group" aria-label="Ask it to"><button data-act="fly">Fly</button><button data-act="roar">Roar</button><button data-act="sit">Sit</button><button data-act="sleep">Sleep</button></div>
+  </div>
+</section>
+
+<section id="flying" class="scene" data-y="104" data-when="noon">
+  <img src="site/img/pip.jpg" srcset="site/img/pip-s.jpg 960w, site/img/pip.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Two riders on a sea dragon, wings lit from behind, skimming a bright blue sea. The small one at the back has both arms in the air">
+  <div class="say strip">
+    <h2>You can't do it wrong</h2>
+    <div><p>The dragon looks where you look. You can't stall, and you never fight it. Dive, and the speed carries you all the way through the pull-out, so a long swoop low over the water feels as big as it looks.</p></div>
+  </div>
+</section>
+<section class="more noon">
+  <div class="cols">
+    <div><h3>Fly well and it flies better</h3><p>Skim low, thread a gap between two trees, pull out of a dive late, roll. The dragon gets faster the better you fly. Nobody is counting.</p></div>
+    <div><h3>It'll catch you</h3><p>Fall off something high, and a dragon that likes you is already on its way. Or jump on purpose. It folds its wings, drops beside you and scoops you up.</p></div>
+    <div><h3>Room for one more</h3><p>There's a second seat. The people of the village will come with you, and so will your friends. Each of the five villagers has one thing they've always wanted to see from up there.</p></div>
+  </div>
+  <details><summary>All the controls</summary>
+    <table><thead><tr><th></th><th>On the ground</th><th>In the air</th></tr></thead><tbody>
+      <tr><th>Mouse</th><td>look</td><td>steer: the dragon's nose follows your view</td></tr>
+      <tr><th>W and S</th><td>walk, back up</td><td>faster, brake (or hover when slow)</td></tr>
+      <tr><th>A and D</th><td>strafe</td><td>turn tighter; tap twice for a barrel roll</td></tr>
+      <tr><th>Space</th><td>take off</td><td>climb</td></tr>
+      <tr><th>Shift</th><td>get off</td><td>dive</td></tr>
+      <tr><th>Sprint</th><td>run</td><td>hold to go faster</td></tr>
+      <tr><th>Attack</th><td></td><td>breathe fire, frost, lightning or whatever it breathes</td></tr>
+      <tr><th>V</th><td>take somebody along</td><td>pick up what's under you, or let it go</td></tr>
+      <tr><th>B</th><td></td><td>leap off; your dragon catches you</td></tr>
+      <tr><th>R</th><td>its own skill</td><td>its own skill, once it trusts you</td></tr>
+    </tbody></table>
+  </details>
+</section>
+
+<section id="home" class="scene" data-y="71" data-when="afternoon">
+  <img src="site/img/goats.jpg" srcset="site/img/goats-s.jpg 960w, site/img/goats.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="An ice dragon carries a goat in its claws towards a basket on a post, chased by two other riders over a wooden village">
+  <div class="say strip">
+    <h2>The goat run</h2>
+    <div><p>Ring the bell twice and somebody lets the goats out. Snatch them off the hill, drop them in your basket from the air, and roll if somebody comes up beside you, because they're after yours. Nobody has ever got Old Marigold into a basket.</p></div>
+  </div>
+</section>
+<section class="more late">
+  <h2>What do you do all day?</h2>
+  <div class="cols six">
+    <div><h3>Raise one from an egg</h3><p>Keep it warm by a campfire. It hatches mostly head, grows a little every day, and might wear a coat its grandparents had.</p></div>
+    <div><h3>Build it somewhere to live</h3><p>A dragon is only as strong as its home. Give it a roost with space, warmth and a hoard, and it will bring you things at dawn.</p></div>
+    <div><h3>Watch it get a job</h3><p>The Tidewyrm waters the garden. The Nightglide puts what's lying about into the chest. Nobody tells them to.</p></div>
+    <div><h3>Let the trappers know</h3><p>Somebody sets those snares. They have camps, and ships with patched red sails, and cages. Go in on foot, or don't.</p></div>
+    <div><h3>Go up past the clouds</h3><p>There are islands up there, with gardens, a ruined tower and nests nobody has found. On some clear nights the stars come down, and you can catch one.</p></div>
+    <div><h3>Read what it remembers</h3><p>Every dragon keeps a diary of the two of you. <em>"You told it to stay. You fell. It didn't stay."</em></p></div>
+  </div>
+</section>
+
+<section id="haven" class="scene" data-y="64" data-when="dusk">
+  <img src="site/img/village.jpg" srcset="site/img/village-s.jpg 960w, site/img/village.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="A walled wooden village at dusk, all its lanterns lit: a great hall, nine stables, an arena, a pond and a watchtower with an ice dragon landing on it">
+  <div class="say strip">
+    <h2>Haven</h2>
+    <div><p>One command and a whole dragon village rises around you, block for block what you see here: a great hall, nine stables with nine dragons, an arena, a fish pond, a watchtower. Maren, Tobb, Isla, Oren and Pip live there. Pip is nine and knows everybody's dragon better than they do.</p></div>
+  </div>
+</section>
+
+<section id="elder" class="scene" data-y="64" data-when="midnight, looking up">
+  <img src="site/img/elder.jpg" srcset="site/img/elder-s.jpg 960w, site/img/elder.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="An enormous star-flecked dragon with trees growing on its back, drifting through the night sky beside a rider on a moth-winged dragon no bigger than its eye">
+  <div class="say top-left">
+    <h2>Something very big lives up there</h2>
+    <p>It's about sixty blocks long, with a small wood growing on its back, and it's old enough not to mind you. You'll hear it before you see it. Fly beside it for a while.</p>
+  </div>
+</section>
+
+<section id="hollow" class="scene" data-y="-38" data-when="no telling">
+  <img src="site/img/hollow.jpg" srcset="site/img/hollow-s.jpg 960w, site/img/hollow.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="In a drowned teal cavern, a rider hovers in front of a tower of glowing crystal and two burning eyes in the dark">
+  <div class="say low-left">
+    <h2>And something is asleep down here</h2>
+    <p>Free enough dragons and one of them will show you the way. That's all this page is going to say about it.</p>
+  </div>
+</section>
+
+<section id="get" data-y="-59" data-when="bedrock">
+  <div class="wrap">
+    <h2>Getting it</h2>
+    <p class="lead">Skyborne Dragons is free. It's a beta: it all works, and some of it will surprise us both.</p>
+    <ol>
+      <li><h3>Minecraft Java 26.3</h3><p>The Java edition, from the normal launcher.</p></li>
+      <li><h3>NeoForge</h3><p>Version 26.3.0.119 or newer, from <a href="https://neoforged.net">neoforged.net</a>. Run the installer and pick "client".</p></li>
+      <li><h3>GeckoLib</h3><p>It moves the dragons. Get 5.5.7 or newer for NeoForge from <a href="https://modrinth.com/mod/geckolib">its own page</a> and put it in your <code>mods</code> folder.</p></li>
+      <li><h3>Skyborne Dragons</h3><p>Put it in the same folder, start the NeoForge profile, and make a new world.</p><a class="btn" href="https://github.com/Ege-Deniz/skyborne/releases">Download from GitHub</a></li>
+    </ol>
+    <p class="quick">In a hurry? With cheats on, <code>/skyborne haven</code> builds the village and <code>/skyborne dragon nightglide</code> gives you a dragon that's already yours.</p>
+  </div>
+</section>
+
+<section id="questions" data-y="-64" data-when="bedrock">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>Will a dragon burn my house down?</summary><p>No. Breath leaves blocks alone unless a server owner turns that on.</p></details>
+    <details><summary>Does it work with friends?</summary><p>It's built for it: they can ride behind you, race you and see everything you do. It hasn't been tried with a crowd yet, so if something breaks, <a href="https://github.com/Ege-Deniz/skyborne/issues">say so</a>.</p></details>
+    <details><summary>Bedrock, Fabric, older versions?</summary><p>Not at the moment. Only Minecraft Java 26.3 with NeoForge.</p></details>
+    <details><summary>Is this How to Train Your Dragon?</summary><p>No, and it has nothing from it. It started from how those films made everyone feel, and then went its own way: these dragons, people, places, sounds and stories are its own.</p></details>
+    <details><summary>Why does Minecraft warn me about experimental settings?</summary><p>Because the mod adds a place of its own. That's Minecraft's standard notice for any added dimension.</p></details>
+    <details><summary>How was it made?</summary><p>By Ege Deniz, working with Claude, an AI model made by Anthropic. Ege decides what it should feel like and what isn't good enough yet. Claude wrote most of the code, and scripts that build the models, textures and sounds. Nothing came out of an image generator: the pictures here are 3D renders of the mod's own models, not screenshots, and the two dragons you can touch are the real thing.</p></details>
+    <details><summary>Can I put it in a modpack or a video?</summary><p>Videos: yes, please, and send a link. Modpacks: <a href="https://github.com/Ege-Deniz/skyborne/issues">ask first</a> for now.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p class="big">See you in the sky</p>
+  <p><a href="https://github.com/Ege-Deniz/skyborne">Source on GitHub</a> <a href="https://github.com/Ege-Deniz/skyborne/issues">Report a problem</a> <a href="site/press/">Press kit</a></p>
+  <p class="legal">Built on NeoForge and GeckoLib. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. Not affiliated with DreamWorks either.</p>
+</footer>
+<script type="module" src="site/main.js"></script>
+</body>
+</html>

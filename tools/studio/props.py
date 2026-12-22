@@ -1,0 +1,183 @@
+"""Land, trees, water, the village, goats and baskets: everything that stands around while a dragon has its picture taken."""
+from stage import *                                      # noqa: F401,F403
+from stage import HERE, ROOT
+
+HAVEN = os.path.join(HERE, "haven.csv")
+PAINT = {
+    "dirt": "#7a5a3c", "grass_block": "#77a848", "coarse_dirt": "#6e5037", "spruce_planks": "#8a6238", "spruce_log": "#4a3420", "spruce_slab": "#86602f", "spruce_fence": "#6a4c2c",
+    "podzol": "#6f4d28", "stone_bricks": "#8b8984", "dark_oak_stairs": "#4d3422", "stripped_spruce_log": "#a07c4c", "mossy_stone_bricks": "#77805f", "cobblestone": "#7f7d7a",
+    "cracked_stone_bricks": "#7f7d78", "hay_block": "#cfa52c", "dirt_path": "#a98d58", "gravel": "#8a8480", "sand": "#dccfa0", "spruce_stairs": "#86602f", "lantern": "#ffc46a", "campfire": "#ff8a30",
+    "gold_block": "#f7c93d", "clay": "#a0a6b2", "stone_brick_wall": "#85837e", "dark_oak_planks": "#4d3422", "iron_bars": "#8c8c90", "yellow_wool": "#f2c433", "stone_brick_slab": "#8b8984",
+    "red_wool": "#b3312c", "pink_wool": "#ee9cb8", "orange_wool": "#ee7a1f", "lime_wool": "#78c02a", "light_blue_wool": "#49b4dd", "green_wool": "#5a7a24", "cyan_wool": "#1a8a92", "blue_wool": "#3a46a8",
+    "feeding_trough": "#8a6238", "chiseled_stone_bricks": "#908e88", "ladder": "#9a7440", "glass_pane": "#ffd898", "gale_ring": "#a9f0ff", "roost": "#a5834c", "diamond_block": "#6ceadf", "lily_pad": "#2f7a35",
+    "dragon_egg": "#6a5acd", "dark_oak_log": "#3b2817", "fish_trap": "#8a6238", "target": "#e8d8d0", "chest": "#8f6424", "updraft_vent": "#b9c4cc", "dark_oak_fence": "#4d3422", "smithing_table": "#3a3d4a",
+    "grindstone": "#8c8c90", "blast_furnace": "#5a5a5e", "bell": "#f2c040", "barrel": "#7a5a33", "anvil": "#454549"}
+SHINES = {"lantern": 2.2, "campfire": 1.6, "gale_ring": 0.35, "glass_pane": 0.5}
+WALK = ("grass_block", "podzol", "dirt_path")
+
+
+def water_mat(color="#1f5f8f", rough=0.06):
+    m = bpy.data.materials.new("water")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*rgb(color), 1)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Specular IOR Level"].default_value = 0.8
+    return m
+
+
+def haven(at=(0, 0, 0), heading=0, lit=1.0):
+    """The village, block for block as /skyborne haven builds it (haven.csv is written by the mod's own builder)."""
+    lo, hi, col, glow, keep, wet = [], [], [], [], [], []
+    rows = [l.rstrip("\n").split(",", 5) for l in open(HAVEN)]
+    full = {(int(r[0]), int(r[1]), int(r[2])) for r in rows if r[5] == "0.0000 0.0000 0.0000 1.0000 1.0000 1.0000;"}
+    lights = []
+    for x, y, z, name, _, bs in rows:
+        x, y, z = int(x), int(y), int(z)
+        n = name.split(":")[1].split("}")[0]
+        if n in ("goat_basket", "gale_ring"):
+            continue
+        if n == "water":
+            wet.append((x, y, z))
+            continue
+        solid = (x, y, z) in full
+        near = [(x + dx, y + dz, z - dy) in full if solid else False for (dx, dy, dz), _ in FACES]
+        if all(near):
+            continue
+        if n == "lantern" or n == "campfire":
+            lights.append((x + 0.5, -(z + 0.5), y + 0.4))
+        for b in filter(None, bs.split(";")):
+            a = [float(v) for v in b.split()]
+            lo.append((x + a[0], -(z + a[5]), y + a[1]))
+            hi.append((x + a[3], -(z + a[2]), y + a[4]))
+            c = rgb(PAINT.get(n, "#888888"))
+            for f in range(6):
+                keep.append(not near[f])
+                col.append(rgb(PAINT["dirt"]) if n in WALK and f != 4 else c)
+                glow.append(SHINES.get(n, 0) * lit)
+    keep = np.array(keep)
+    ob = quads("haven", boxes(lo, hi)[keep], col=np.array(col)[keep], glow=np.array(glow)[keep], mat=block_mat())
+    place(ob, at, (heading, 0, 0))
+    w = np.array(wet, float)
+    top = w[[(x, y + 1, z) not in set(wet) for x, y, z in wet]]
+    V = boxes(np.stack([top[:, 0], -top[:, 2] - 1, top[:, 1]], 1), np.stack([top[:, 0] + 1, -top[:, 2], top[:, 1] + 0.88], 1)).reshape(-1, 6, 4, 3)[:, 4]
+    place(quads("pond", V, mat=water_mat("#2a6fa8")), at, (heading, 0, 0))
+    return ob, lights
+
+
+def terrain(w, d, height, paint, at=(0, 0, 0), cell=1.0, deep=6, grain=0.12, res=16):
+    """height, paint: functions of whole-number grids. Shows only what can be seen. Gives back the heights."""
+    x, y = np.meshgrid(np.arange(w), np.arange(d), indexing="ij")
+    h = np.round(height(x - w / 2, y - d / 2)).astype(int)
+    hp = np.pad(h, 1, constant_values=h.min() - deep)
+    V, C = [], []
+    top = np.stack([x, y, h], -1).reshape(-1, 3).astype(float)
+    ok = h.reshape(-1) > h.min() - 1
+    col = np.array([rgb(c) if isinstance(c, str) else c for c in paint(x - w / 2, y - d / 2, h).reshape(-1)])
+    q = np.array(FACES[4][1], float)
+    q[:, 2] = 0
+    V.append(top[ok][:, None] + q[None])
+    C.append(col[ok])
+    soil, rock = np.array(rgb("#76573b")), np.array(rgb("#7d7b78"))
+    for k, ((dx, dy, _), cs) in enumerate(FACES[:4]):
+        nb = hp[1 + dx:hp.shape[0] - 1 + dx, 1 + dy:hp.shape[1] - 1 + dy]
+        drop = np.clip(h - nb, 0, 40).reshape(-1)
+        for s in range(int(drop.max())):
+            i = (drop > s) & ok
+            b = top[i] - np.array([0, 0, s + 1.0])
+            V.append(b[:, None] + np.array(cs, float)[None])
+            C.append(col[i] * 0.92 if s == 0 else np.broadcast_to(soil if s < 4 else rock, (i.sum(), 3)))
+    V = np.concatenate(V)
+    V[..., 0] -= w / 2
+    V[..., 1] -= d / 2
+    ob = quads("land", V * cell + np.array(at), col=np.concatenate(C), mat=block_mat(grain, res))
+    return h
+
+
+class Blocks:
+    """A pile of coloured blocks, put down one by one and turned into one mesh."""
+
+    def __init__(self):
+        self.c, self.g = {}, {}
+
+    def put(self, x, y, z, color, glow=0.0):
+        self.c[(int(x), int(y), int(z))] = rgb(color)
+        if glow:
+            self.g[(int(x), int(y), int(z))] = glow
+
+    def build(self, at=(0, 0, 0), cell=1.0, name="blocks", grain=0.14, thin=False):
+        V, C, L = [], [], []
+        for (x, y, z), c in self.c.items():
+            for (dx, dy, dz), cs in FACES:
+                if (x + dx, y + dy, z + dz) not in self.c:
+                    V.append([(x + a, y + b, z + e) for a, b, e in cs])
+                    C.append(c)
+                    L.append(self.g.get((x, y, z), 0))
+        return quads(name, np.array(V, float) * cell + np.array(at), col=np.array(C), glow=np.array(L), mat=block_mat(grain))
+
+
+def spruce(b, x, y, z, h, r, leaf=("#2f5a3a", "#3a6b42", "#27503a"), trunk="#4a3420"):
+    for k in range(h):
+        b.put(x, y, z + k, trunk)
+    for k in range(3, h + 2):
+        u = (h + 2 - k) / (h - 1)
+        rad = 0 if k > h else (1.2 + 2.6 * u) * (1.0 if k % 2 == 0 else 0.62)
+        for dx in range(-4, 5):
+            for dy in range(-4, 5):
+                if dx * dx + dy * dy <= rad * rad + 0.3 and (dx or dy or k >= h) and r.random() < 0.95:
+                    b.put(x + dx, y + dy, z + k, leaf[r.integers(len(leaf))])
+
+
+def blossom(b, x, y, z, h, r, leaf=("#f4a9c4", "#f8c3d6", "#e98fb2"), trunk="#4b2f3a"):
+    for k in range(h):
+        b.put(x + (k > h * 0.6), y, z + k, trunk)
+    for cx, cy, cz, rad in ((1, 0, h, 3.6), (3, 1, h - 1, 2.6), (-2, -1, h, 2.8)):
+        for dx in range(-4, 5):
+            for dy in range(-4, 5):
+                for dz in range(-2, 4):
+                    if dx * dx + dy * dy + dz * dz * 1.8 < rad * rad * (0.75 + r.random() * 0.4):
+                        b.put(x + cx + dx, y + cy + dy, z + cz + dz, leaf[r.integers(len(leaf))])
+
+
+def goat(at=(0, 0, 0), heading=0, size=1.0, coat="#eee6d8", parent=None, legs=0, tilt=0):
+    """Not everybody's best side."""
+    horn, hoof, eye = "#8a7a66", "#5c4a3c", "#2a2230"
+    px = [((-4.5, -8, 7), (4.5, 6, 16), coat), ((-5, 3, 8), (5, 9, 19), coat), ((-2.5, 8, 15), (2.5, 14, 23), coat), ((-2, 13, 14), (2, 17, 19.5), coat), ((-0.6, 13, 10), (0.6, 15.5, 14), "#d8ccb8"),
+          ((-2.4, 9, 23), (-0.6, 11, 29), horn), ((0.6, 9, 23), (2.4, 11, 29), horn), ((-5, 9.5, 20), (-2.4, 11, 21.6), coat), ((2.4, 9.5, 20), (5, 11, 21.6), coat),
+          ((-2.7, 11.6, 19), (-2.4, 13, 20.6), eye), ((2.4, 11.6, 19), (2.7, 13, 20.6), eye), ((-1, -10, 13), (1, -8, 16), coat)]
+    for x in (-3, 3):
+        for y, s in ((6, 1), (-6, -1)):
+            px += [((x - 1.5, y - 1.5 + s * legs, 1.5), (x + 1.5, y + 1.5 + s * legs, 9), coat), ((x - 1.6, y - 1.6 + s * legs * 1.6, 0), (x + 1.6, y + 1.6 + s * legs * 1.6, 1.6), hoof)]
+    lo, hi = np.array([p[0] for p in px]), np.array([p[1] for p in px])
+    ob = quads("goat", boxes(lo, hi) * 0.0625 * size, col=np.repeat([rgb(p[2]) for p in px], 6, 0), mat=block_mat(0.08), parent=parent)
+    from mathutils import Euler, Matrix, Vector
+    m = Matrix.Translation(Vector(at)) @ Euler((math.radians(tilt), 0, math.radians(heading))).to_matrix().to_4x4()
+    if parent:
+        ob.matrix_parent_inverse = Matrix()
+        ob.matrix_basis = m
+    else:
+        ob.matrix_world = m
+    return ob
+
+
+def basket(team="gold", at=(0, 0, 0), size=1.0):
+    """The block model the game uses, textures and all."""
+    A = os.path.join(P.ROOT, "models", "block", "goat_basket.json")
+    j = json.load(open(A))
+    t = lambda n: pixels(os.path.join(P.ROOT, "textures", "block", n + ".png"))
+    straw = np.ones((16, 16, 4), np.float32)
+    straw[..., :3] = np.array([0.80, 0.63, 0.16]) * (0.85 + 0.3 * np.random.default_rng(1).random((16, 16, 1)))
+    pics = {"#weave": t("goat_basket"), "#rim": t("goat_basket_rim"), "#cloth": t("goat_basket_" + team), "#straw": straw}
+    side = {"east": 0, "west": 1, "south": 3, "north": 2, "up": 4, "down": 5}
+    for key, pic in pics.items():
+        V, U = [], []
+        for e in j["elements"]:
+            a, b = e["from"], e["to"]
+            f6 = boxes([(a[0], -b[2], a[1])], [(b[0], -a[2], b[1])])
+            for f, d in e["faces"].items():
+                if d["texture"] == key:
+                    u0, v0, u1, v1 = (v / 16 for v in d["uv"])
+                    V.append(f6[side[f]])
+                    U.append([(u0, 1 - v1), (u1, 1 - v1), (u1, 1 - v0), (u0, 1 - v0)])
+        if V:
+            quads("basket", (np.array(V) - np.array([8, -8, 0])) / 16 * size + np.array(at), np.array(U), mat=skin("basket" + key + team, pic))
