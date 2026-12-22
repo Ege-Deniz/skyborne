@@ -45,6 +45,7 @@ public class NetEntity extends ThrowableItemProjectile {
         Entity thrower = this.getOwner();
         if (thrower instanceof TrapperEntity && target instanceof TrapperEntity) return false;
         if (thrower != null && (target == thrower.getVehicle() || target.hasPassenger(thrower))) return false;
+        if (target instanceof DragonEntity d && d.getKeeper() != null) return false;
         if (target instanceof DragonEntity d && thrower instanceof LivingEntity owner && d.isTame() && d.isOwnedBy(owner)) return false;
         return super.canHitEntity(target);
     }

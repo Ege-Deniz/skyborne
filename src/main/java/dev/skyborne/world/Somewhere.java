@@ -166,7 +166,7 @@ public final class Somewhere {
 
     private static void tell(ServerLevel level, ServerPlayer p, DragonEntity d, int seconds) {
         if (seconds % 5 != 0) return;
-        if (seconds >= 35 && !Journey.did(p, "let_go")) {
+        if (seconds >= 35 && !Journey.did(p, "let_go") && !Journey.did(p, "told_let_go")) {
             Vec3 to = pick(level, p, d).at().subtract(d.position());
             if (Journey.once(p, "told_let_go")) whisper(p, Component.translatable("tell.skyborne.let_go", d.getDisplayName(), HavenFolkEntity.way(to.x, to.z)));
         } else if (seconds >= 60 && d.feeling() >= 3 && !d.getStory().has("leap") && dev.skyborne.flight.FlightPhysics.gapBelow(level, d.position(), 60) > 55 && Journey.once(p, "told_leap")) {

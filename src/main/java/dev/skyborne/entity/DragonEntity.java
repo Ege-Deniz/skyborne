@@ -1178,9 +1178,12 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         Claws.tick(this, level);
         if (this.visitor) this.tickVisitor(level);
-        else if (this.keeper != null && this.pilot != null && !this.pilot.active()) { // the goats are in: back to bed
+        else if (this.keeper != null && (this.pilot != null ? !this.pilot.active() : this.isVehicle())) { // the goats are in: back to bed
             this.pilot = null;
-            for (Entity p : List.copyOf(this.getPassengers())) p.stopRiding();
+            for (Entity p : List.copyOf(this.getPassengers())) {
+                p.stopRiding();
+                if (p instanceof HavenFolkEntity folk) folk.goHome(level);
+            }
             if (this.homePos != null) this.mode = Mode.HOME;
         }
         if (this.sleepingAtHome && this.homePos != null) this.homeWork.watch(level, this.homePos);
