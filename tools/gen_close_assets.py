@@ -87,13 +87,13 @@ for y in range(H):
             paper[y][x] = tone((255, 232, 190), (0.42 if edge else 0.60) * r.uniform(0.95, 1.05), 246)
 write_png("entity/sky_lantern", paper)
 N = 32
-glow = [[(0, 0, 0, 255)] * N for _ in range(N)]
+glow = [[(255, 226, 178, 0)] * N for _ in range(N)]                # see-through, not black: the game lays it over the sky, it does not add it
 for y in range(N):
     for x in range(N):
         dx, dy = (x - 15.5) / 16, (y - 15.5) / 16
         d = 0.75 * math.hypot(dx, dy) + 0.25 * max(abs(dx), abs(dy))    # round, but not forgetting it's made of squares
         k = max(0.0, 1 - d) ** 2.4
-        glow[y][x] = tone((255, 226, 178), k * 0.9)
+        glow[y][x] = (255, 226, 178, int(255 * k * 0.9))
 write_png("entity/sky_lantern_glow", glow)
 
 ART = ["......kkkk......", "....kkaaaakk....", "...kabbbbbbak...", "..kabbbccbbbak..", "..kbbbbccbbbbk..", "..kbbbbbbbbbbk..", "..kbbcbbbbcbbk..", "..kbbbbbbbbbbk..",

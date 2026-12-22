@@ -23,6 +23,10 @@ public final class FlightState {
     public double momentum;
     public boolean boosting;
     public int surgeTicks;
+    /** How long it has been going up something it flew into. */
+    public int wallTicks;
+    /** And which way it goes along it when there's no going up: 1 left, -1 right, 0 straight up. */
+    public int wallSide;
     /** Species skills on the rider's side: Winter's Wake (free stamina), Storm Blink (the dash), Magma Quake (the drop). */
     public int frostTicks, blinkTicks, slamTicks, liftTicks;
     /** Being in the world: underwater (Tidewyrm), above the cloud deck, flying with a wild flock. */

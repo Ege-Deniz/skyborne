@@ -19,6 +19,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoveSimulationType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
@@ -79,6 +80,12 @@ public class SkyLanternEntity extends Entity {
     /** 0 just lit, 1 about to go out. */
     public float age(float partialTick) {
         return Mth.clamp((this.tickCount + partialTick) / LIFE, 0, 1);
+    }
+
+    /** Everybody's own game drifts it along between updates, or it would go up in little jerks. */
+    @Override
+    public MoveSimulationType getMoveSimulationType() {
+        return MoveSimulationType.SERVER_AND_CLIENT;
     }
 
     @Override

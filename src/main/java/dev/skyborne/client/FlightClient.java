@@ -136,6 +136,10 @@ public final class FlightClient {
         if (skillLock > 0) skillLock--;
         DragonEntity d = steeredDragon();
         mountedTicks = d == null ? 0 : mountedTicks + 1;
+        // one line with both ways off the ground, in place of the game's own, which only knows the one
+        // (In the air there's nothing to say: that key is the way down, not the way off.)
+        if (mountedTicks == 3) mc.gui.hud.setOverlayMessage(d.flight.flying ? Component.empty() : Component.translatable("ride.skyborne.mounted",
+                mc.options.keyJump.getTranslatedKeyMessage(), mc.options.keyShift.getTranslatedKeyMessage()), false);
         while (SKILL_KEY.consumeClick()) {
             if (d != null) trySkill(mc, d);
         }
@@ -333,7 +337,7 @@ public final class FlightClient {
     // ------------------------------------------------------------------ HUD
 
     public static void registerHud(RegisterGuiLayersEvent event) {
-        event.registerAbove(VanillaGuiLayers.HOTBAR, HUD_ID, FlightClient::renderHud);
+        event.registerAbove(VanillaGuiLayers.AIR_LEVEL, HUD_ID, FlightClient::renderHud);
     }
 
     private static void renderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
@@ -342,6 +346,7 @@ public final class FlightClient {
         if (d == null || !SkyborneClientConfig.FLIGHT_HUD.get() || LetGo.leading()) return; // nothing to keep an eye on: look out of the window
         FlightState f = d.flight;
         Font font = mc.font;
+        mc.gui.hud.rightHeight = Math.max(mc.gui.hud.rightHeight, 70); // and whatever the game has to say goes above all this
         float pt = delta.getGameTimeDeltaPartialTick(true);
         int w = g.guiWidth(), h = g.guiHeight();
         int cx = w / 2;
@@ -365,7 +370,7 @@ public final class FlightClient {
         // breath: one pip per shot
         int shots = d.getShots();
         int max = d.getMaxShots();
-        int px0 = cx - max * 4;
+        int hearts = Math.min(30, (int) (d.getMaxHealth() + 0.5F) / 2), px0 = hearts > 20 ? Math.min(cx - max * 4, cx + 6 - max * 8) : cx - max * 4; // out of the way of a third row of hearts
         for (int i = 0; i < max; i++) {
             int x = px0 + i * 8;
             g.fill(x, y + 6, x + 5, y + 9, i < shots ? 0xFF7FD7FF : 0x50000000);
@@ -380,7 +385,7 @@ public final class FlightClient {
         // the species skill: its name glows when it's ready, and stays dim while it gathers itself
         DragonSkill skill = d.getSkill();
         if (trust >= DragonSkill.TRUST) {
-            int sx = x0 + full + 6;
+            int sx = x0 - 17 - font.width(skill.displayName().getString()); // on the left: a big dragon's hearts come up this high on the right
             if (d.getSkillCooldown() > 0) {
                 float back = 1 - d.getSkillCooldown() / (float) skill.cooldown;
                 g.text(font, skill.displayName().getString(), sx, y - 2, lerpColor(0x60FFFFFF, 0xB0FFFFFF, back), true);
@@ -390,14 +395,8 @@ public final class FlightClient {
             }
         }
 
-        if (hint != null) g.text(font, hint, cx - font.width(hint) / 2, y - (f.flying ? 18 : 30), 0xD0FFE9B8, true);
-        if (!f.flying) {
-            if (mountedTicks < 120) { // a gentle reminder right after you climb on
-                String hint = "Space to take off";
-                g.text(font, hint, cx - font.width(hint) / 2, y - 18, 0xC0F4F3EE, true);
-            }
-            return;
-        }
+        if (hint != null) g.text(font, hint, cx - font.width(hint) / 2, y - 36, 0xD0FFE9B8, true); // above the line the game itself writes on
+        if (!f.flying) return;
 
         // stunts: a quiet word that drifts up and fades, not a score
         if (f.stuntTimer > 0 && !f.stunt.isEmpty()) {

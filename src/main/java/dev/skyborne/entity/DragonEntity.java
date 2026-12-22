@@ -54,7 +54,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.BreedGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.FollowOwnerGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -74,6 +73,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.util.RandomSource;
@@ -166,6 +166,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private Mode mode = Mode.NONE;
     private int modeTimer;
     private @Nullable UUID callerId;
+    /** Which way whoever called was facing when they did, and which of their dragons this is, so that each has a spot of its own. */
+    private float callYaw;
+    private int place;
     private @Nullable Vec3 flightTarget;
     private @Nullable Entity formationLeader;
     private int formationSlot;
@@ -300,7 +303,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.goalSelector.addGoal(2, new SitWhenOrderedToGoal(this));
         this.goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.2, true));
         this.goalSelector.addGoal(4, new TemptGoal(this, 1.0, stack -> stack.is(ModTags.DRAGON_FOOD), false));
-        this.goalSelector.addGoal(5, new FollowOwnerGoal(this, 1.1, 8.0F, 3.0F));
+        this.goalSelector.addGoal(5, new KeepUpGoal(this));
         this.goalSelector.addGoal(6, new BreedGoal(this, 1.0));
         this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8));
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 10.0F));
@@ -2311,6 +2314,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         LivingEntity owner = this.getOwner();
         this.mindTimer++;
+        if (owner != null && owner.isSpectator()) owner = null; // there's nobody there to see
+        if (owner != null && owner.level() == level && this.mindTimer % 40 == 1) this.place = this.computeSlot(level, owner, null);
 
         // ---- formation: your dragons form up on your wings when you fly
         Entity leader = null;
@@ -2369,17 +2374,35 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             this.mode = Mode.NONE;
             return;
         }
-        double d2 = this.distanceToSqr(caller);
+        Vec3 spot = this.spotBeside(level, caller);
+        double d2 = this.distanceToSqr(spot);
         boolean flying = this.entityData.get(DATA_FLYING);
         if (flying || d2 > 14 * 14) {
-            Vec3 side = Vec3.directionFromRotation(0, caller.getYRot() + 70).scale(3.5);
-            this.flightTarget = caller.position().add(side);
+            this.flightTarget = spot;
             this.takeOffIfGrounded();
-        } else if (d2 > 4 * 4) {
-            this.getNavigation().moveTo(caller, 1.25);
+        } else if (d2 > 4 * 4 && this.distanceToSqr(caller) > 4 * 4) {
+            this.getNavigation().moveTo(spot.x, spot.y, spot.z, 1.25);
         } else {
             this.mode = Mode.NONE;
         }
+    }
+
+    private static final int[] SPOT_TURN = {70, -70, 115, -115, 165, -165, 75, -75, 110, -110, 145, -145};
+    private static final double[] SPOT_FAR = {3.5, 3.5, 8, 8, 8.5, 8.5, 13, 13, 13.5, 13.5, 14, 14};
+
+    /** Two come down at your sides, the rest further out and behind you. Never two in one place, and never where you're looking. */
+    private Vec3 spotBeside(ServerLevel level, Entity caller) {
+        int i = this.place % SPOT_TURN.length;
+        Vec3 out = Vec3.directionFromRotation(0, this.callYaw + SPOT_TURN[i]), spot = caller.position().add(out.scale(SPOT_FAR[i]));
+        if (i < 2) return spot;
+        BlockPos at = BlockPos.containing(spot);
+        int ground = level.isLoaded(at) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()) : Integer.MIN_VALUE;
+        return Math.abs(ground - caller.getY()) < 5 ? new Vec3(spot.x, ground, spot.z) : caller.position().add(out.scale(4)); // a drop, or a wall: come in close after all
+    }
+
+    /** How much further off than one dragon on its own this one keeps when it follows along. */
+    double elbowRoom() {
+        return this.place < 2 ? 0 : Math.min(12, this.place * 1.5);
     }
 
     private void tickHome(ServerLevel level) {
@@ -2478,6 +2501,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         this.mode = Mode.CALLED;
         this.callerId = caller.getUUID();
+        this.callYaw = caller.getYRot();
         this.modeTimer = ticks;
     }
 
@@ -2492,7 +2516,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
     }
 
-    private int computeSlot(ServerLevel level, LivingEntity owner, Entity leader) {
+    private int computeSlot(ServerLevel level, LivingEntity owner, @Nullable Entity leader) {
         List<DragonEntity> flock = level.getEntitiesOfClass(DragonEntity.class, owner.getBoundingBox().inflate(96),
                 d -> d != leader && d.isTame() && d.isOwnedBy(owner) && !d.isBaby() && !d.isOrderedToSit() && !d.hasRider());
         flock.sort((a, b) -> Integer.compare(a.getId(), b.getId()));

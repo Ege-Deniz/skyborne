@@ -1,5 +1,7 @@
 package dev.skyborne.flight;
 
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.util.RandomSource;
 import java.util.Iterator;
 
 import dev.skyborne.block.GaleRingBlock;
@@ -97,6 +99,48 @@ public final class FlightPhysics {
         d.walkTravel(groundInput);
     }
 
+    /** Which way along a wall there's more room: 1 is left, -1 is right. */
+    private static int roomier(DragonEntity d, Vec3 left) {
+        Vec3 flat = new Vec3(left.x, 0, left.z).normalize(), from = d.position().add(0, d.getBbHeight() / 2, 0);
+        double[] room = new double[2];
+        for (int i = 0; i < 2; i++) {
+            Vec3 to = from.add(flat.scale(i == 0 ? 24 : -24));
+            room[i] = d.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, d)).getLocation().distanceToSqr(from);
+        }
+        return room[0] > room[1] ? 1 : room[1] > room[0] ? -1 : d.getId() % 2 == 0 ? 1 : -1;
+    }
+
+    /** Up the face of whatever it is, with bits coming off it. */
+    private static void claws(DragonEntity d, Vec3 fwd) {
+        Level level = d.level();
+        Vec3 flat = new Vec3(fwd.x, 0, fwd.z).normalize(), at = d.position().add(flat.scale(d.getBbWidth() / 2 + 0.3)).add(0, d.getBbHeight() * 0.4, 0);
+        BlockState wall = level.getBlockState(BlockPos.containing(at));
+        if (wall.isAir()) return;
+        RandomSource r = level.getRandom();
+        for (int i = 0; i < 7; i++) {
+            level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, wall), at.x + r.nextGaussian() * 0.5 - flat.x * 0.4, at.y + r.nextGaussian() * 0.4, at.z + r.nextGaussian() * 0.5 - flat.z * 0.4,
+                    -flat.x * 0.15, -0.05, -flat.z * 0.15);
+        }
+        sound(d, wall.getSoundType().getStepSound(), 0.8F, 0.7F + r.nextFloat() * 0.2F);
+    }
+
+    /** Going through a treetop. Leaves don't stop a dragon that's flying, but they do make a fuss about it. */
+    private static void rustle(DragonEntity d, Vec3 v) {
+        Level level = d.level();
+        RandomSource r = level.getRandom();
+        for (int i = 0; i < 5; i++) {
+            BlockPos at = BlockPos.containing(d.getRandomX(0.7), d.getRandomY(), d.getRandomZ(0.7));
+            BlockState leaf = level.getBlockState(at);
+            if (!(leaf.getBlock() instanceof LeavesBlock)) continue;
+            for (int k = 0; k < 8; k++) {
+                level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, leaf), at.getX() + r.nextDouble(), at.getY() + r.nextDouble(), at.getZ() + r.nextDouble(),
+                        v.x * 0.4 + r.nextGaussian() * 0.1, 0.1, v.z * 0.4 + r.nextGaussian() * 0.1);
+            }
+            sound(d, leaf.getSoundType().getBreakSound(), 0.7F, 0.7F + r.nextFloat() * 0.3F);
+            return;
+        }
+    }
+
     private static void takeOff(DragonEntity d, boolean running) {
         FlightState f = d.flight;
         Level level = d.level();
@@ -150,6 +194,9 @@ public final class FlightPhysics {
         // forgiving: unless you ask to go down, the dragon lifts its nose rather than plough into the ground
         if (!in.descend() && gap < 2.0 && targetPitch > 0 && s > 0.6 && f.slamTicks == 0 && !underwater) targetPitch *= (float) (gap / 2.0);
         if (f.slamTicks > 0) targetPitch = 82.0F;
+        // flown straight into something: it doesn't hang there, it goes up it with its claws until there's sky again
+        boolean scrabbling = f.wallTicks > 2 && !hover && !braking && !in.descend() && f.slamTicks == 0;
+        if (scrabbling) targetPitch = Math.min(targetPitch, -58.0F);
 
         // ---------------------------------------------------------- steering on a critically damped spring
         double fastness = Mth.clamp(s / 2.4, 0.0, 1.0);
@@ -211,6 +258,13 @@ public final class FlightPhysics {
             grip = 0.2;
         }
         Vec3 nv = v.add(desired.subtract(v).scale(grip));
+
+        if (scrabbling) {
+            // no way up either, under a ledge or a roof: along it then, to whichever side is roomier, until it's past
+            if (d.verticalCollision && !d.verticalCollisionBelow && f.wallSide == 0) f.wallSide = roomier(d, left);
+            Vec3 along = new Vec3(left.x, 0, left.z).normalize().scale(0.42 * f.wallSide);
+            nv = new Vec3(Mth.lerp(f.wallSide == 0 ? 0 : 0.35, nv.x, along.x), Math.max(nv.y, f.wallSide == 0 ? 0.34 : 0.05), Mth.lerp(f.wallSide == 0 ? 0 : 0.35, nv.z, along.z));
+        }
 
         // ---------------------------------------------------------- barrel roll (double-tap A or D)
         int rollReq = FlightInput.pendingBarrelRoll;
@@ -287,8 +341,15 @@ public final class FlightPhysics {
         d.setDeltaMovement(nv);
         d.move(MoverType.SELF, nv);
         d.resetFallDistance();
+        if (d.tickCount % 3 == 0) rustle(d, nv);
+        // head on, not brushing past
+        Vec3 ahead = new Vec3(fwd.x, 0, fwd.z).normalize();
+        boolean blocked = d.horizontalCollision && d.getDeltaMovement().dot(ahead) < fwd.scale(s).dot(ahead) * 0.16;
+        f.wallTicks = blocked ? Math.min(12, f.wallTicks + 1) : Math.max(0, f.wallTicks - 2);
+        if (f.wallTicks == 0) f.wallSide = 0;
+        if (scrabbling && blocked && d.tickCount % 4 == 0) claws(d, fwd);
 
-        if (d.horizontalCollision && s > 0.7) {
+        if (d.horizontalCollision && s > 0.7 && f.wallTicks < 3) {
             // a glancing bump, not a crash: shed speed, shake, carry on
             s *= 0.45;
             f.momentum = Math.min(f.momentum, 0);

@@ -497,6 +497,7 @@
   "subtitles.skyborne.tyrant.song": "The big one sings",
   "subtitles.skyborne.ambient.crossing": "A great many dragons pass over",
   "key.skyborne.claws": "Claws: Grab, Drop, Take Somebody Along",
+  "ride.skyborne.mounted": "%s to take off, %s to get down",
   "claws.skyborne.hint.grab": "%s  Grab",
   "claws.skyborne.hint.drop": "%s  Let go",
   "claws.skyborne.hint.on": "%s  Take %s along",

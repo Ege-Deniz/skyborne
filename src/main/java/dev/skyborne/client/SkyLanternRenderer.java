@@ -92,17 +92,21 @@ public class SkyLanternRenderer extends EntityRenderer<SkyLanternEntity, SkyLant
         poseStack.translate(0, 0.42, 0);
         poseStack.rotate(camera.orientation);
         float size = 1.5F + 0.2F * state.light, dim = 0.42F * state.light;
-        int hr = (int) (r * dim), hg = (int) (g * dim), hb = (int) (b * dim);
+        int faint = (int) (255 * dim);
         collector.submitCustomGeometry(poseStack, RenderTypes.eyes(GLOW), (pose, buffer) -> {
-            vertex(buffer, pose, -size, -size, 0, 0, 1, 0, 1, hr, hg, hb);
-            vertex(buffer, pose, size, -size, 0, 1, 1, 0, 1, hr, hg, hb);
-            vertex(buffer, pose, size, size, 0, 1, 0, 0, 1, hr, hg, hb);
-            vertex(buffer, pose, -size, size, 0, 0, 0, 0, 1, hr, hg, hb);
+            vertex(buffer, pose, -size, -size, 0, 0, 1, 0, 1, r, g, b, faint);
+            vertex(buffer, pose, size, -size, 0, 1, 1, 0, 1, r, g, b, faint);
+            vertex(buffer, pose, size, size, 0, 1, 0, 0, 1, r, g, b, faint);
+            vertex(buffer, pose, -size, size, 0, 0, 0, 0, 1, r, g, b, faint);
         });
         poseStack.popPose();
     }
 
     private static void vertex(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z, float u, float v, float nx, float nz, int r, int g, int b) {
-        out.addVertex(pose, x, y, z).setColor(r, g, b, 255).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, nx, nx == 0 && nz == 0 ? 1 : 0, nz);
+        vertex(out, pose, x, y, z, u, v, nx, nz, r, g, b, 255);
+    }
+
+    private static void vertex(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z, float u, float v, float nx, float nz, int r, int g, int b, int a) {
+        out.addVertex(pose, x, y, z).setColor(r, g, b, a).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, nx, nx == 0 && nz == 0 ? 1 : 0, nz);
     }
 }

@@ -209,8 +209,8 @@ public class CrossingEntity extends Entity {
         this.mindTheLittleOne(level);
         if (this.tickCount % 10 == 0) {
             this.watch(level);
-            // the edge of the world that's awake is coming up; go into the haze, don't just stop
-            if (this.tickCount > LIFETIME - 60 || !level.isPositionEntityTicking(BlockPos.containing(this.at(40, 0, 0)))) this.entityData.set(DATA_LEAVING, true);
+            // the edge of the world that's awake is coming up; go into the haze, don't just stop. If it wakes up after all, come back out
+            this.entityData.set(DATA_LEAVING, this.tickCount > LIFETIME - 60 || !level.isPositionEntityTicking(BlockPos.containing(this.at(40, 0, 0))));
         }
         if (this.leader != null && !this.leader.isRemoved() && !level.isPositionEntityTicking(this.leader.blockPosition())) this.leader.discard();
         if (this.tickCount > LIFETIME || this.tickCount > 40 && level.getNearestPlayer(this, 300) == null || !level.isPositionEntityTicking(this.blockPosition())) this.end(level);
