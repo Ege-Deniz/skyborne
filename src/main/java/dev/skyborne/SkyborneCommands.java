@@ -3,7 +3,7 @@ package dev.skyborne;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.skyborne.entity.DragonEntity;
 import dev.skyborne.entity.DragonSpecies;
-import dev.skyborne.haven.HavenBuilder;
+import dev.skyborne.world.HavenSite;
 import dev.skyborne.registry.ModEntities;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -31,8 +31,7 @@ public final class SkyborneCommands {
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("haven").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
-                    HavenBuilder.build(ctx.getSource().getLevel(), player.blockPosition(), player);
-                    return 1;
+                    return HavenSite.raise(ctx.getSource().getLevel(), player) ? 1 : 0;
                 }))
                 .then(Commands.literal("isle").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();

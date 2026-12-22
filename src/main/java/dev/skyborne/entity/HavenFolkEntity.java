@@ -6,6 +6,7 @@ import java.util.List;
 import dev.skyborne.progress.Journey;
 import dev.skyborne.registry.ModItems;
 import dev.skyborne.registry.ModSounds;
+import dev.skyborne.world.HavenSite;
 import dev.skyborne.world.HollowRealm;
 import dev.skyborne.world.Isles;
 import net.minecraft.ChatFormatting;
@@ -210,12 +211,15 @@ public class HavenFolkEntity extends PathfinderMob {
                     this.give(p, new ItemStack(ModItems.DRAGON_SADDLE.get()));
                     return Component.translatable(me + "saddle");
                 }
+                if (HavenSite.isHere(level, this.blockPosition()) && Journey.once(p, "hill_tobb")) return Component.translatable(me + "hill");
                 if (stage >= 2 && Journey.once(p, "tobb_bags")) {
                     this.give(p, new ItemStack(ModItems.SADDLEBAGS.get()));
                     return Component.translatable(me + "bags");
                 }
             }
             case OREN -> {
+                if (Journey.did(p, "met_oren") && HavenSite.isHere(level, this.blockPosition()) && Journey.once(p, "hill_oren")) return Component.translatable(me + "hill");
+                Journey.once(p, "met_oren");
                 if (Journey.today(p, "oren_fish")) {
                     this.give(p, new ItemStack(this.random.nextBoolean() ? Items.SALMON : Items.COD, 6 + this.random.nextInt(5)));
                     return Component.translatable(me + "fish." + this.random.nextInt(2));
@@ -226,12 +230,14 @@ public class HavenFolkEntity extends PathfinderMob {
                     this.give(p, new ItemStack(ModItems.DRAGON_TREAT.get(), 4));
                     return Component.translatable(me + "treat");
                 }
+                if (HavenSite.isHere(level, this.blockPosition()) && Journey.once(p, "hill_pip")) return Component.translatable(me + "hill");
                 DragonEntity near = this.nearestDragon(level, 14);
                 if (near != null && this.random.nextInt(2) == 0) {
                     return Component.translatable(me + "dragon." + near.getPersonality().name().toLowerCase(java.util.Locale.ROOT), near.getDisplayName());
                 }
             }
             case ISLA -> {
+                if (HavenSite.isHere(level, this.blockPosition()) && Journey.once(p, "hill_isla")) return Component.translatable(me + "hill");
                 Component seen = this.lookout(level, p, me);
                 if (seen != null && (this.random.nextInt(3) != 0)) return seen;
             }
@@ -239,6 +245,11 @@ public class HavenFolkEntity extends PathfinderMob {
                 if (Journey.once(p, "maren_codex")) {
                     this.give(p, new ItemStack(ModItems.DRAGON_CODEX.get()));
                     return Component.translatable(me + "codex");
+                }
+                // what they're all living on, and then what it was like to see it
+                if (HavenSite.isHere(level, this.blockPosition())) {
+                    if (Journey.did(p, "seen_her") && Journey.once(p, "hill_maren_after")) return Component.translatable(me + "hill.after");
+                    if (Journey.once(p, "hill_maren")) return Component.translatable(me + "hill");
                 }
                 if (stage >= 1 && !level.getEntitiesOfClass(DragonEntity.class, this.getBoundingBox().inflate(60), d -> d.getKeeper() != null).isEmpty()
                         && Journey.once(p, "maren_stable")) return Component.translatable(me + "stable");

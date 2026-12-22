@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:haven",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:bone_block"
+    },
+    "title": {
+      "translate": "advancements.skyborne.not_a_hill.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.not_a_hill.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

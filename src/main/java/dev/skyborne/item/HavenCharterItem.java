@@ -1,6 +1,6 @@
 package dev.skyborne.item;
 
-import dev.skyborne.haven.HavenBuilder;
+import dev.skyborne.world.HavenSite;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -30,7 +30,7 @@ public class HavenCharterItem extends Item {
             player.sendOverlayMessage(Component.literal("This levels the land around you and builds a whole village. Sneak + right-click to do it.").withStyle(ChatFormatting.GOLD));
             return InteractionResult.SUCCESS;
         }
-        HavenBuilder.build(server, player.blockPosition(), player);
+        if (player instanceof net.minecraft.server.level.ServerPlayer p) HavenSite.raise(server, p);
         return InteractionResult.SUCCESS;
     }
 }

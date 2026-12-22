@@ -61,7 +61,7 @@ public final class Somewhere {
             if (far > 50 && far < 3000) return new Spot("home", Vec3.atBottomCenterOf(home), 0F, null);
         }
         BlockPos haven = HavenSite.where(level);
-        if (haven != null && !Journey.did(p, "haven_found")) return new Spot("haven", Vec3.atBottomCenterOf(haven.offset(13, 0, 0)), 50F, null); // between the bonfire and the stables
+        if (haven != null && !Journey.did(p, "haven_found")) return new Spot("haven", Vec3.atBottomCenterOf(HavenSite.green(level)), 50F, null); // on the grass, by the bell
         Vec3 flock = WildFlock.near(level, me, 260);
         if (flock != null && !Journey.did(p, "led_flock_" + level.getGameTime() / 24000L)) return new Spot("flock", flock, 38F, "led_flock_" + level.getGameTime() / 24000L);
         Isles.Cluster isle = unseen(level, p, me);

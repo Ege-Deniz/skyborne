@@ -137,6 +137,20 @@ The mod had a lot to do and no reason to do it in any order. This pass gave it a
 
 ---
 
+## 8. Notes from the "Haven" pass
+
+The first Haven was a square of wooden buildings behind a fence. It had everything in it and nothing to remember. The second one starts from one idea: a village that lives with dragons should *be* one.
+
+- **She's the landmark, the wall and the roof.** An enormous dragon lay down here in a storm, put her wing over the people on the beach, and never got up. The hall is under her ribs, the forge in her mouth, the market under her wing. One shape gives every building a reason to be where it is.
+- **You find it out for yourself.** From the ground it's a hill with odd white trees. From high up it's a dragon. Nobody tells you before you've looked.
+- **Real people have done this.** Thule families on the Arctic coast built winter houses out of whale ribs and jaws, roofed with skins and turf. Norwegian stave churches carry dragon heads on their gables. Faroese villages sit round the notch where the boats come in. Haven borrows how those places work, not how they look.
+- **Three things you can see from anywhere.** The wing in its blankets, the pink lantern tree and the copper crown on its black rock, each in its own colour, so you always know which way you're facing.
+- **Nine homes, nine characters.** A bog, a snowy shoulder, a hot hearth, lightning rods, the top of a tree. Every one of them scores as a top home by the same rules as the ones players build, so it's also nine things to copy.
+- **It faces the sea.** The game looks for a coast first and turns the whole village so that the harbour opens on it. You're meant to arrive from the water.
+- **The generator has to pass its own checks.** Every home is good enough, no water runs out, every folk has floor to stand on, and there's nowhere dark enough for a monster.
+
+---
+
 ## Sources
 - [Designing Trico, The Last Guardian (Game Developer)](https://gamedeveloper.com/design/calling-trico-in-the-last-guardian)
 - [Flight in AER (Kotaku)](https://kotaku.com/aer-has-some-of-the-best-flight-in-video-games-1820667655)
@@ -151,3 +165,9 @@ The mod had a lot to do and no reason to do it in any order. This pass gave it a
 - [Ice and Fire issues (GitHub)](https://www.github.com/AlexModGuy/Ice_and_Fire/issues)
 - [Dragon Barrel Roll](https://www.curseforge.com/minecraft/mc-mods/dragon-barrel-roll)
 - [GeckoLib](https://geckolib.org/)
+- [Building a Thule whale bone house (Simon Fraser University)](https://www.sfu.ca/inuithousing/academic-journal-articles/authors--a-to-l/construction--use--and-abandonment-of-a-thule-whale-bone-house--.html)
+- [Thule winter houses (The Canadian Encyclopedia)](https://thecanadianencyclopedia.ca/en/article/thule-winter-house)
+- [Borgund stave church (Wikipedia)](https://www.wikipedia.com/wiki/Borgund_stavkirke)
+- [Gjógv (Wikipedia)](https://en.wikipedia.org/wiki/Gj%C3%B3gv)
+- [Faroese architecture (Visit Faroe Islands)](https://visitfaroeislands.com/en/see-do/activities/architecture)
+- [Landmarks that lead you, and Ghost of Tsushima (Game Developer)](https://gamedeveloper.com/design/a-taxonomy-of-weenies-the-landmarks-that-define-i-ghost-of-tsushima-i-)
