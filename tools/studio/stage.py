@@ -206,6 +206,7 @@ def model(name):
     return _geo[name]
 
 
+FLOCKS = []
 CAST = []                                                # everybody in the picture, in the order they came on, so a film can move them
 
 
@@ -408,18 +409,74 @@ def rider(d, who, turns=None, seat=0, lean=18, size=1.0):
     return person(who, {**SIT, **(turns or {})}, at=(0, -(d["seat_z"] + seat * 7.5) * k, d["seat_y"] * k + 0.06), parent=d, lean=lean, hips=True, size=size)
 
 
-def flock(csv, at=(0, 0, 0), heading=0, scale=1.0, through=0.6, keep=None):
-    """The Great Crossing, exactly as the mod draws it: corner lists written by the mod's own renderer."""
-    a = np.loadtxt(csv, delimiter=",").reshape(-1, 4, 6)
-    if keep is not None:
-        a = a[keep(a)]
-    c = a[:, 0, 5].astype(int)
-    col = np.stack([c >> 16 & 255, c >> 8 & 255, c & 255], 1) / 255
-    col = np.where(col <= 0.04045, col / 12.92, ((col + 0.055) / 1.055) ** 2.4)
-    uv = np.stack([a[..., 3], 1 - a[..., 4]], -1)
-    ob = quads("flock", to_b(a[..., :3]) * scale, uv, col=col, thin=(a[:, :, 3].min(1) > 0.5).astype(float), mat=skin("flock", pixels(os.path.join(TEX, "crossing.png")), through=through, tint=True))
-    place(ob, at, (heading, 0, 0))
-    return ob
+class Flock:
+    """
+    The Great Crossing: who flies where is read from a list written by the mod itself, and they move by the same rules (see
+    CrossingRenderer.one). Heading 0 goes along +y, like everybody else on this stage, and that's the end their noses are on.
+    """
+    PIXEL, _made = 1.75 / 16, {}
+
+    def __init__(self, csv, at=(0, 0, 0), heading=0, through=0.6, keep=None, shine=4.0):
+        import csv as C
+        self.at, self.heading, self.skins = np.array(at, float), heading, {}
+        rows = [{k: v if k in ("kind", "coat") else float(v) for k, v in r.items()} for r in C.DictReader(open(csv))]
+        for r in rows:
+            if keep is None or keep(r):
+                self.skins.setdefault((r["kind"], r["coat"]), []).append(r)
+        self.obs = {}
+        for (kind, coat), birds in self.skins.items():
+            S, uv, flags = self.model(kind)
+            n = len(birds)
+            u0, v0, u1, v1 = uv.T
+            U = np.stack([np.stack(c, -1) for c in ((u0, 1 - v0), (u1, 1 - v0), (u1, 1 - v1), (u0, 1 - v1))], 1)
+            f = os.path.join(TEX, f"dragon_{kind}{coat}")
+            self.obs[kind, coat] = quads(f"flock_{kind}{coat}", self.corners(kind, birds, 0), np.tile(U, (n, 1, 1)), thin=np.tile((flags & 2) / 2.0, n),
+                                         mat=skin(f"flock_{kind}{coat}", pixels(f + ".png"), pixels(f + "_glowmask.png"), shine, through))
+        self.fly(20)
+
+    @classmethod
+    def model(cls, kind):
+        if kind not in cls._made:
+            import gen_flock
+            geo, anims = model("dragon_" + kind)
+            glow = pixels(os.path.join(TEX, f"dragon_{kind}_glowmask.png"))
+            cls._made[kind] = gen_flock.baked(kind, files=(geo, {"animation.dragon." + k: v for k, v in anims.items()}, None, glow))[:3]
+        return cls._made[kind]
+
+    def corners(self, kind, birds, t):
+        S, _, _ = self.model(kind)
+        beats, out = len(S) - 1, []
+        for r in birds:
+            w = t * 0.011 + r["phase"] * math.tau
+            side, up, ahead = r["side"] + math.sin(w * 1.3 + 1) * 1.2, r["up"] + math.sin(w * 1.7 + 2) * 1.2, r["ahead"] + math.sin(w) * 1.6
+            turn, bank, climb = -math.cos(w * 1.3 + 1) * 0.08, -math.cos(w * 1.3 + 1) * 0.2, math.cos(w * 1.7 + 2) * 0.07
+            g = min(1, max(0, math.sin(t * 0.02 + r["rest"]) * 2.2 - 0.9))
+            g = g * g * (3 - 2 * g)
+            m = ((t * r["rate"] + r["phase"]) % 1) * beats
+            i, k = min(int(m), beats - 1), m - min(int(m), beats - 1)
+            p = (S[i] * (1 - k) + S[(i + 1) % beats] * k) * (1 - g) + S[beats] * g
+            cb, sb, cp, sp, ct, st = math.cos(bank), math.sin(bank), math.cos(climb), math.sin(climb), math.cos(turn), math.sin(turn)
+            # right, up, ahead: banked, then tipped up, then turned
+            R = np.array([[ct, 0, -st], [0, 1, 0], [st, 0, ct]]) @ np.array([[1, 0, 0], [0, cp, sp], [0, -sp, cp]]) @ np.array([[cb, -sb, 0], [sb, cb, 0], [0, 0, 1]])
+            q = p @ R.T * (self.PIXEL * SPECIES[kind][0] * r["size"])
+            o = q[:, 0] + (side, up, ahead)
+            out.append(np.stack([o, o + q[:, 1], o + q[:, 1] + q[:, 2], o + q[:, 2]], 1))
+        return np.concatenate(out)[..., (0, 2, 1)]
+
+    def fly(self, t, on=0):
+        """t: ticks. on: how far they have come, the way their noses point; there's no other way for them to go."""
+        h = math.radians(self.heading)
+        at = self.at + np.array([-math.sin(h), math.cos(h), 0]) * on
+        for (kind, coat), birds in self.skins.items():
+            reshape(self.obs[kind, coat], self.corners(kind, birds, t))
+            place(self.obs[kind, coat], at, (self.heading, 0, 0))
+        return self
+
+
+def flock(csv, **kw):
+    f = Flock(csv, **kw)
+    FLOCKS.append(f)
+    return f
 
 
 # ------------------------------------------------------------------ made of blocks
@@ -510,6 +567,7 @@ def reset():
     _px.clear()
     _block.clear()
     CAST.clear()
+    FLOCKS.clear()
 
 
 def sun_dir(az, el):

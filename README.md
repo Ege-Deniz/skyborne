@@ -56,7 +56,7 @@ Carry a **Dragon Codex** (book, gold ingot, feather) and every species you get n
 ## You can't do it wrong
 
 <p align="center">
-  <img src="docs/site/img/crossing.jpg" alt="Hundreds of dragons crossing the sky at sunrise with one rider among them" width="100%">
+  <img src="docs/site/img/crossing.jpg" alt="A sea dragon and two people on a hilltop at sunrise, watching families of dragons cross the sky" width="100%">
 </p>
 
 The flying is built for feel, not realism. The dragon looks where you look, on a spring that never overshoots. You can't stall, and cruising is free. Dive, and the speed carries through the pull-out, so a long swoop low over the water feels as big as it looks. Touch the ground too fast and you bounce back up and keep going.
@@ -139,7 +139,7 @@ It only goes where nobody has lived and nothing else stands, and a setting keeps
 
 **Above the clouds** there are islands: gardens with waterfalls, a giant blossom tree, a ruined watchtower whose riders left their journals, nests nobody has found. You need a dragon to reach them. On some clear nights the stars come down, and you can catch one.
 
-**Mornings when they all go over.** Once in a while the birds stop, and you hear wings. Hundreds of them, crossing the whole sky at once. You can fly up and go with them.
+**Mornings when they all go over.** Once in a while the birds stop, and you hear wings. Every kind there is, family after family, right across the sky. You can fly up and go with them.
 
 **The Elder** is about sixty blocks long, with a small wood growing on its back, and it's old enough not to mind you. You'll hear it before you see it. Fly beside it for a while and see what happens.
 
@@ -234,6 +234,7 @@ src/main/java/dev/skyborne/
   config/      settings (griefing is off by default)
 tools/
   gen_dragons.py, dragonkit.py, rig.py     all nine dragons: body, skin, glow and personality
+  gen_flock.py                             the same nine, light enough for a whole sky of them (run it after gen_dragons.py)
   gen_giants.py, gen_people.py, coats.py   the Elder and the Bound One, the people, the coats
   gen_*_assets.py, gen_progression.py      blocks, items, recipes, loot, text and advancements
   gen_sounds.py                            every sound and piece of music, from scratch

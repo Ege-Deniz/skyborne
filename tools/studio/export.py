@@ -88,20 +88,23 @@ def main():
     save(wordmark(14, ("Skyborne Dragons",)), KIT / "wordmark-one-line.png")
     save(wordmark(14, face=(36, 24, 66), edge=(180, 160, 214)), KIT / "wordmark-dark.png")
 
+    # the name goes where the sky is open, never over somebody's face
     key = load("key")
     if key is not None:
-        a = fill(key, 1280, 640, .5, .55)
-        save(put(a, wordmark(9), 72, 640 - 72 - wordmark(9).height), WEB / "social.jpg", 88)
-        a = fill(key, 2560, 1280, .5, .6)
-        save(put(a, wordmark(16), 140, 1280 - 140 - wordmark(16).height), KIT / "header.jpg", 86)
-        a = fill(key, 1500, 500, .5, .55)
-        save(put(a, wordmark(8), 560, 250 - wordmark(8).height // 2), KIT / "banner-x.jpg", 88)
+        m = wordmark(9)
+        a = fill(key, 1280, 640, .5, .3)
+        save(put(a, m, 1280 - 72 - m.width, 216), WEB / "social.jpg", 88)
+        m = wordmark(18)
+        a = fill(key, 2560, 1280, .5, .3)
+        save(put(a, m, 2560 - 144 - m.width, 432), KIT / "header.jpg", 86)
+        m = wordmark(8)
+        a = fill(key, 1500, 500, .5, .25)
+        save(put(a, m, 1500 - 84 - m.width, 236), KIT / "banner-x.jpg", 88)
     crossing = load("crossing")
     if crossing is not None:
-        m = wordmark(14, ("Skyborne Dragons",))
-        # YouTube only promises the middle 1546x423 on every screen
+        # YouTube only promises the middle 1546x423 on every screen: 507 to 2053 across, 508 to 931 down
         a = crossing.copy()
-        save(put(a, m, (2560 - m.width) // 2, 720 - m.height // 2), KIT / "banner-youtube.jpg", 86)
+        save(put(a, wordmark(7, ("Skyborne Dragons",)), 590, 752), KIT / "banner-youtube.jpg", 86)
 
 
 if __name__ == "__main__":

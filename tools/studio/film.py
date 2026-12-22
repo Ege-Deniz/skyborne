@@ -171,6 +171,7 @@ def key():
             tweak={"head": (4, 20 - 14 * ease(t, 2.4, 3.6), 0)})
         act(who("folk_isla"), turns={"head": (0, 22 + 24 * ease(t, 2.4, 3.6), 0)}, lean=24 - 8 * ease(t, 2.0, 3.0))
         shift(lit, s)
+        stage.FLOCKS[0].fly(20 + t * 20, on=14.4 * t)
         k = ease(t, 0, 5)
         camera(s * np.array([1, 1, 0.6]) + mix((0.2, -13.0, 4.6), (3.4, -10.4, 2.4), k), s * np.array([1, 1, 0.8]) + mix((1.8, 0, 1.6), (0.6, 0, 1.7), k), lens=25)
     return step, kw
@@ -290,16 +291,14 @@ def shelter():
 def crossing():
     """All of them."""
     kw = S.crossing(None)
-    birds = named("flock")[0]
-    b0 = np.array(birds.matrix_world.translation)
 
     def step(t):
         alive(t)
-        birds.matrix_world.translation = Vector(b0 + ahead((30, 0, 0)) * 9 * (t - 2))
+        stage.FLOCKS[0].fly(20 + t * 20, on=14.4 * (t - 2))
         act(who("tidewyrm"), tweak={"head": (-8 - 8 * ease(t, 0.8, 2.2), 6 * math.sin(t * 0.9), 0)})
         act(who("folk_pip"), turns={"arm_r": (-150 + 12 * math.sin(t * 8), 0, 14)})
         k = ease(t, 0, 4)
-        camera(mix((-9.0, -8.4, 0.7), (-8.0, -6.0, 0.6), k), mix((-4.6, 12, 6.6), (-2.6, 12, 11.0), k), lens=20)
+        camera(mix((-9.0, -8.4, 0.7), (-8.0, -6.0, 0.6), k), mix((-4.6, 12, 7.0), (-2.6, 12, 9.6), k), lens=20)
     return step, kw
 
 

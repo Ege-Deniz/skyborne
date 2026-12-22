@@ -149,24 +149,4 @@ write_json(os.path.join(DATA, "skyborne", "recipe", "flower_garland.json"), {
     "type": "minecraft:crafting_shaped", "category": "misc", "key": {"F": "#minecraft:small_flowers", "S": "minecraft:string"},
     "pattern": ["FFF", "FSF", "FFF"], "result": {"id": "skyborne:flower_garland", "count": 1}})
 
-# ------------------------------------------------------------------ hide on the left (back over belly), a wing on the right
-W, H = 128, 64
-sky = [[(0, 0, 0, 0)] * W for _ in range(H)]
-for y in range(H):
-    for x in range(W // 2):
-        belly = y >= H // 2
-        k = (1.32 if belly else 0.92) * (0.9 if (x + (y // 4) * 3) % 6 == 0 or y % 4 == 0 else 1.0) * r.uniform(0.95, 1.05)
-        sky[y][x] = tone((178, 178, 178), k)
-BONES = [0.02, 0.27, 0.50, 0.74, 0.99]                                         # where the fingers run
-for y in range(H):
-    for x in range(W // 2, W):
-        u, v = (x - W // 2) / (W // 2 - 1), y / (H - 1)
-        i = max(k for k in range(len(BONES)) if BONES[k] <= max(u, 0.02))
-        lo, hi = BONES[i], BONES[min(i + 1, len(BONES) - 1)]
-        m = 0 if hi == lo else (u - lo) / (hi - lo)
-        if v > 1 - 0.30 * max(0.0, math.sin(math.pi * m)) ** 0.8:                         # scallops between them
-            continue
-        finger = min(abs(u - b) for b in BONES) < 0.012 or v < 0.07
-        sky[y][x] = tone((120, 120, 120) if finger else (214, 214, 214), (1.04 - 0.30 * v) * r.uniform(0.97, 1.03))
-write_png("entity/crossing", sky)
-print("goat run and crossing assets written")
+print("goat run assets written")

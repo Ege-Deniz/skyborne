@@ -34,7 +34,7 @@ def key(o):
     cloud_sea(110, 110, 13, 2.8, 11, cover=0.5, at=(10, 128, -30), mat=cloud_mat(0.5, "#fff4ee", forward=0.4), near=lambda x, y: -0.25 * np.exp(-((x - 52) ** 2 + y ** 2) / 700))
     d = dragon("nightglide", [("glide", 0.3, 1.0)], at=(-1.2, 0, 0), turn=(-24, 9, 20), tweak={"head": (4, 20, 0), "neck": (0, 8, 0)}, through=0.85)
     rider(d, "folk_isla", {"head": (0, 22, 0)}, lean=24)
-    flock(FLOCK, at=(70, 235, 30), heading=205, scale=0.9, through=0.8)
+    flock(FLOCK, at=(16, 138, 15), heading=-66, through=0.8, keep=lambda b: b["side"] < 45)
     panel((-9, -16, 9), (0, 0, 0), "#a9b8ff", 1500, 10)
     camera((1.0, -11.5, 3.7), (1.6, 0, 2.2), lens=25, focus=(-1, 0, 1), fstop=11)
     return dict(bloom=0.5, exposure=0.15)
@@ -134,13 +134,13 @@ def crossing(o):
     for x, y in ((14, 14), (20, 24), (-24, 20), (-30, 34), (26, 40), (9, 44), (-14, 46), (34, 22), (-38, 24), (30, 56), (-22, 60)):
         spruce(t, x, y, g(x, y), int(r.integers(8, 14)), r)
     t.build()
-    d = dragon("tidewyrm", [("idle", 1.0, 1)], at=(-6, 9, g(-6, 9)), turn=(-14, 0, 0), tweak={"neck": (-16, 0, 0), "neck2": (-12, 0, 0), "head": (-8, 0, 0)})
+    d = dragon("tidewyrm", [("idle", 1.0, 1)], at=(-3.7, 9.6, g(-3.7, 9.6)), turn=(-62, 0, 0), tweak={"neck": (-16, 0, 0), "neck2": (-12, 0, 0), "head": (-8, 0, 0)})
     person("folk_maren", {"head": (-34, 0, 0), "arm_r": (-128, 0, 10)}, at=(-10.2, 9.4, g(-10.2, 9.4)), heading=-10)
     person("folk_pip", {"head": (-30, 0, 0), "arm_r": (-150, 0, 14)}, at=(-11.6, 9.0, g(-11.6, 9)), heading=-6, size=0.72)
-    flock(FLOCK, at=(4, 76, 46), heading=30, scale=1.12, through=0.85)
+    flock(FLOCK, at=(50, 64, 31), heading=-101, through=0.8, keep=lambda b: b["side"] < 40)
     panel((-6, -8, 8), (-7, 9, 0), "#b8c0ff", 900, 8)
     cloud_sea(90, 50, 8, 5, 17, cover=0.42, at=(0, 230, -20), mat=cloud_mat(0.3, "#ffeee6"))
-    camera((-8.6, -7.0, 0.6), (-3.8, 12, 8.6), lens=20)
+    camera((-8.6, -7.0, 0.6), (-3.8, 12, 7.9), lens=20)
     return dict(bloom=0.5, exposure=0.15)
 
 

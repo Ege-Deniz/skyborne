@@ -165,6 +165,12 @@ for n in ("trapper_0", "trapper_1", "trapper_2", "trapper_captain"):
 for sp in species:
     for part in ("tack", "cloth", "bags", "ropes"):
         exists("textures/entity", f"skyborne:dragon_{sp}_{part}", ".png", JAVA)
+for sp in species:                                       # the light ones that cross the sky (tools/gen_flock.py)
+    f = os.path.join(RES, "assets", "skyborne", "flock", sp + ".bin")
+    raw = open(f, "rb").read() if os.path.exists(f) else b"\0" * 4
+    sides, moments = int.from_bytes(raw[:2], "big"), int.from_bytes(raw[2:4], "big")
+    if not sides or len(raw) != 4 + sides * (17 + moments * 18):
+        bad.append(f"flock: {sp} is missing or cut short, run tools/gen_flock.py")
 for model in [f"dragon_{sp}" for sp in species] + ["dragon_elder", "tyrant", "sky_gate"]:
     exists("geckolib/models/entity", f"skyborne:{model}", ".geo.json", JAVA)
     exists("geckolib/animations/entity", f"skyborne:{model}", ".animation.json", JAVA)

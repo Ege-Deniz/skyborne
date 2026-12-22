@@ -37,7 +37,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Great Crossing. Some mornings they all go over at once: every kind there is, hundreds of them, and nobody in Haven knows
+ * The Great Crossing. Some mornings they all go over at once: every kind there is, family after family, and nobody in Haven knows
  * where from or where to. This is the middle of it. Nearly all of the flock is only drawn (see CrossingRenderer), and opens
  * around you as you fly through; a handful in the middle are as real as yours.
  *
@@ -52,7 +52,7 @@ public class CrossingEntity extends Entity {
     private static final int LIFETIME = 20 * 60 * 5, KEPT_COMPANY = 20 * 14;
     private static final EntityDataAccessor<Integer> DATA_SEED = SynchedEntityData.defineId(CrossingEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_LEAVING = SynchedEntityData.defineId(CrossingEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final double[][] SLOTS = {{4, 7, 2}, {-3, -8, 4}, {13, -5, -3}, {-12, 3, -4}, {-18, 12, 1}, {20, 9, 5}, {-24, -10, -2}};
+    private static final double[][] SLOTS = Places.REAL;
 
     private final Map<UUID, Integer> company = new HashMap<>();
     private final Set<UUID> known = new HashSet<>(), knows = new HashSet<>();
@@ -133,6 +133,19 @@ public class CrossingEntity extends Entity {
     public Vec3 at(double ahead, double side, double up) {
         Vec3 f = Vec3.directionFromRotation(0, this.getYRot());
         return this.position().add(f.x * ahead - f.z * side, up, f.z * ahead + f.x * side);
+    }
+
+    /** Which places belong to somebody real. The rest of the flock is only drawn, and keeps clear of them. */
+    public static final class Places {
+        private static final double[][] REAL = {{4, 9, 2}, {-3, -11, 5}, {15, -7, -5}, {-14, 3, -6}, {-21, 17, 2}, {22, 12, 7}, {-27, -13, -3}};
+
+        /** Ahead of the middle, to the right, above it, and how many blocks it needs around it. */
+        public static double[][] taken() {
+            double[][] all = new double[REAL.length + 1][];
+            for (int i = 0; i < REAL.length; i++) all[i] = new double[] {REAL[i][0], REAL[i][1], REAL[i][2], 9};
+            all[REAL.length] = new double[] {FRONT, 0, 2, 16};
+            return all;
+        }
     }
 
     /** One of the real ones, keeping its place in the flock, unless it has something better to do. */

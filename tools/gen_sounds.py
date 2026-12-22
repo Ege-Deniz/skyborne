@@ -1112,7 +1112,7 @@ def main():
     event("tyrant.inhale", ["tyrant/inhale"], "It breathes in")
     event("tyrant.breathe", ["tyrant/breathe"], "Something huge breathes")
     event("tyrant.song", ["tyrant/song"], "The big one sings")
-    event("ambient.crossing", ["ambient/crossing"], "Hundreds of dragons pass over")
+    event("ambient.crossing", ["ambient/crossing"], "A great many dragons pass over")
     event("ambient.hollow", ["ambient/hollow"])
     event("ambient.hollow_far", [f"ambient/far{i}" for i in range(1, 5)])
     event("ball.bounce", [f"item/ball{i}" for i in (1, 2, 3)], "Ball bounces")
