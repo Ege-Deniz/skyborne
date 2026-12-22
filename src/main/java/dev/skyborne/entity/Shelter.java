@@ -46,6 +46,10 @@ public final class Shelter {
     private static final List<String> DREAMS = List.of("met_snare", "storm", "isle", "treasure", "leap", "star", "flutter", "grown", "caught_unasked", "fetch", "lanterns", "on_head");
     private static final Map<UUID, Shelter> SLEEPERS = new HashMap<>();
 
+    public static void forget() {
+        SLEEPERS.clear();
+    }
+
     private final DragonEntity d;
     private @Nullable Player guest;
     private Vec3 lastAt = Vec3.ZERO;

@@ -74,7 +74,7 @@ public class BallEntity extends ThrowableItemProjectile {
 
     @Override
     protected boolean canHitEntity(Entity target) {
-        // not back into whoever just threw it, and not into anybody it has already bounced off
+        // not back into whoever has only just thrown it
         return super.canHitEntity(target) && (target != this.getOwner() || this.tickCount > 12) && !(target instanceof DragonEntity d && d.isCarried());
     }
 

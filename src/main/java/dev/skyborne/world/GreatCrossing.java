@@ -32,6 +32,10 @@ public final class GreatCrossing {
 
     private GreatCrossing() {}
 
+    static void forget() {
+        lastDay = -1;
+    }
+
     @SubscribeEvent
     static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD || level.getGameTime() % 100 != 0) return;

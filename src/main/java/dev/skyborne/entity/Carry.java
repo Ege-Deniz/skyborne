@@ -39,6 +39,10 @@ public final class Carry {
 
     private Carry() {}
 
+    public static void forget() {
+        HELD.clear();
+    }
+
     /** Server: the claw key, with your own two feet on the ground. */
     public static void press(ServerPlayer p, ServerLevel level) {
         DragonEntity had = held(p);

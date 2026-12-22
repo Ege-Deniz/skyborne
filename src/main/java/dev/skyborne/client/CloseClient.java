@@ -83,7 +83,8 @@ public final class CloseClient {
         ROOFS.clear();
         HELD.clear();
         if (me == null || mc.level == null) {
-            asleep = circling = under = false;
+            if (circling) stopCircling(mc);
+            asleep = under = false;
             dark = darkO = ease = easeO = 0;
             dream = null;
             return;

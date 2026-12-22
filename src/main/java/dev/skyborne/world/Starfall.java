@@ -31,6 +31,11 @@ public final class Starfall {
     /** Set by the test command: starfall until this game time, whatever the night. */
     private static long forcedUntil = -1;
 
+    static void forget() {
+        TOLD.clear();
+        toldOn = forcedUntil = -1;
+    }
+
     private Starfall() {}
 
     public static boolean isStarfallNight(ServerLevel level) {

@@ -35,6 +35,10 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 @EventBusSubscriber(modid = Skyborne.MODID)
 public final class WildFlock {
     private static final List<WildFlock> ACTIVE = new ArrayList<>();
+
+    public static void forget() {
+        ACTIVE.clear();
+    }
     private static final int CIRCLE_TICKS = 3600, DEPART_TICKS = 900;
     private static final int COMPANY_NEEDED = 300; // 15 seconds of flying together
 

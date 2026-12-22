@@ -25,6 +25,11 @@ public final class ElderSightings {
     private static long restUntil;
     private static @Nullable ElderEntity current;
 
+    static void forget() {
+        restUntil = 0;
+        current = null;
+    }
+
     private ElderSightings() {}
 
     @SubscribeEvent

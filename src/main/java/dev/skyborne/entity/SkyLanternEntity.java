@@ -43,6 +43,10 @@ public class SkyLanternEntity extends Entity {
     private @Nullable UUID from;
     private @Nullable UUID lastPast;
 
+    public static void forget() {
+        THROUGH.clear();
+    }
+
     public SkyLanternEntity(EntityType<? extends SkyLanternEntity> type, Level level) {
         super(type, level);
     }

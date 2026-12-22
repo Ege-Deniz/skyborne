@@ -38,14 +38,25 @@ public final class LanternNight {
     private static final int[] PAPER = {SkyLanternEntity.AMBER, SkyLanternEntity.AMBER, 0xFFC46B, 0xFF9A4D, 0xFFD98A, 0xFF8C6B, 0xF7A8C4, 0x9FD8FF};
 
     private static @Nullable BlockPos square;
-    private static int left, spoken;
+    private static int left, spoken, alone;
     private static long next, lastNight = -1;
 
     private LanternNight() {}
 
     /** Lanterns are going up, and you're there. */
     public static boolean isOn(ServerLevel level, Vec3 at) {
-        return square != null && level.dimension() == Level.OVERWORLD && square.closerToCenterThan(at, AROUND + 24);
+        return square != null && level.dimension() == Level.OVERWORLD && near(at);
+    }
+
+    /** Over the village counts, however high: the whole point is to go up there with them. */
+    private static boolean near(Vec3 at) {
+        return square != null && Vec3.atCenterOf(square).subtract(at).horizontalDistance() < AROUND + 24;
+    }
+
+    /** That world is closed. The next one has its own nights. */
+    static void forget() {
+        square = null;
+        lastNight = -1;
     }
 
     private static List<HavenFolkEntity> folk(ServerLevel level, Vec3 at) {
@@ -64,7 +75,7 @@ public final class LanternNight {
         }
         square = BlockPos.containing(x, y, z);
         left = MANY;
-        spoken = 0;
+        spoken = alone = 0;
         next = level.getGameTime() + 60;
         return true;
     }
@@ -92,11 +103,16 @@ public final class LanternNight {
         RandomSource r = level.getRandom();
         Vec3 mid = Vec3.atCenterOf(square);
         List<HavenFolkEntity> folk = folk(level, mid);
-        List<ServerPlayer> here = level.players().stream().filter(p -> square.closerToCenterThan(p.position(), AROUND + 24)).toList();
+        List<ServerPlayer> here = level.players().stream().filter(p -> near(p.position())).toList();
+        if (left > 0 && here.isEmpty() && ++alone <= 24) { // you've gone for a flight. They'll wait a couple of minutes
+            next = level.getGameTime() + 100;
+            return;
+        }
         if (folk.isEmpty() || here.isEmpty() || left <= 0) {
             square = null;
             return;
         }
+        alone = 0;
         next = level.getGameTime() + 34 + r.nextInt(60);
         // a few words, a good while apart
         int want = left > MANY - 1 ? 1 : left < MANY - 7 && spoken == 1 ? 2 : left < MANY - 18 && spoken == 2 ? 3 : left < MANY - 32 && spoken == 3 ? 4 : spoken;
