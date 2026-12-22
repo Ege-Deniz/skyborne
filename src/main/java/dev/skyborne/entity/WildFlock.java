@@ -25,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Wild dragons on the move. Now and then a flock of one species appears in the distance, circling slowly in a loose
@@ -137,6 +138,18 @@ public final class WildFlock {
                 this.level.playSound(null, curious.getX(), curious.getY(), curious.getZ(), curious.callSound(), SoundSource.NEUTRAL, 1.4F, 1.1F);
             }
         }
+    }
+
+    /** The middle of the nearest flock that isn't leaving yet, if there is one this close. */
+    public static @Nullable Vec3 near(ServerLevel level, Vec3 to, double within) {
+        Vec3 best = null;
+        for (WildFlock f : ACTIVE) {
+            double d = f.anchor.distanceTo(to);
+            if (f.level != level || f.age > CIRCLE_TICKS - 500 || d > within) continue;
+            within = d;
+            best = f.anchor;
+        }
+        return best;
     }
 
     private static void maybeSpawn(ServerLevel level) {

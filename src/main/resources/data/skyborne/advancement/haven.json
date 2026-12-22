@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:first_flight",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:bell"
+    },
+    "title": {
+      "translate": "advancements.skyborne.haven.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.haven.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

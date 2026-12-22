@@ -80,6 +80,10 @@ public class RoostBlock extends BaseEntityBlock {
             return;
         }
         DragonEntity previous = roost.findDragon(level);
+        if (previous != null && previous.getKeeper() != null) { // there are empty ones, and they were swept this morning
+            player.sendOverlayMessage(Component.translatable("kept.skyborne.bed", previous.getDisplayName()).withStyle(ChatFormatting.GRAY));
+            return;
+        }
         if (previous != null && previous != dragon) previous.clearDragonHome();
         roost.setDragon(dragon.getUUID());
         dragon.setDragonHome(pos, roost.rescan().tier());

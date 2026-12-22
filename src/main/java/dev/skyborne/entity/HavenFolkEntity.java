@@ -136,6 +136,13 @@ public class HavenFolkEntity extends PathfinderMob {
         if (this.wave > 380 && this.tickCount % 9 == 0) this.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT);
     }
 
+    /** Somebody new, coming in. */
+    public void waveAt(Player p, boolean flying) {
+        this.getLookControl().setLookAt(p, 40F, 80F);
+        this.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT);
+        this.wave = flying ? 480 : 420; // and goes on doing it for a while
+    }
+
     // ================================================================ out and about
 
     public RideTalk ride() {
@@ -233,6 +240,8 @@ public class HavenFolkEntity extends PathfinderMob {
                     this.give(p, new ItemStack(ModItems.DRAGON_CODEX.get()));
                     return Component.translatable(me + "codex");
                 }
+                if (stage >= 1 && !level.getEntitiesOfClass(DragonEntity.class, this.getBoundingBox().inflate(60), d -> d.getKeeper() != null).isEmpty()
+                        && Journey.once(p, "maren_stable")) return Component.translatable(me + "stable");
                 if (stage == 4 && HollowRealm.KEY == level.dimension()) return Component.translatable(me + "4.0");
             }
         }

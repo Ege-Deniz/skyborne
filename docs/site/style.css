@@ -63,7 +63,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .more { padding: clamp(64px, 9vw, 130px) max(var(--pad), 130px) clamp(64px, 9vw, 130px) var(--pad); position: relative; } .more.noon { background: #1a68ae; } .more.late { background: #6b3f2a; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 4vw, 64px); margin: 20px 0 clamp(48px, 6vw, 90px); } .pair img { width: 100%; height: auto; clip-path: var(--notch); margin-bottom: 22px; } .pair p { max-width: 30em; }
-.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(28px, 4vw, 64px); } .cols p { max-width: 24em; } .late h2 { max-width: 12em; }
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(28px, 4vw, 64px); } .cols p { max-width: 24em; } .cols.four { grid-template-columns: 1fr 1fr; } .cols.four p { max-width: 30em; } .late h2 { max-width: 12em; }
 details { border-top: 4px solid rgb(255 255 255 / .28); } .more details { margin-top: 56px; } summary { cursor: pointer; font-weight: 700; padding: 18px 0; list-style-position: outside; } details[open] > p { padding-bottom: 24px; max-width: 38em; }
 table { border-collapse: collapse; width: 100%; max-width: 56em; margin-bottom: 20px; } th, td { text-align: left; padding: 9px 18px 9px 0; vertical-align: top; } tbody th { white-space: nowrap; font-weight: 800; }
 
@@ -93,7 +93,7 @@ footer { background: #0d0d12; padding: 70px var(--pad) 60px; } footer p { max-wi
   .hello { bottom: 92px; }
   .scene, .scene > img { min-height: 0; } .scene > img { height: auto; aspect-ratio: 4 / 3.4; } .scene { min-height: 0; } .say, .say.dark { grid-area: 2 / 1; margin: 28px var(--pad) 72px; color: var(--cloud); text-shadow: none; justify-self: start; }
   #noise { --bg: #5a619c; } #home { --bg: #35648a; } #flying { --bg: #1a68ae; }
-  .cols, .pair, ol { grid-template-columns: 1fr; } .more { padding-right: var(--pad); }
+  .cols, .cols.four, .pair, ol { grid-template-columns: 1fr; } .more { padding-right: var(--pad); }
   #dragons { height: auto; display: flex; flex-direction: column; } #dragon { position: relative; inset: auto; height: 64svh; order: 2; } .cast::before { display: none; } .cast { position: relative; translate: none; top: 0; left: 0; order: 1; padding: 64px 0 18px; background: #131a4a; width: 100%; } #flying::before, #home::before, #haven::before, #lights::before { display: none; } .cast h2 { padding: 0 var(--pad); margin-bottom: .3em; } .names { flex-direction: row; gap: 26px; overflow-x: auto; padding: 4px var(--pad) 10px; scrollbar-width: none; } .names button { font-size: 24px; } .names [aria-selected=true] { translate: 0; color: var(--lamp); } .names [aria-selected=true]::before { display: none; }
   .about { position: static; width: 100%; order: 3; clip-path: none; background: #131a4a; padding: 28px var(--pad) 72px; }
 }

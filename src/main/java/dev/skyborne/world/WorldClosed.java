@@ -27,5 +27,7 @@ public final class WorldClosed {
         GreatCrossing.forget();
         Starfall.forget();
         ElderSightings.forget();
+        HavenSite.forget();
+        Somewhere.forget();
     }
 }

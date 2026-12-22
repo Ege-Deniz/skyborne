@@ -59,12 +59,26 @@ final class Rival implements DragonEntity.Pilot {
                 found.setGuest();
             }
         }
-        DragonEntity d = found == null ? null : ModEntities.DRAGON.get().create(level, EntitySpawnReason.EVENT);
+        // and so is their dragon, if this is where it lives
+        DragonEntity own = null;
+        if (!guest) {
+            for (DragonEntity o : level.getEntitiesOfClass(DragonEntity.class, new net.minecraft.world.phys.AABB(gold).inflate(80),
+                    o -> o.isAlive() && o.getKeeper() == WHO[team] && o.getPilot() == null)) own = o;
+        }
+        DragonEntity d = found == null ? null : own != null ? own : ModEntities.DRAGON.get().create(level, EntitySpawnReason.EVENT);
         this.dragon = d;
         this.folk = found;
         this.board = found == null || guest ? Vec3.atCenterOf(gold) : found.position();
         if (d == null) {
             this.done = true;
+            return;
+        }
+        if (own != null) {
+            d.rouse();
+            d.setCloth(GoatRun.COLORS[team]);
+            d.setPilot(this);
+            d.setServerFlight(true, FlightPose.CLIMB);
+            d.setDeltaMovement(0, 0.9, 0);
             return;
         }
         RandomSource r = level.getRandom();

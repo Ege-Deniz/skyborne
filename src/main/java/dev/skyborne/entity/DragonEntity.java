@@ -228,6 +228,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     /** Somebody else is deciding where it flies: a rider from Haven in a goat run, or the crossing it belongs to. */
     private @Nullable Pilot pilot;
     private boolean visitor;
+    /** One of Haven's: who it flies with. It belongs to nobody, and neither do they. */
+    private HavenFolkEntity.@Nullable Who keeper;
     private final HomeWork homeWork = new HomeWork(this);
     private final Shelter shelter = new Shelter(this);
     private final Fetch fetch = new Fetch(this);
@@ -337,6 +339,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         output.putInt("Ropes", this.getRopes());
         output.putBoolean("OldFriend", this.oldFriend);
         output.putBoolean("Visitor", this.visitor);
+        if (this.keeper != null) output.putString("Keeper", this.keeper.id);
         this.story.save(output);
         output.storeNullable("NestPos", BlockPos.CODEC, this.nestPos);
         output.storeNullable("HomePos", BlockPos.CODEC, this.homePos);
@@ -376,6 +379,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.entityData.set(DATA_ROPES, (byte) input.getIntOr("Ropes", 0));
         this.oldFriend = input.getBooleanOr("OldFriend", false);
         this.visitor = input.getBooleanOr("Visitor", false);
+        String with = input.getStringOr("Keeper", "");
+        for (HavenFolkEntity.Who who : HavenFolkEntity.Who.values()) if (who.id.equals(with)) this.keeper = who;
         this.story.load(input);
         this.updateGrowth();
         this.nestPos = input.read("NestPos", BlockPos.CODEC).orElse(null);
@@ -769,6 +774,74 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.setPersistenceRequired();
     }
 
+    /** Lives at Haven, and flies with one of the people there. Can't be hurt, ridden, bred or taken away. It can be patted. */
+    public HavenFolkEntity.@Nullable Who getKeeper() {
+        return this.keeper;
+    }
+
+    public void setKeeper(HavenFolkEntity.Who who) {
+        this.keeper = who;
+        this.setTame(true, false);
+        this.setTrust(TRUST_MAX);
+        this.setPersistenceRequired();
+    }
+
+    /** Server: stand and look that way, then at them, then that way again. */
+    public void gazeAt(Vec3 far, Player who) {
+        this.gaze = far;
+        this.gazeWith = who;
+        this.gazeTicks = 170;
+        this.getNavigation().stop();
+    }
+
+    private void tickGaze() {
+        if (this.gazeTicks <= 0) return;
+        this.gazeTicks--;
+        if (this.isVehicle() || this.isFlyingNow() || this.isInSittingPose() || !this.gazeWith.isAlive()) this.gazeTicks = 0;
+        boolean back = this.gazeTicks > 60 && this.gazeTicks < 105;
+        Vec3 at = back ? this.gazeWith.getEyePosition() : this.gaze;
+        this.getNavigation().stop();
+        this.getLookControl().setLookAt(at.x, at.y, at.z, 12F, 40F);
+        if (!back) this.setYRot(Mth.approachDegrees(this.getYRot(), (float) Math.toDegrees(Math.atan2(this.getX() - at.x, at.z - this.getZ())), 3F));
+        if (this.gazeTicks == 150) this.playSound(this.callSound(), 0.8F, this.getVoicePitch() * 1.1F);
+    }
+
+    private Vec3 gaze = Vec3.ZERO;
+    private Player gazeWith;
+    private int gazeTicks;
+
+    /** Server: somebody has jumped on and wants to go. */
+    public void rouse() {
+        this.sleepingAtHome = false;
+        this.setOrderedToSit(false);
+        this.setInSittingPose(false);
+        this.mode = Mode.NONE;
+    }
+
+    /** It leans into your hand, or eats what's in it, and that's all it is: a nice animal that isn't yours. */
+    private void patted(ServerLevel level, Player player, ItemStack stack) {
+        if (this.patRest > level.getGameTime() && level.getGameTime() - this.patRest > -40) return;
+        this.patRest = level.getGameTime() + 24;
+        this.getLookControl().setLookAt(player, 40F, 40F);
+        boolean fed = this.isFood(stack);
+        if (fed) {
+            stack.consume(1, player);
+            this.playSound(SoundEvents.GENERIC_EAT.value(), 0.8F, 0.8F);
+        }
+        if (this.isAsleep()) this.playSound(SoundEvents.HORSE_BREATHE, 0.8F, 0.6F);
+        else this.act("nuzzle");
+        level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.getBbHeight() * 0.9, this.getZ(), fed ? 3 : 1, 0.4, 0.2, 0.4, 0);
+        player.sendOverlayMessage(Component.translatable("kept.skyborne." + this.keeper.id + "." + (this.isAsleep() ? "asleep" : fed ? "fed" : String.valueOf(this.random.nextInt(2))),
+                this.getDisplayName()).withStyle(ChatFormatting.GRAY));
+    }
+
+    private long patRest;
+
+    @Override
+    public boolean canBeLeashed() {
+        return this.keeper == null && super.canBeLeashed();
+    }
+
     /** Server: off it goes, that way, until nobody can see it. */
     public void leave(float yaw) {
         this.leavingTicks = 20 * 40 - 56;
@@ -1105,6 +1178,11 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         Claws.tick(this, level);
         if (this.visitor) this.tickVisitor(level);
+        else if (this.keeper != null && this.pilot != null && !this.pilot.active()) { // the goats are in: back to bed
+            this.pilot = null;
+            for (Entity p : List.copyOf(this.getPassengers())) p.stopRiding();
+            if (this.homePos != null) this.mode = Mode.HOME;
+        }
         if (this.sleepingAtHome && this.homePos != null) this.homeWork.watch(level, this.homePos);
         boolean asleep = (this.sleepingAtHome || this.napTicks > 0) && this.isInSittingPose() && !this.isVehicle();
         if (asleep != this.isAsleep()) {
@@ -2082,6 +2160,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
+        this.tickGaze();
         this.breathTick(level);
         this.bondTick(level);
         this.flightMind(level);
@@ -2499,6 +2578,11 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             return InteractionResult.SUCCESS;
         }
         if (this.visitor) return InteractionResult.PASS;
+        if (this.keeper != null && !stack.is(ModItems.DRAGON_CODEX.get())) {
+            if (hand != InteractionHand.MAIN_HAND || this.pilot != null) return InteractionResult.PASS;
+            if (this.level() instanceof ServerLevel server) this.patted(server, player, stack);
+            return InteractionResult.SUCCESS;
+        }
         if (!this.isTame()) {
             if (this.isFood(stack)) {
                 if (!this.level().isClientSide()) {
@@ -2707,7 +2791,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         if (this.isInvulnerableTo(level, source)) return false;
-        if (this.visitor && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
+        if ((this.visitor || this.keeper != null) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         if (this.getSpecies() == DragonSpecies.CINDERHORN && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) return false;
         Entity attacker = source.getEntity();
         if (attacker != null && this.hasPassenger(attacker)) return false;

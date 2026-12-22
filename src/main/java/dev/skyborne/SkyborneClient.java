@@ -32,6 +32,7 @@ public class SkyborneClient {
     @SubscribeEvent
     static void registerPayloads(net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent event) {
         event.register(dev.skyborne.network.NightPayload.TYPE, (msg, context) -> dev.skyborne.client.CloseClient.onNight(msg));
+        event.register(dev.skyborne.network.SomewherePayload.TYPE, (msg, context) -> dev.skyborne.client.FlightClient.onSomewhere(msg));
         event.register(dev.skyborne.network.RunPayload.TYPE, (msg, context) -> dev.skyborne.client.FlightClient.onRun(msg.ticks()));
         event.register(dev.skyborne.network.StoryPayload.TYPE, (msg, context) -> {
             var mc = net.minecraft.client.Minecraft.getInstance();

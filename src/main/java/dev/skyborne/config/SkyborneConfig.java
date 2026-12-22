@@ -13,6 +13,12 @@ public final class SkyborneConfig {
             .translation("skyborne.configuration.dragonGriefing")
             .define("dragonGriefing", false);
 
+    public static final ModConfigSpec.BooleanValue HAVEN = BUILDER
+            .comment("If true, a dragon village called Haven stands somewhere in the world, well away from anywhere people have lived.",
+                    "It is only built when somebody comes near it. Turn it off to keep the world exactly as it generates.")
+            .translation("skyborne.configuration.haven")
+            .define("haven", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private SkyborneConfig() {}

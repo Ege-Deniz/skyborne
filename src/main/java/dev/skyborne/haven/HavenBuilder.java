@@ -57,6 +57,10 @@ import org.jspecify.annotations.Nullable;
  * </pre>
  *
  * Everything is placed relative to the centre at ground level {@code y0} (the block the player stands in).
+ *
+ * The one you find out in the world ({@link dev.skyborne.world.HavenSite}) is the same village, lived in by somebody else: the
+ * dragons there are nobody's, four of the stables are standing empty, there's no fortune lying about, and the land runs up to
+ * the fence instead of stopping at it.
  */
 public final class HavenBuilder {
     public static final int RADIUS = 34;
@@ -70,29 +74,87 @@ public final class HavenBuilder {
     private final BlockPos origin;
     private final int y0;
     private final List<BlockPos> roosts = new ArrayList<>();
+    /** Out in the world, with people already living in it. */
+    private final boolean found;
 
-    private HavenBuilder(ServerLevel level, BlockPos origin) {
+    /** The five who live there, and who they fly with. Isla's, Tobb's and Pip's are the ones you meet at the goat run. */
+    private enum Resident {
+        GANNET("Gannet", DragonSpecies.TIDEWYRM, HavenFolkEntity.Who.ISLA, dev.skyborne.entity.Personality.byId(0)),
+        ANVIL("Anvil", DragonSpecies.CINDERHORN, HavenFolkEntity.Who.TOBB, dev.skyborne.entity.Personality.byId(1)),
+        BISCUIT("Biscuit", DragonSpecies.THORNQUILL, HavenFolkEntity.Who.PIP, dev.skyborne.entity.Personality.byId(2)),
+        HUSH("Hush", DragonSpecies.RIMEBACK, HavenFolkEntity.Who.MAREN, dev.skyborne.entity.Personality.byId(3)),
+        FEN("Fen", DragonSpecies.MIREHOOD, HavenFolkEntity.Who.OREN, dev.skyborne.entity.Personality.byId(4));
+
+        final String called;
+        final DragonSpecies species;
+        final HavenFolkEntity.Who with;
+        final dev.skyborne.entity.Personality nature;
+
+        Resident(String called, DragonSpecies species, HavenFolkEntity.Who with, dev.skyborne.entity.Personality nature) {
+            this.called = called;
+            this.species = species;
+            this.with = with;
+            this.nature = nature;
+        }
+
+        static @Nullable Resident of(DragonSpecies species) {
+            for (Resident r : values()) if (r.species == species) return r;
+            return null;
+        }
+    }
+
+    private HavenBuilder(ServerLevel level, BlockPos origin, boolean found) {
         this.level = level;
         this.origin = origin;
         this.y0 = origin.getY();
+        this.found = found;
+    }
+
+    /**
+     * The one that's out there, in small pieces, so that it can go up over a few seconds without anybody's game stopping for it.
+     * Run them in order. The people come last, so a village that was interrupted can simply be started again.
+     */
+    public static java.util.ArrayDeque<Runnable> found(ServerLevel level, BlockPos center) {
+        HavenBuilder b = new HavenBuilder(level, center, true);
+        java.util.ArrayDeque<Runnable> todo = new java.util.ArrayDeque<>();
+        todo.add(b::clearOut);
+        for (int x = -RADIUS; x <= RADIUS; x++) {
+            int row = x;
+            todo.add(() -> b.terrain(row));
+        }
+        for (int x = -RADIUS - EDGE; x <= RADIUS + EDGE; x++) {
+            int row = x;
+            todo.add(() -> b.edge(row));
+        }
+        todo.add(b::palisade);
+        todo.add(b::plaza);
+        todo.add(b::paths);
+        todo.add(b::greatHall);
+        todo.add(b::smithy);
+        for (int i = 0; i < DragonSpecies.values().length; i++) {
+            int n = i;
+            todo.add(() -> b.stable(n));
+        }
+        todo.add(b::arena);
+        todo.add(b::goatRun);
+        todo.add(b::watchtower);
+        todo.add(b::fishPond);
+        todo.add(b::galeRingCourse);
+        todo.add(b::residents);
+        todo.add(b::villagers);
+        return todo;
     }
 
     /** Builds the whole Haven around {@code center} and gives {@code owner} a dragon of every species. */
     public static void build(ServerLevel level, BlockPos center, Player owner) {
-        HavenBuilder b = new HavenBuilder(level, center);
-        b.terrain();
+        HavenBuilder b = new HavenBuilder(level, center, false);
+        for (int x = -RADIUS; x <= RADIUS; x++) b.terrain(x);
         b.palisade();
         b.plaza();
         b.paths();
         b.greatHall();
         b.smithy();
-        DragonSpecies[] all = DragonSpecies.values();
-        for (int i = 0; i < all.length; i++) {
-            // the first six face each other across the plaza; the next two take the north corners and the last one the southwest
-            int side = i < 3 || i == 6 || i == 8 ? -1 : 1;
-            int zc = i < 6 ? (i % 3 - 1) * 12 : i < 8 ? -24 : 24;
-            b.stable(side, zc, all[i]);
-        }
+        for (int i = 0; i < DragonSpecies.values().length; i++) b.stable(i);
         b.arena();
         b.goatRun();
         b.watchtower();
@@ -100,6 +162,7 @@ public final class HavenBuilder {
         b.galeRingCourse();
         b.moveIn(owner);
         b.villagers();
+        dev.skyborne.world.HavenSite.raised(level, center);
 
         level.playSound(null, center, dev.skyborne.registry.ModSounds.ROARS.get(DragonSpecies.CINDERHORN).get(), SoundSource.NEUTRAL, 2.0F, 1.1F);
         level.playSound(null, center, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -170,19 +233,62 @@ public final class HavenBuilder {
     // ================================================================ terrain
 
     /** Levels a square of land: grass on top, dirt beneath down to the old ground, open air above. */
-    private void terrain() {
-        for (int x = -RADIUS; x <= RADIUS; x++) {
-            for (int z = -RADIUS; z <= RADIUS; z++) {
-                for (int y = 0; y <= CLEAR_HEIGHT; y++) {
-                    if (!this.level.getBlockState(this.at(x, y, z)).isAir()) this.set(x, y, z, Blocks.AIR);
-                }
-                this.set(x, -1, z, Blocks.GRASS_BLOCK);
-                for (int y = -2; y >= -16; y--) {
-                    BlockState s = this.level.getBlockState(this.at(x, y, z));
-                    if (y <= -4 && s.isSolid() && s.getFluidState().isEmpty()) break;
-                    this.set(x, y, z, y >= -3 ? Blocks.DIRT : Blocks.STONE);
-                }
+    private void terrain(int x) {
+        for (int z = -RADIUS; z <= RADIUS; z++) {
+            for (int y = 0; y <= CLEAR_HEIGHT; y++) {
+                if (!this.level.getBlockState(this.at(x, y, z)).isAir()) this.set(x, y, z, Blocks.AIR);
             }
+            this.set(x, -1, z, Blocks.GRASS_BLOCK);
+            for (int y = -2; y >= -16; y--) {
+                BlockState s = this.level.getBlockState(this.at(x, y, z));
+                if (y <= -4 && s.isSolid() && s.getFluidState().isEmpty()) break;
+                this.set(x, y, z, y >= -3 ? Blocks.DIRT : Blocks.STONE);
+            }
+        }
+    }
+
+    /** How far outside the fence the land is eased up or down to meet it. */
+    public static final int EDGE = 16;
+
+    /** One row of the ground outside the fence: a slope, not a step, and no half trees. */
+    private void edge(int x) {
+        for (int z = -RADIUS - EDGE; z <= RADIUS + EDGE; z++) {
+            double far = Math.hypot(Math.max(0, Math.abs(x) - RADIUS), Math.max(0, Math.abs(z) - RADIUS)) + (this.hash(x, z) % 100) / 100.0 - 0.5;
+            if (Math.abs(x) <= RADIUS && Math.abs(z) <= RADIUS || far >= EDGE) continue;
+            BlockPos here = this.at(x, 0, z);
+            int was = dev.skyborne.world.TrappingsFeature.ground(this.level, here.getX(), here.getZ()) - this.y0; // the first free block, from ours
+            if (was < -24) continue; // over a cliff, and that's all right
+            double t = Mth.clamp(far / EDGE, 0, 1), smooth = t * t * (3 - 2 * t);
+            int now = (int) Math.round(was * smooth);
+            BlockState top = this.level.getBlockState(this.at(x, was - 1, z));
+            boolean wet = !top.getFluidState().isEmpty();
+            if (now != was) {
+                for (int y = now; y < was; y++) this.set(x, y, z, Blocks.AIR);
+                for (int y = was - (wet ? 6 : 0); y < now - 1; y++) this.set(x, y, z, y < now - 3 ? Blocks.STONE : Blocks.DIRT);
+                this.set(x, now - 1, z, wet || !top.is(net.minecraft.tags.BlockTags.DIRT) && !top.is(Blocks.GRASS_BLOCK) ? Blocks.GRASS_BLOCK.defaultBlockState() : top);
+            }
+            // whatever was growing where the ground has moved, or right against the fence
+            for (int y = Math.max(now, was); y <= CLEAR_HEIGHT; y++) {
+                BlockState s = this.level.getBlockState(this.at(x, y, z));
+                boolean grown = s.is(net.minecraft.tags.BlockTags.LOGS) || s.is(net.minecraft.tags.BlockTags.LEAVES) || s.canBeReplaced() || !s.isSolid();
+                if (!s.isAir() && grown && s.getFluidState().isEmpty() && (now != was || far < 5)) this.set(x, y, z, Blocks.AIR);
+            }
+        }
+    }
+
+    /**
+     * Whatever was grazing here goes and grazes somewhere else. Not if it has a name, or belongs to somebody, or is just passing
+     * through. The village's own go as well: that only happens if it's being put up a second time because the first was cut short.
+     */
+    private void clearOut() {
+        for (net.minecraft.world.entity.Mob m : this.level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                net.minecraft.world.phys.AABB.encapsulatingFullBlocks(this.at(-RADIUS, -20, -RADIUS), this.at(RADIUS, CLEAR_HEIGHT, RADIUS)))) {
+            if (m instanceof HavenFolkEntity || m instanceof DragonEntity d && d.getKeeper() != null) {
+                m.discard();
+                continue;
+            }
+            if (m.isLeashed() || m.isVehicle() || m.isPassenger() || m instanceof net.minecraft.world.entity.npc.villager.AbstractVillager || m.hasCustomName() || m.isPersistenceRequired() || m instanceof net.minecraft.world.entity.TamableAnimal t && t.isTame()) continue;
+            m.discard();
         }
     }
 
@@ -305,9 +411,11 @@ public final class HavenBuilder {
         for (int z : new int[] {-26, -22, -18}) this.set(0, 0, z, Blocks.CAMPFIRE);
         // the hatchery: an egg of four species in hay nests beside the hearth. They hatch to whoever is near.
         int[][] nests = {{-2, -25}, {2, -25}, {-2, -19}, {2, -19}};
+        int kept = this.hash(this.origin.getX(), this.origin.getZ()) % nests.length; // out in the world there's only ever the one
         DragonSpecies[] eggs = {DragonSpecies.NIGHTGLIDE, DragonSpecies.RIMEBACK, DragonSpecies.TWINSTORM, DragonSpecies.TIDEWYRM};
         for (int i = 0; i < nests.length; i++) {
             this.set(nests[i][0], -1, nests[i][1], Blocks.HAY_BLOCK);
+            if (this.found && i != kept) continue;
             this.set(nests[i][0], 0, nests[i][1], ModBlocks.DRAGON_EGG.get().defaultBlockState().setValue(DragonEggBlock.SPECIES, eggs[i].ordinal()));
         }
         // feast tables and benches
@@ -322,8 +430,8 @@ public final class HavenBuilder {
         // throne
         this.fill(-2, -1, -30, 2, -1, -29, Blocks.DARK_OAK_PLANKS);
         this.set(0, 0, -30, stairs(Blocks.DARK_OAK_STAIRS, Direction.NORTH));
-        this.set(-1, 0, -30, Blocks.GOLD_BLOCK);
-        this.set(1, 0, -30, Blocks.GOLD_BLOCK);
+        this.set(-1, 0, -30, this.found ? Blocks.CHISELED_STONE_BRICKS : Blocks.GOLD_BLOCK);
+        this.set(1, 0, -30, this.found ? Blocks.CHISELED_STONE_BRICKS : Blocks.GOLD_BLOCK);
         this.set(-1, 1, -30, Blocks.LANTERN);
         this.set(1, 1, -30, Blocks.LANTERN);
         // the colours of all nine behind the throne: four stripes each side, and one hung high in the middle
@@ -332,6 +440,10 @@ public final class HavenBuilder {
             for (int y = y1; y <= y1 + 2; y++) this.set(x, y, zn + 1, Blocks.WOOL.pick(SPECIES_DYE[i]));
         }
         // supplies
+        if (this.found) {
+            this.larder();
+            return;
+        }
         ChestBlockEntity c1 = this.chest(-6, 0, -29, Direction.SOUTH);
         if (c1 != null) {
             c1.setItem(0, new ItemStack(ModItems.DRAGON_WHISTLE.get()));
@@ -354,6 +466,24 @@ public final class HavenBuilder {
         }
     }
 
+    /** What people who live somewhere have in their chests. Enough to furnish a stable with. */
+    private void larder() {
+        ChestBlockEntity food = this.chest(-6, 0, -29, Direction.SOUTH), gear = this.chest(6, 0, -29, Direction.SOUTH);
+        if (food != null) {
+            food.setItem(3, new ItemStack(Items.COD, 14));
+            food.setItem(11, new ItemStack(Items.SALMON, 9));
+            food.setItem(14, new ItemStack(Items.BREAD, 6));
+            food.setItem(22, new ItemStack(Items.SWEET_BERRIES, 11));
+        }
+        if (gear != null) {
+            gear.setItem(4, new ItemStack(ModItems.DRAGON_WHISTLE.get()));
+            gear.setItem(10, new ItemStack(Items.HAY_BLOCK, 8));
+            gear.setItem(13, new ItemStack(Items.CAMPFIRE, 2));
+            gear.setItem(16, new ItemStack(ModBlocks.FEEDING_TROUGH.asItem(), 1));
+            gear.setItem(20, new ItemStack(ModItems.SKY_LANTERN.get(), 3));
+        }
+    }
+
     /** The saddle-maker's lean-to off the plaza. */
     private void smithy() {
         int xa = 11, xb = 16, za = -12, zb = -7;
@@ -370,7 +500,11 @@ public final class HavenBuilder {
         this.set(xb - 1, 0, zb - 1, Blocks.BARREL);
         this.set(xa + 1, 3, za + 1, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
         ChestBlockEntity c = this.chest(xa + 2, 0, zb - 1, Direction.NORTH);
-        if (c != null) {
+        if (c != null && this.found) {
+            c.setItem(2, new ItemStack(Items.LEATHER, 7));
+            c.setItem(12, new ItemStack(Items.IRON_INGOT, 5));
+            c.setItem(15, new ItemStack(Items.STRING, 6));
+        } else if (c != null) {
             c.setItem(0, new ItemStack(Items.LEATHER, 32));
             c.setItem(1, new ItemStack(Items.IRON_INGOT, 32));
             c.setItem(2, new ItemStack(Items.STRING, 16));
@@ -380,6 +514,11 @@ public final class HavenBuilder {
 
     // ================================================================ stables
 
+    /** The first six face each other across the plaza; the next two take the north corners and the last one the southwest. */
+    private void stable(int i) {
+        this.stable(i < 3 || i == 6 || i == 8 ? -1 : 1, i < 6 ? (i % 3 - 1) * 12 : i < 8 ? -24 : 24, DragonSpecies.values()[i]);
+    }
+
     /**
      * One stable, open toward the plaza and open to the sky over the roost so the dragon can launch straight up.
      * Hay bedding, warm campfires, a gold-and-diamond hoard and a full feeding trough: it scores as a top-tier aerie.
@@ -388,7 +527,9 @@ public final class HavenBuilder {
      * @param zc   the stable's centre on the z axis
      */
     private void stable(int side, int zc, DragonSpecies species) {
-        Block dye = Blocks.WOOL.pick(SPECIES_DYE[species.ordinal()]);
+        boolean empty = this.found && Resident.of(species) == null;
+        Block dye = empty ? Blocks.SPRUCE_PLANKS : Blocks.WOOL.pick(SPECIES_DYE[species.ordinal()]);
+        Block hoard = this.found ? Blocks.AMETHYST_BLOCK : Blocks.GOLD_BLOCK, best = this.found ? Blocks.AMETHYST_BLOCK : Blocks.DIAMOND_BLOCK;
         int back = 31 * side, front = 19 * side;
         // floor
         for (int l = 19; l <= 31; l++) {
@@ -428,6 +569,14 @@ public final class HavenBuilder {
         for (int z : new int[] {zc - 4, zc + 4}) {
             for (int y = 2; y <= 4; y++) this.set(28 * side, y, z, Blocks.SPRUCE_FENCE);
         }
+        if (empty) {
+            // swept, and waiting: a roost, a trough with nothing in it, and room for whatever yours likes
+            this.set(25 * side, 0, zc + 2, ModBlocks.FEEDING_TROUGH.get().defaultBlockState());
+            this.set(30 * side, 0, zc + 4, Blocks.HAY_BLOCK);
+            this.set(26 * side, 0, zc, ModBlocks.ROOST.get());
+            this.roosts.add(this.at(26 * side, 0, zc));
+            return;
+        }
         // hay bedding
         for (int l = 29; l <= 30; l++) {
             for (int dz = 1; dz <= 3; dz++) {
@@ -439,11 +588,11 @@ public final class HavenBuilder {
         this.set(30 * side, 1, zc + 2, Blocks.HAY_BLOCK);
         // hoard in the corners and the middle
         for (int z : new int[] {zc - 4, zc + 4}) {
-            this.set(30 * side, 0, z, Blocks.GOLD_BLOCK);
-            this.set(29 * side, 0, z, Blocks.GOLD_BLOCK);
+            this.set(30 * side, 0, z, hoard);
+            this.set(29 * side, 0, z, hoard);
         }
-        this.set(30 * side, 0, zc, Blocks.GOLD_BLOCK);
-        this.set(30 * side, 1, zc, Blocks.DIAMOND_BLOCK);
+        this.set(30 * side, 0, zc, hoard);
+        this.set(30 * side, 1, zc, best);
         // warmth
         for (int z : new int[] {zc - 3, zc + 3}) this.set(27 * side, 0, z, Blocks.CAMPFIRE);
         this.set(28 * side, 0, zc, Blocks.CAMPFIRE);
@@ -604,6 +753,30 @@ public final class HavenBuilder {
                 dragon.setDragonHome(roostPos, roost.rescan().tier());
             }
             this.level.sendParticles(ParticleTypes.CLOUD, dragon.getX(), dragon.getY() + 1, dragon.getZ(), 30, 1.2, 0.8, 1.2, 0.05);
+        }
+    }
+
+    /** Nobody's dragons, in the stables they've picked. They can be ridden by nobody but the person they fly with. */
+    private void residents() {
+        DragonSpecies[] all = DragonSpecies.values();
+        for (int i = 0; i < this.roosts.size() && i < all.length; i++) {
+            Resident who = Resident.of(all[i]);
+            DragonEntity dragon = who == null ? null : ModEntities.DRAGON.get().create(this.level, EntitySpawnReason.STRUCTURE);
+            if (dragon == null) continue;
+            BlockPos at = this.roosts.get(i);
+            dragon.setSpecies(who.species);
+            dragon.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, at.getX() < this.origin.getX() ? -90F : 90F, 0F);
+            dragon.setKeeper(who.with);
+            dragon.setPersonality(who.nature);
+            int coat = 1 + who.ordinal() % 3;
+            dragon.setGenes(dev.skyborne.entity.Coat.pack(coat, coat));
+            dragon.setDragonSaddled(true);
+            dragon.setCustomName(Component.literal(who.called));
+            this.level.addFreshEntity(dragon);
+            if (this.level.getBlockEntity(at) instanceof RoostBlockEntity roost) {
+                roost.setDragon(dragon.getUUID());
+                dragon.setDragonHome(at, roost.rescan().tier());
+            }
         }
     }
 

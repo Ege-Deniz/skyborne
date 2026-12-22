@@ -4,7 +4,7 @@ Puts the trailer together: frames from film.py, words in the mod's own letters, 
     python3 tools/studio/cut.py <folder with the frames> <out folder> [--tall]
 
 Makes trailer.mp4 (1920x1080), or with --tall trailer-tall.mp4 (1080x1920, for phones). Scenes that aren't rendered yet are
-left dark, so a rough cut can be watched any time. --look=3,10.5 only saves those moments as pictures.
+shown as its still picture, so a rough cut can be watched any time. --look=3,10.5 only saves those moments as pictures.
 """
 import os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -19,6 +19,7 @@ W, H = (1080, 1920) if TALL else (1920, 1080)
 SAYS = {"hand": "It starts with an empty hand.", "pip": "There's room for one more.", "goats": "There are goats to steal.", "hatchling": "There's somebody to carry.",
         "fetch": "And somebody who won't stop.", "shelter": "And when it rains,", "elder": ""}
 SAYS2 = {"shelter": (2.3, "it holds up a wing.")}
+RIGHT = {"hatchling"}                                    # somebody is standing where the words would go
 FOCUS = {"hand": .42, "key": .45, "pip": .5, "goats": .5, "hatchling": .36, "fetch": .52, "shelter": .46, "crossing": .4, "elder": .4, "lights": .48, "hollow": .5}
 CREAM, NIGHT = (255, 246, 232), (22, 20, 58)
 
@@ -74,6 +75,12 @@ def frame(name, t):
     folder = os.path.join(SRC, name)
     if name not in _last:
         _last[name] = len([f for f in os.listdir(folder) if f.endswith(".png")]) if os.path.isdir(folder) else 0
+    if _last[name] < 24:                                 # not filmed yet: the still picture, coming slowly closer
+        still = Image.open(os.path.join(HERE, "../../docs/site/img", name + ".jpg")).convert("RGB")
+        k = 1 - 0.012 * t
+        w, h = still.width * k, still.height * k
+        x, y = (still.width - w) * .5, (still.height - h) * .5
+        return still.resize((1600, 900), Image.BICUBIC, (x, y, x + w, y + h))
     n = min(_last[name], max(1, round(t * FPS) + 1))
     p = os.path.join(folder, f"{n:04}.png")
     return Image.open(p).convert("RGB") if n and os.path.exists(p) else Image.new("RGB", (1280, 720), (14, 12, 34))
@@ -127,10 +134,10 @@ def main():
     said = {n: words(t, size, W * (.86 if TALL else .7)) for n, t in SAYS.items() if t}
     more = {n: (t0, words(t, size, W * (.86 if TALL else .7))) for n, (t0, t) in SAYS2.items()}
     mark, sub, note = cards()
-    where = lambda c: ((W - c.width) // 2, 1920 - 270 - 40 - c.height // 2 + 60) if TALL else (110 - size, H - 110 - c.height + size)
+    where = lambda c, n: ((W - c.width) // 2, 1920 - 270 - 40 - c.height // 2 + 60) if TALL else (W - 110 - c.width + size if n in RIGHT else 110 - size, H - 110 - c.height + size)
     look = next((a.split("=")[1] for a in sys.argv if a.startswith("--look=")), None)
     if not look:
-        p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-preset", "slow", "-crf", "21",
+        p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-preset", "medium", "-crf", "21",
                               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", dest], stdin=subprocess.PIPE)
     for i in ([round(float(v) * FPS) for v in look.split(",")] if look else range(round(at["end"] * FPS))):
         t = i / FPS
@@ -146,9 +153,9 @@ def main():
             k = t - at[name]
             if name in said:
                 gone = more[name][0] - 0.1 if name in more else at_next(at, name) - at[name]
-                over(im, said[name], where(said[name]), ease(k, 0.25, 0.55) * (1 - ease(k, gone - 0.3, gone)))
+                over(im, said[name], where(said[name], name), ease(k, 0.25, 0.55) * (1 - ease(k, gone - 0.3, gone)))
             if name in more:
-                over(im, more[name][1], where(more[name][1]), ease(k, more[name][0], more[name][0] + 0.3) * (1 - ease(k, at_next(at, name) - at[name] - 0.25, at_next(at, name) - at[name])))
+                over(im, more[name][1], where(more[name][1], name), ease(k, more[name][0], more[name][0] + 0.3) * (1 - ease(k, at_next(at, name) - at[name] - 0.25, at_next(at, name) - at[name])))
             q = t - at["title"]
             if q > -0.6:
                 over(im, mark, ((W - mark.width) // 2, round(H * .42) - mark.height // 2), ease(q, -0.6, 0.6))

@@ -157,11 +157,14 @@ public final class FlightClient {
         wasFlying = flying;
         if (d == null || mc.player == null) {
             FlightInput.local = FlightInput.NONE;
+            if (LetGo.leading()) LetGo.stop();
             FlightInput.pendingBarrelRoll = 0;
             return;
         }
-        Player p = mc.player;
-        FlightInput.local = new FlightInput(p.zza, p.xxa, mc.options.keyJump.isDown(), mc.options.keySprint.isDown(), mc.options.keyShift.isDown());
+        LocalPlayer p = mc.player;
+        FlightInput hands = new FlightInput(p.zza, p.xxa, mc.options.keyJump.isDown(), mc.options.keySprint.isDown(), mc.options.keyShift.isDown());
+        FlightInput.local = LetGo.tick(p, d, hands, mc.level.getGameTime() < runUntil);
+        if (!mc.options.keyUse.isDown()) used = false;
 
         // double-tap A or D for a barrel roll
         boolean left = mc.options.keyLeft.isDown(), right = mc.options.keyRight.isDown();
@@ -178,7 +181,7 @@ public final class FlightClient {
         FlightState f = d.flight;
         f.camDistO = f.camDist;
         float size = d.getScale();   // pull the camera back for bigger dragons
-        float camTarget = (flying ? 6.5F + (float) f.speed * 2.4F + (f.boosting ? 1.2F : 0F) + (f.surgeTicks > 0 ? 2.0F : 0F) : 5.5F) * (0.55F + 0.45F * size);
+        float camTarget = (flying ? 6.5F + (float) f.speed * 2.4F + (f.boosting ? 1.2F : 0F) + (f.surgeTicks > 0 ? 2.0F : 0F) + (LetGo.leading() ? 2.5F : 0F) : 5.5F) * (0.55F + 0.45F * size);
         f.camDist += (camTarget - f.camDist) * 0.1F;
 
         if (flying && (wind == null || wind.isStopped())) {
@@ -187,12 +190,18 @@ public final class FlightClient {
         }
     }
 
+    public static void onSomewhere(dev.skyborne.network.SomewherePayload msg) {
+        LetGo.onSomewhere(msg);
+    }
+
     private static @org.jspecify.annotations.Nullable Component hint;
+    /** The use button is still down from last time. */
+    private static boolean used;
     private static int clawsUsed;
 
     /** One line about the claw key, only while it would do something, and in the air only until you've got the idea. */
     private static @org.jspecify.annotations.Nullable Component clawHint(Minecraft mc, DragonEntity d) {
-        Component key = CLAW_KEY.getTranslatedKeyMessage();
+        Component key = useKey(mc);
         boolean flying = d.flight.flying;
         if (dev.skyborne.entity.Claws.heldBy(d) != null) return clawsUsed < 60 && clawsUsed++ >= 0 ? Component.translatable("claws.skyborne.hint.drop", key) : null;
         if (flying) return clawsUsed < 60 && dev.skyborne.entity.Claws.tempted(d, mc.player) ? Component.translatable("claws.skyborne.hint.grab", key) : null;
@@ -235,9 +244,40 @@ public final class FlightClient {
         }
     }
 
-    /** Attack while riding your dragon breathes fire instead of swinging your arm. */
+    /** What to call the button that does the obvious thing. */
+    private static Component useKey(Minecraft mc) {
+        return mc.options.keyUse.isDefault() ? Component.translatable("hud.skyborne.right_click") : mc.options.keyUse.getTranslatedKeyMessage();
+    }
+
+    /**
+     * One button for whatever makes sense just now, so that there's nothing to learn: let go of what it's holding, pick up what's
+     * underneath, take along whoever is standing there, and otherwise the thing its kind can do. The separate keys still work.
+     */
+    private static void useInTheSaddle(Minecraft mc, DragonEntity d, InputEvent.InteractionKeyMappingTriggered event) {
+        boolean flying = d.flight.flying;
+        if (used) { // still held down from the last time
+            if (flying) event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (d.isBaby() || mc.player == null || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (!flying && (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult || dev.skyborne.entity.Seats.friendOn(d) == null && dev.skyborne.entity.Seats.friendNear(d) == null)) return;
+        if (Hands.busy(mc.player.getMainHandItem(), mc.player.getOffhandItem(), mc.player)) return;
+        boolean claws = !flying || dev.skyborne.entity.Claws.heldBy(d) != null || dev.skyborne.entity.Claws.tempted(d, mc.player);
+        if (claws) ClientPacketDistributor.sendToServer(dev.skyborne.network.ClawPayload.INSTANCE);
+        else if (d.getTrust() >= DragonSkill.TRUST) trySkill(mc, d);
+        used = true;
+        event.setCanceled(true);
+        event.setSwingHand(false);
+    }
+
+    /** Attack while riding your dragon breathes fire instead of swinging your arm. Use does whatever is obvious. */
     @SubscribeEvent
     static void onAttack(InputEvent.InteractionKeyMappingTriggered event) {
+        if (event.isUseItem() && steeredDragon() instanceof DragonEntity on) {
+            useInTheSaddle(Minecraft.getInstance(), on, event);
+            return;
+        }
         if (!event.isAttack()) return;
         DragonEntity d = steeredDragon();
         if (d == null || d.isBaby()) return;
@@ -299,7 +339,7 @@ public final class FlightClient {
     private static void renderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
         DragonEntity d = steeredDragon();
         Minecraft mc = Minecraft.getInstance();
-        if (d == null || !SkyborneClientConfig.FLIGHT_HUD.get()) return;
+        if (d == null || !SkyborneClientConfig.FLIGHT_HUD.get() || LetGo.leading()) return; // nothing to keep an eye on: look out of the window
         FlightState f = d.flight;
         Font font = mc.font;
         float pt = delta.getGameTimeDeltaPartialTick(true);
@@ -346,8 +386,7 @@ public final class FlightClient {
                 g.text(font, skill.displayName().getString(), sx, y - 2, lerpColor(0x60FFFFFF, 0xB0FFFFFF, back), true);
             } else {
                 float glow = 0.5F + 0.5F * Mth.sin((d.tickCount + pt) * 0.15F);
-                String key = SKILL_KEY.getTranslatedKeyMessage().getString();
-                g.text(font, key + "  " + skill.displayName().getString(), sx, y - 2, lerpColor(0xFFFFC44D, 0xFFFFF0B8, glow), true);
+                g.text(font, skill.displayName().getString(), sx, y - 2, lerpColor(0xFFFFC44D, 0xFFFFF0B8, glow), true);
             }
         }
 

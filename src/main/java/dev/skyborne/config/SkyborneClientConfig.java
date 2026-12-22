@@ -41,6 +41,11 @@ public final class SkyborneClientConfig {
             .translation("skyborne.configuration.highAirMusic")
             .define("highAirMusic", true);
 
+    public static final ModConfigSpec.BooleanValue LET_GO = BUILDER
+            .comment("Let go of everything while flying and your dragon goes where it wants to, until you touch something again.")
+            .translation("skyborne.configuration.letGo")
+            .define("letGo", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private SkyborneClientConfig() {}

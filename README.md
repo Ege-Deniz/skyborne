@@ -70,12 +70,12 @@ Fly well and it flies better: skim low, thread a gap between two trees, pull out
 | Shift | get off | dive |
 | Sprint | run | hold to go faster |
 | Attack | | breathe fire, frost, lightning or whatever it breathes |
-| V | take somebody along; on foot, put a hatchling on your head | claws: pick up what's under you, or let it go |
-| B | | leap off; your dragon catches you |
-| H | | let go of the camera and just look at the two of you |
-| R | its own skill | its own skill |
+| Right-click | take along whoever is standing there | whatever makes sense: pick up what's under you, let it go, or use its own skill |
+| Nothing at all | | it flies you somewhere worth seeing |
 
-R, V, B and H can be changed under *Skyborne Dragons* in Controls. Every camera effect can be turned off in the mod's settings.
+That's everything you need. Three more keys are there if you want them: **B** leaps off so that your dragon can catch you, **H** lets go of the camera so you can just look at the two of you, and **V** puts a hatchling on your head when you're on foot. (**R** and **V** also do the skill and the claws, if you'd rather have a key for each.) You can change them under *Skyborne Dragons* in Controls. Every camera effect can be turned off in the mod's settings.
+
+**Let go, and it leads.** Take your hands off everything in the air, and after a few seconds your dragon goes where it wants to go. To a village you haven't found yet. To an island above the clouds. To one of its own that's tied up somewhere and crying. Home, if it's getting dark, and it lands by itself. There's no map marker and no arrow. Touch anything and you're flying again. (It can be turned off too.)
 
 ## The small moments
 
@@ -108,7 +108,9 @@ R, V, B and H can be changed under *Skyborne Dragons* in Controls. Every camera 
 
 **Dragons with jobs.** Give one a roost and it finds something to do about the place. The Cinderhorn breathes on the furnace. The Tidewyrm waters the garden. The Nightglide can't stand a mess and puts what's lying about into the chest. All nine have something, and nobody tells them to do it.
 
-**Haven.** Run `/skyborne haven`, or use a **Haven Charter** in creative, and a whole dragon village rises around you: a great hall, nine stables with nine dragons already living in them, an arena, a fish pond, a watchtower. Maren, Tobb, Isla, Oren and Pip live there. Nobody hands out quests; what they say depends on what you've done. Land beside one, press **V**, and they climb on behind you. It levels a square 69 blocks wide, so pick open ground.
+**Haven.** Somewhere out there, a good way from where you started, there's a village of people who live with dragons: a great hall, stables, an arena, a fish pond, a watchtower. Once you've flown, your dragon knows the way. Maren, Tobb, Isla, Oren and Pip live there, each with a dragon of their own that you can pat but not take. Four stables are standing empty, and Maren sweeps them every morning. Nobody hands out quests; what they say depends on what you've done. Land beside one, right-click, and they climb on behind you.
+
+It only goes where nobody has lived and nothing else stands, and a setting keeps it out of your world altogether. To have one right here, with nine dragons that are already yours, run `/skyborne haven` or use a **Haven Charter** in creative. That levels a square 69 blocks wide, so pick open ground.
 
 **The goat run.** Ring the bell by the arena twice, and somebody lets the goats out. Snatch them off the hill, drop them in your basket from the air, and roll if somebody comes up beside you, because they're after yours. Nobody has ever got Old Marigold into a basket.
 
@@ -197,7 +199,7 @@ It's a beta, and the newest parts have had the least testing, so keep a backup o
 
 | Command | What it does |
 |---|---|
-| `/skyborne haven` | builds the village around you |
+| `/skyborne haven` | builds the village around you, with nine dragons that are yours |
 | `/skyborne dragon <species> [coat 1-5]` | a tame, saddled, devoted dragon; coat 5 is the rare one |
 | `/skyborne lanterns` | starts Lantern Night, if at least two of the villagers are around to light them (it looks best after dark) |
 | `/skyborne goatrun` | starts a goat run, if there's a gold basket nearby |
