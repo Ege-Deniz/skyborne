@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:sky_lantern"
+    },
+    "title": {
+      "translate": "advancements.skyborne.a_light_for_them.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.a_light_for_them.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

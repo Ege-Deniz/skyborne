@@ -727,6 +727,75 @@ def drum(rng, low, decay, skin):
     return x + shape(slap, throat([(700, 500, 1), (2400, 900, 0.4)]), 512) * skin
 
 
+def ball(rng):
+    """A tight ball of wool landing on grass: all thump, no ring."""
+    n = secs(0.22)
+    t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * np.cumsum(118 * rng.uniform(0.93, 1.07) * (1 + 0.9 * np.exp(-t * 60))) / SR) * np.exp(-t * 30)
+    fluff = shape(rng.standard_normal(n) * np.exp(-t * 46), throat([(620, 520, 1), (1700, 700, 0.3)]), 512)
+    return x + fluff * 0.8
+
+
+def lantern_release(rng):
+    """Paper opening out as the air in it warms, a small flame catching, and then it isn't in your hands any more."""
+    n = secs(1.7)
+    t = np.arange(n) / SR
+    rustle = shape(rng.standard_normal(n), throat([(3400, 1500, 1), (6200, 1800, 0.5)])) * np.maximum(0, drift(n, rng, 13, 0.55)) ** 2 * curve(n, (0, 0), (0.06, 1), (0.35, 0.45), (0.6, 0.05), (1, 0))
+    breath = shape(rng.standard_normal(n), throat([([(0, 260), (1, 720)], 260, 1)])) * curve(n, (0, 0), (0.3, 0.5), (0.55, 1), (1, 0))
+    note = (np.sin(2 * np.pi * 587.3 * t) + 0.5 * np.sin(2 * np.pi * 880 * t)) * curve(n, (0, 0), (0.45, 0), (0.6, 1), (1, 0)) * 0.05
+    return room(rustle * 0.5 + breath * 0.7 + note, rng, 0.6, 0.18, 4000)
+
+
+def lantern_music(rng):
+    """
+    For the night of the lanterns. The Elder's tune (up a fifth, down a step) as a slow waltz: somebody picks it out alone, a
+    flute has it next, then the whole village is humming it, and at the end it's only the one who started.
+    """
+    beat = 0.84
+    bar = beat * 3
+    ch = {"D": (38, [57, 62, 66]), "G": (43, [55, 59, 62]), "F#m": (42, [57, 61, 66]), "Bm": (47, [54, 59, 62]), "Em": (40, [55, 59, 64]), "A": (45, [57, 61, 64])}
+    a_line, b_line = ["D", "G", "F#m", "Bm", "G", "Em", "A", "D"], ["A", "Bm", "G", "D", "Em", "A", "G", "A"]
+    a_tune = [(0, 74, 2), (2, 81, 1), (3, 79, 3), (6, 78, 2), (8, 76, 1), (9, 74, 3), (12, 71, 2), (14, 78, 1), (15, 76, 3), (18, 69, 1), (19, 71, 1), (20, 73, 1), (21, 74, 3)]
+    b_tune = [(0, 81, 2), (2, 88, 1), (3, 86, 3), (6, 83, 2), (8, 81, 1), (9, 78, 3), (12, 79, 2), (14, 86, 1), (15, 85, 2), (17, 81, 1), (18, 83, 2), (20, 81, 1), (21, 76, 3)]
+    plan = [("alone", a_line, a_tune), ("flute", a_line, a_tune), ("hum", b_line, b_tune), ("all", a_line, a_tune), ("last", a_line, a_tune)]
+    d = Desk(bar * (3 + 8 * len(plan)) + 7)
+    for i in range(3):                                                       # finding the chord
+        for k, note in enumerate((50, 57, 62, 66, 69, 74)[:3 + i * 2]):
+            d.put(play("pluck", note, 0.6), i * bar + k * beat * 0.5, 0.26 + 0.03 * i, 0.32 + 0.06 * k)
+    for p, (part, line, tune) in enumerate(plan):
+        for b, name in enumerate(line):
+            t0, (bass, notes) = (3 + p * 8 + b) * bar, ch[name]
+            run = [bass + 12, notes[0], notes[1], notes[2], notes[1] + 12 if part in ("hum", "all") else notes[1], notes[0]]
+            for k, note in enumerate(run):
+                if part in ("alone", "last") and k in (1, 5):
+                    continue
+                lag = rng.uniform(-0.012, 0.018)
+                d.put(play("pluck", note, 0.5), max(0, t0 + k * beat / 2 + lag), (0.34 if k == 0 else 0.2) * rng.uniform(0.85, 1.1), 0.3 + 0.06 * k)
+            if part in ("hum", "all"):
+                for j, note in enumerate([bass + 12] + notes):
+                    d.put(play("choir", note, bar * 0.96), t0 + rng.uniform(0, 0.06), 0.2 if part == "all" else 0.14, 0.15 + 0.23 * j)
+                d.put(play("horn", bass, bar * 0.9), t0, 0.12 if part == "all" else 0.07, 0.5)
+            if part == "all" and b % 2 == 0:                                       # one lantern, going up
+                for e in range(3):
+                    d.put(play("glass", (86, 90, 93, 98)[b // 2] + (0 if e < 2 else 12), 0.5), t0 + beat * (1 + e * 0.5), 0.1, 0.2 + 0.3 * e)
+        t0 = (3 + p * 8) * bar
+        for at, note, long in tune:
+            at, long = t0 + at * beat, long * beat
+            slow = 1 + 0.03 * max(0, at - t0 - 5 * bar) / bar if part == "last" else 1
+            at = t0 + (at - t0) * slow
+            if part in ("alone", "last"):
+                d.put(play("pluck", note, long), at, 0.52, 0.45)
+                d.put(play("glass", note, long * 0.6), at + 0.01, 0.1 if part == "alone" else 0.16, 0.6)
+            if part in ("flute", "hum"):
+                d.put(play("flute", note, long * 0.96), at, 0.5, 0.42)
+            if part in ("hum", "all"):
+                d.put(play("choir", note - 12, long * 0.98), at, 0.36 if part == "all" else 0.24, 0.55)
+            if part == "all":
+                d.put(play("flute", note + (12 if note < 77 else 0), long * 0.96), at, 0.26, 0.35)
+                d.put(play("pluck", note, long), at, 0.3, 0.6)
+    return d.master(0.5, 3.2, 3600, 0, 5)
+
+
 def tyrant_music(rng):
     """The Elder's tune, with an army under it. Six quavers to a bar, seventy-two bars, and it goes round again."""
     q = 0.196
@@ -963,6 +1032,11 @@ def everything():
     jobs["ambient/hollow"] = (lambda: hollow_air(rng_for("air")), None)
     for i, sp in enumerate(("tidewyrm", "nightglide", "lumenmoth", "cinderhorn")):
         jobs[f"ambient/far{i + 1}"] = (lambda sp=sp: hollow_far(rng_for("far" + sp), sp), -31)
+    for i in (1, 2, 3):
+        jobs[f"item/ball{i}"] = (lambda i=i: ball(rng_for(f"ball{i}")), -20)
+    for i in (1, 2):
+        jobs[f"item/lantern{i}"] = (lambda i=i: lantern_release(rng_for(f"lantern{i}")), -24)
+    jobs["music/lanterns"] = (lambda: lantern_music(rng_for("lanterns")), -22)
     jobs["music/high_air"] = (lambda: high_air(rng_for("music")), -24)
     jobs["music/hollow"] = (lambda: hollow_music(rng_for("hollow")), -23)
     jobs["music/goat_run"] = (lambda: goat_run_music(rng_for("goats")), -21)
@@ -1041,6 +1115,9 @@ def main():
     event("ambient.crossing", ["ambient/crossing"], "Hundreds of dragons pass over")
     event("ambient.hollow", ["ambient/hollow"])
     event("ambient.hollow_far", [f"ambient/far{i}" for i in range(1, 5)])
+    event("ball.bounce", [f"item/ball{i}" for i in (1, 2, 3)], "Ball bounces")
+    event("lantern.release", ["item/lantern1", "item/lantern2"], "Lantern fills")
+    event("music.lanterns", ["music/lanterns"], stream=True)
     event("music.high_air", ["music/high_air"], stream=True)
     event("music.hollow", ["music/hollow"], stream=True)
     event("music.goat_run", ["music/goat_run"], stream=True)

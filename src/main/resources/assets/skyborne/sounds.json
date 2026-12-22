@@ -248,6 +248,29 @@
       "skyborne:ambient/far4"
     ]
   },
+  "ball.bounce": {
+    "sounds": [
+      "skyborne:item/ball1",
+      "skyborne:item/ball2",
+      "skyborne:item/ball3"
+    ],
+    "subtitle": "subtitles.skyborne.ball.bounce"
+  },
+  "lantern.release": {
+    "sounds": [
+      "skyborne:item/lantern1",
+      "skyborne:item/lantern2"
+    ],
+    "subtitle": "subtitles.skyborne.lantern.release"
+  },
+  "music.lanterns": {
+    "sounds": [
+      {
+        "name": "skyborne:music/lanterns",
+        "stream": true
+      }
+    ]
+  },
   "music.high_air": {
     "sounds": [
       {

@@ -31,6 +31,7 @@ public class SkyborneClient {
 
     @SubscribeEvent
     static void registerPayloads(net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent event) {
+        event.register(dev.skyborne.network.NightPayload.TYPE, (msg, context) -> dev.skyborne.client.CloseClient.onNight(msg));
         event.register(dev.skyborne.network.RunPayload.TYPE, (msg, context) -> dev.skyborne.client.FlightClient.onRun(msg.ticks()));
         event.register(dev.skyborne.network.StoryPayload.TYPE, (msg, context) -> {
             var mc = net.minecraft.client.Minecraft.getInstance();
@@ -51,6 +52,8 @@ public class SkyborneClient {
         event.registerEntityRenderer(ModEntities.FALLING_STAR.get(), context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 4.0F, true));
         event.registerEntityRenderer(ModEntities.ELDER.get(), dev.skyborne.client.ElderRenderer::new);
         event.registerEntityRenderer(ModEntities.NET.get(), context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 2.4F, false));
+        event.registerEntityRenderer(ModEntities.BALL.get(), dev.skyborne.client.BallRenderer::new);
+        event.registerEntityRenderer(ModEntities.SKY_LANTERN.get(), dev.skyborne.client.SkyLanternRenderer::new);
         event.registerEntityRenderer(ModEntities.TRAPPER.get(), context -> new dev.skyborne.client.PersonRenderer<>(context,
                 t -> t.getLook() >= dev.skyborne.entity.TrapperEntity.CAPTAIN ? "trapper_captain" : "trapper_" + t.getLook()));
         event.registerEntityRenderer(ModEntities.HAVEN_FOLK.get(), context -> new dev.skyborne.client.PersonRenderer<>(context, f -> "folk_" + f.who().id));
@@ -63,5 +66,6 @@ public class SkyborneClient {
     @SubscribeEvent
     static void registerHud(RegisterGuiLayersEvent event) {
         FlightClient.registerHud(event);
+        dev.skyborne.client.CloseClient.registerHud(event);
     }
 }

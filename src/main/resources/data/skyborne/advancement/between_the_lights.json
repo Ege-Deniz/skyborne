@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:a_light_for_them",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:lantern"
+    },
+    "title": {
+      "translate": "advancements.skyborne.between_the_lights.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.between_the_lights.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

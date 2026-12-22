@@ -50,6 +50,12 @@ public final class ModItems {
     public static final DeferredItem<dev.skyborne.item.HollowHornItem> HOLLOW_HORN = ITEMS.registerItem("hollow_horn", dev.skyborne.item.HollowHornItem::new,
             p -> p.stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant());
 
+    /** For throwing. What happens next is up to your dragon. */
+    public static final DeferredItem<dev.skyborne.item.BallItem> BALL = ITEMS.registerItem("woolly_ball", dev.skyborne.item.BallItem::new, p -> p.stacksTo(16));
+
+    /** Light it, let go. */
+    public static final DeferredItem<dev.skyborne.item.SkyLanternItem> SKY_LANTERN = ITEMS.registerItem("sky_lantern", dev.skyborne.item.SkyLanternItem::new, p -> p.stacksTo(16));
+
     /** Six flowers on a string. Put it on your dragon; shears take it off again. */
     public static final DeferredItem<Item> FLOWER_GARLAND = ITEMS.registerSimpleItem("flower_garland", p -> p.stacksTo(16));
 

@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:under_the_wing",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:wet_sponge"
+    },
+    "title": {
+      "translate": "advancements.skyborne.wasnt_asked.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.wasnt_asked.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:on_your_head",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:feather"
+    },
+    "title": {
+      "translate": "advancements.skyborne.doing_its_best.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.doing_its_best.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

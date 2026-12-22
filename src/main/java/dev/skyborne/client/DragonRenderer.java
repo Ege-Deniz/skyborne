@@ -8,8 +8,11 @@ import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.GeoRenderer;
 import com.geckolib.renderer.base.RenderPassInfo;
+import com.geckolib.cache.model.GeoBone;
 import com.geckolib.renderer.layer.builtin.AutoGlowingGeoLayer;
+import com.geckolib.renderer.layer.builtin.BlockAndItemGeoLayer;
 import com.geckolib.renderer.layer.builtin.TextureLayerGeoLayer;
+import com.geckolib.util.RenderUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
@@ -21,8 +24,14 @@ import dev.skyborne.flight.FlightState;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
 
 /**
  * Draws each species with its own body: geckolib/models/entity/dragon_<species>.geo.json, animated by
@@ -65,6 +74,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         this.withRenderLayer(r -> new WornLayer<>(r, "garland", GARLAND));
         this.withRenderLayer(r -> new WornLayer<>(r, "ropes", ROPED));
         this.withRenderLayer(AutoGlowingGeoLayer::new);
+        this.withRenderLayer(r -> new MouthLayer<>(context, r));
         this.withRenderLayer(StarLayer::new);
         this.shadowRadius = 1.4F;
     }
@@ -144,6 +154,40 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
             info.renderState().addGeckolibData(DataTickets.RENDER_COLOR, before & 0xFF000000 | info.getOrDefaultGeckolibData(CLOTH, DragonEntity.PLAIN_CLOTH));
             super.submitRenderTask(info, collector);
             info.renderState().addGeckolibData(DataTickets.RENDER_COLOR, before);
+        }
+    }
+
+    /** Whatever it has in its mouth, held at the front of the jaw. It's a ball. */
+    private static class MouthLayer<R extends LivingEntityRenderState & GeoRenderState> extends BlockAndItemGeoLayer<DragonEntity, Void, R> {
+        /** How far in front of the jaw's hinge, and above it, each of them holds things, in model pixels. */
+        private static final float[] REACH = {7.6F, 9.2F, 9.2F, 8F, 7.6F, 4.4F, 5.6F, 9.2F, 4.2F}, LIFT = {1.2F, 1.8F, 1.2F, 0.6F, 1.4F, 1.4F, 1.2F, 0.6F, 1.2F};
+
+        MouthLayer(EntityRendererProvider.Context context, GeoRenderer<DragonEntity, Void, R> renderer) {
+            super(context, renderer);
+        }
+
+        @Override
+        protected List<RenderData> getRelevantBones(DragonEntity dragon, Void unused, R state, float partialTick) {
+            ItemStack held = dragon.getItemBySlot(EquipmentSlot.MAINHAND);
+            if (held.isEmpty()) return List.of();
+            return List.of(RenderData.item("jaw", ItemDisplayContext.NONE, RenderUtil.createRenderStateForItem(held, this.itemModelResolver, ItemDisplayContext.NONE, dragon)));
+        }
+
+        @Override
+        public void addRenderData(DragonEntity dragon, Void unused, R state, float partialTick) {
+            state.addGeckolibData(CONTENTS, this.getRelevantBones(dragon, unused, state, partialTick));
+        }
+
+        @Override
+        protected void submitItemStackRender(PoseStack poseStack, GeoBone bone, ItemStackRenderState item, ItemDisplayContext display, R state, SubmitNodeCollector collector, int light) {
+            int sp = Math.floorMod(state.getOrDefaultGeckolibData(SPECIES, 0), ALL.length);
+            // the ball stays the size it is, whoever is carrying it: a mouthful for a big one, and most of a hatchling
+            float size = 0.72F / Math.max(0.2F, state.scale * state.ageScale);
+            poseStack.pushPose();
+            poseStack.translate(0, LIFT[sp] / 16F, -REACH[sp] / 16F);
+            poseStack.scale(size, size, size);
+            super.submitItemStackRender(poseStack, bone, item, display, state, collector, light);
+            poseStack.popPose();
         }
     }
 

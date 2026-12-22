@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:under_the_wing",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:campfire"
+    },
+    "title": {
+      "translate": "advancements.skyborne.night_under_the_wing.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.night_under_the_wing.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

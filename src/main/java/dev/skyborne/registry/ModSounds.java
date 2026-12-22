@@ -54,6 +54,12 @@ public final class ModSounds {
     /** What the Hollow sounds like when nothing is happening, and what you sometimes hear on the far side of it. */
     public static final DeferredHolder<SoundEvent, SoundEvent> HOLLOW_AIR = sound("ambient.hollow");
     public static final DeferredHolder<SoundEvent, SoundEvent> HOLLOW_FAR = sound("ambient.hollow_far");
+    /** Wool on grass. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> BALL = sound("ball.bounce");
+    /** Paper filling with warm air, and going. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> LANTERN = sound("lantern.release");
+    /** For the night of the lanterns. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> LANTERN_MUSIC = sound("music.lanterns");
     /** Quiet music for high, unhurried flying. */
     public static final DeferredHolder<SoundEvent, SoundEvent> HIGH_AIR = sound("music.high_air");
 

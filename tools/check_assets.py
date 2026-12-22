@@ -154,6 +154,12 @@ text(*["folk.skyborne." + k for k in ("maren.codex", "tobb.saddle", "tobb.bags",
      *[f"{k}.skyborne.{sp}{e}" for sp in species for k, e in (("species", ""), ("codex", ".home"), ("codex", ".lore"), ("codex", ".hint"))],
      *[k for i in re.findall(r'^    [A-Z_]+\("([a-z_]+)", \d+ \* 20\)', next(s for p, s in java.items() if p.endswith("DragonSkill.java")), re.M) for k in (f"skill.skyborne.{i}", f"skill.skyborne.{i}.desc")],
      *[f"breath.skyborne.{b.strip().lower()}" for b in re.search(r"enum Breath \{([^}]*)\}", code)[1].split(",")])
+# dreams, and the night of the lanterns
+sleep = next(s for p, s in java.items() if p.endswith("/Shelter.java"))
+text(*[f"dream.skyborne.{k}" for k in re.findall(r'"([a-z_]+)"', re.search(r"DREAMS = List.of\(([^)]*)\)", sleep)[1])], *[f"dream.skyborne.{sp}.{i}" for sp in species for i in (0, 1)],
+     *[f"lanterns.skyborne.{w}.{e}" for w in ("maren", "pip", "tobb", "oren") for e in ("before", "after")])
+for n in ("sky_lantern", "sky_lantern_glow"):
+    exists("textures/entity", f"skyborne:{n}", ".png", JAVA)
 for n in ("trapper_0", "trapper_1", "trapper_2", "trapper_captain"):
     exists("textures/entity/person", f"skyborne:{n}", ".png", JAVA)
 for sp in species:

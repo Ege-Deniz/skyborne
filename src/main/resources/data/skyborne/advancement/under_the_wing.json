@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:tame",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:leather"
+    },
+    "title": {
+      "translate": "advancements.skyborne.under_the_wing.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.under_the_wing.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

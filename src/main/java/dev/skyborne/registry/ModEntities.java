@@ -38,6 +38,16 @@ public final class ModEntities {
             "net", dev.skyborne.entity.NetEntity::new, MobCategory.MISC,
             builder -> builder.sized(1.1F, 0.5F).clientTrackingRange(6).updateInterval(2));
 
+    /** Wool, wound tight, on its way somewhere. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.BallEntity>> BALL = ENTITIES.registerEntityType(
+            "ball", dev.skyborne.entity.BallEntity::new, MobCategory.MISC,
+            builder -> builder.sized(0.4F, 0.4F).clientTrackingRange(6).updateInterval(2));
+
+    /** Paper and a candle, going up. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.SkyLanternEntity>> SKY_LANTERN = ENTITIES.registerEntityType(
+            "sky_lantern", dev.skyborne.entity.SkyLanternEntity::new, MobCategory.MISC,
+            builder -> builder.sized(0.8F, 1.0F).clientTrackingRange(14).updateInterval(5).noSave().fireImmune());
+
     /** Catches dragons for a living. */
     public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.TrapperEntity>> TRAPPER = ENTITIES.registerEntityType(
             "trapper", dev.skyborne.entity.TrapperEntity::new, MobCategory.MISC,

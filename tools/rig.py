@@ -820,6 +820,19 @@ class Anim:
             self.bend((0, [0, 0, 0]), (0.8, [-34, 0, 0]), (1.6, [-38, 0, 0]), (2.6, [0, 0, 0])),
             self.jaw((0, 0), (0.8, 4), (1.2, P.get("gape", 38) * 0.8), (1.7, P.get("gape", 38) * 0.8), (2.1, 0), (2.6, 0))), once=True)
 
+        # ---- one wing held out like a roof, for somebody sitting beside it. Only that wing: the rest goes on with what it was doing
+        # (up, bend, curl) for each of them, measured lying down so that somebody 1.8 blocks tall fits under it with room to spare
+        up, fall, tips = {"nightglide": (78, -60, -40), "cinderhorn": (34, -30, -28), "tidewyrm": (84, -60, -16), "rimeback": (70, -70, -16), "twinstorm": (66, -40, -52),
+                          "thornquill": (78, -30, -28), "duneskate": (70, -60, -52), "mirehood": (84, -60, -40), "lumenmoth": (66, -20, -40)}.get(self.m.sid, (70, -60, -30))
+        roof = dict(up=up, bend=fall, close=0.1, sweep=-12, curl=tips)
+        out_wing = mirrored(merge(*[w.static(ripple=0.8, length=4.0, **roof) for w in self.wings[:1]]))
+        open_ = {b: {"scale": const([1, 1, 1])} for w in self.wings[:1] for b in list(w.names["fingers"]) + [w.names["web1"], w.names["web2"]]}
+        out_wing = merge(out_wing, mirrored(open_))
+        shut_wing = mirrored(merge(*[w.folded(1.0, 4.0) for w in self.wings[:1]]))
+        for side in ("right", "left"):
+            put(f"roof_{side}", 4.0, {b: ch for b, ch in out_wing.items() if side in b})
+            put(f"furl_{side}", 4.0, {b: ch for b, ch in shut_wing.items() if side in b})
+
         # ---- eyes, on a layer of their own
         bl_ = P.get("blink", 4.6)
         shut, open_ = [1, 1, 1], [1, 0.01, 1]

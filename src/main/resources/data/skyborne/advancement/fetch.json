@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:tame",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:woolly_ball"
+    },
+    "title": {
+      "translate": "advancements.skyborne.fetch.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.fetch.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

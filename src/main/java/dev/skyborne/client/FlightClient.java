@@ -62,7 +62,7 @@ public final class FlightClient {
     /** Your dragon's species skill. R by default. */
     public static final KeyMapping SKILL_KEY = new KeyMapping("key.skyborne.skill", InputConstants.KEY_R, CATEGORY);
 
-    private static net.minecraft.sounds.@org.jspecify.annotations.Nullable Music highAir, tyrant, goatRun;
+    private static net.minecraft.sounds.@org.jspecify.annotations.Nullable Music highAir, tyrant, goatRun, lanterns;
 
     /** Above the clouds the game's own music gives way to a quieter one. */
     private static void selectMusic(net.neoforged.neoforge.client.event.SelectMusicEvent event) {
@@ -77,6 +77,11 @@ public final class FlightClient {
         if (left > 0 && left < 400) {
             if (goatRun == null) goatRun = new net.minecraft.sounds.Music(dev.skyborne.registry.ModSounds.GOAT_RUN_MUSIC, 0, 0, true);
             event.setMusic(goatRun);
+            return;
+        }
+        if (CloseClient.lanternNight()) {
+            if (lanterns == null) lanterns = new net.minecraft.sounds.Music(dev.skyborne.registry.ModSounds.LANTERN_MUSIC, 0, 20 * 60, true);
+            event.setMusic(lanterns);
             return;
         }
         if (!SkyborneClientConfig.HIGH_AIR_MUSIC.get()) return;
@@ -98,6 +103,7 @@ public final class FlightClient {
         event.register(SKILL_KEY);
         event.register(LEAP_KEY);
         event.register(CLAW_KEY);
+        event.register(CloseClient.CIRCLE_KEY);
     }
 
     private FlightClient() {}
@@ -142,6 +148,8 @@ public final class FlightClient {
             if (d != null) {
                 ClientPacketDistributor.sendToServer(dev.skyborne.network.ClawPayload.INSTANCE);
                 if (flying) d.flight.shake = Math.max(d.flight.shake, 0.25F);
+            } else if (mc.player != null) {
+                CloseClient.clawOnFoot(mc.player);
             }
         }
         if (ticks % 5 == 0) hint = d == null || mc.player == null ? null : clawHint(mc, d);

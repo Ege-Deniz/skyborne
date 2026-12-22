@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:fetch",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:elytra"
+    },
+    "title": {
+      "translate": "advancements.skyborne.out_of_thin_air.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.out_of_thin_air.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

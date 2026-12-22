@@ -51,6 +51,11 @@ public final class SkyborneCommands {
                     ctx.getSource().sendSuccess(() -> Component.literal("Look up."), false);
                     return 1;
                 }))
+                .then(Commands.literal("lanterns").executes(ctx -> {
+                    if (dev.skyborne.world.LanternNight.begin(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException())) return 1;
+                    ctx.getSource().sendFailure(Component.translatable("lanterns.skyborne.nobody"));
+                    return 0;
+                }))
                 .then(Commands.literal("elder").executes(ctx ->
                         dev.skyborne.world.ElderSightings.summon(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()) ? 1 : 0))
                 .then(Commands.literal("crossing").executes(ctx -> dev.skyborne.world.GreatCrossing.summon(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()) ? 1 : 0))

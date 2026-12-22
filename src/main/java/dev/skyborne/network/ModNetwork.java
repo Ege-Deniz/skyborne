@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class ModNetwork {
     @SubscribeEvent
     static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("7");
+        var registrar = event.registrar("8");
         registrar.playToServer(RiderStatePayload.TYPE, RiderStatePayload.CODEC, RiderStatePayload::handle);
         registrar.playToServer(BreathPayload.TYPE, BreathPayload.CODEC, BreathPayload::handle);
         registrar.playToServer(SkillPayload.TYPE, SkillPayload.CODEC, SkillPayload::handle);
@@ -23,6 +23,7 @@ public final class ModNetwork {
         registrar.playToServer(ClawPayload.TYPE, ClawPayload.CODEC, ClawPayload::handle);
         registrar.playToClient(StoryPayload.TYPE, StoryPayload.CODEC);
         registrar.playToClient(RunPayload.TYPE, RunPayload.CODEC);
+        registrar.playToClient(NightPayload.TYPE, NightPayload.CODEC);
     }
 
     /**
