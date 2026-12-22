@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:first_flight",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:lead"
+    },
+    "title": {
+      "translate": "advancements.skyborne.claws.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.claws.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "parent": "skyborne:unbound",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:sunflower"
+    },
+    "title": {
+      "translate": "advancements.skyborne.old_friend.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.old_friend.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

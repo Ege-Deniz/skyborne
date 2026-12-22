@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:claws",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:goat_basket"
+    },
+    "title": {
+      "translate": "advancements.skyborne.goat_run.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.goat_run.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:first_flight",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:saddlebags"
+    },
+    "title": {
+      "translate": "advancements.skyborne.room_for_one_more.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.room_for_one_more.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

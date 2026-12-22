@@ -9,6 +9,7 @@ import dev.skyborne.registry.ModSounds;
 import dev.skyborne.world.HollowRealm;
 import dev.skyborne.world.Isles;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -62,6 +63,9 @@ public class HavenFolkEntity extends PathfinderMob {
     private static final Who[] ALL = Who.values();
     private static final EntityDataAccessor<Byte> DATA_WHO = SynchedEntityData.defineId(HavenFolkEntity.class, EntityDataSerializers.BYTE);
     private int said, saidTo, wave;
+    private final RideTalk ride = new RideTalk(this);
+    /** Came with a dragon to somebody else's goat run, and goes home with it. */
+    private boolean guest;
 
     public HavenFolkEntity(EntityType<? extends HavenFolkEntity> type, Level level) {
         super(type, level);
@@ -114,6 +118,11 @@ public class HavenFolkEntity extends PathfinderMob {
         if (!(this.level() instanceof ServerLevel level)) return;
         if (this.said > 0) this.said--;
         if (this.wave > 0) this.wave--;
+        if (this.getVehicle() instanceof DragonEntity d) {
+            this.ride.tick(level, d);
+            return;
+        }
+        if (this.tickCount % 100 == 0 && (this.guest || this.isStranded(level))) this.goHome(level);
         // somebody's going over: everybody looks up
         if (this.wave <= 0 && this.tickCount % 20 == 0) {
             for (Player p : level.players()) {
@@ -125,6 +134,35 @@ public class HavenFolkEntity extends PathfinderMob {
             }
         }
         if (this.wave > 380 && this.tickCount % 9 == 0) this.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT);
+    }
+
+    // ================================================================ out and about
+
+    public RideTalk ride() {
+        return this.ride;
+    }
+
+    public void setGuest() {
+        this.guest = true;
+    }
+
+    /** You took them somewhere and left them there. They manage. */
+    private boolean isStranded(ServerLevel level) {
+        return !this.isPassenger() && this.hasHome() && !this.getHomePosition().closerToCenterThan(this.position(), 52) && level.getNearestPlayer(this, 40) == null;
+    }
+
+    /** Server: back to where they live, without anybody seeing how. */
+    public void goHome(ServerLevel level) {
+        this.stopRiding();
+        if (this.guest || !this.hasHome()) {
+            if (this.guest) this.discard();
+            return;
+        }
+        BlockPos at = this.getHomePosition();
+        if (at.closerToCenterThan(this.position(), 12)) return;
+        level.sendParticles(ParticleTypes.POOF, this.getX(), this.getY() + 0.8, this.getZ(), 12, 0.3, 0.6, 0.3, 0.02);
+        this.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        this.resetFallDistance();
     }
 
     // ================================================================ talking
@@ -157,6 +195,8 @@ public class HavenFolkEntity extends PathfinderMob {
     private Component words(ServerLevel level, Player p) {
         String me = "folk.skyborne." + this.who().id + ".";
         int stage = Journey.stage(p);
+        // you can fly, and there's a seat behind you: sooner or later they ask
+        if (stage >= 1 && !Journey.did(p, "ride_" + this.who().id) && this.random.nextInt(3) == 0) return Component.translatable("ride.skyborne." + this.who().id + ".ask");
         switch (this.who()) {
             case TOBB -> {
                 if (Journey.once(p, "tobb_saddle")) {
@@ -254,12 +294,14 @@ public class HavenFolkEntity extends PathfinderMob {
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         output.putInt("Who", this.who().ordinal());
+        output.putBoolean("Guest", this.guest);
     }
 
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         this.entityData.set(DATA_WHO, (byte) input.getIntOr("Who", 0));
+        this.guest = input.getBooleanOr("Guest", false);
     }
 
     private class StandAndTalk extends Goal {

@@ -47,5 +47,9 @@ public final class ModBlocks {
     public static final DeferredBlock<dev.skyborne.block.HollowCrystalBlock> HOLLOW_CRYSTAL = BLOCKS.registerBlock("hollow_crystal", dev.skyborne.block.HollowCrystalBlock::new,
             p -> p.mapColor(MapColor.DIAMOND).strength(2.0F, 12.0F).sound(SoundType.AMETHYST).lightLevel(s -> s.getValue(dev.skyborne.block.HollowCrystalBlock.LIT) ? 15 : 6));
 
+    /** Nearly three blocks across. For goats. */
+    public static final DeferredBlock<dev.skyborne.block.GoatBasketBlock> GOAT_BASKET = BLOCKS.registerBlock("goat_basket", dev.skyborne.block.GoatBasketBlock::new,
+            p -> p.mapColor(MapColor.WOOD).strength(1.0F).sound(SoundType.BAMBOO_WOOD).noOcclusion());
+
     private ModBlocks() {}
 }

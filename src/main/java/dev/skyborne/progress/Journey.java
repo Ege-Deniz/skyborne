@@ -113,6 +113,28 @@ public final class Journey {
         return true;
     }
 
+    /** Whether {@link #once} has already been used up. */
+    public static boolean did(Player p, String what) {
+        return root(p).getBooleanOr("once_" + what, false);
+    }
+
+    /** Keep a few words about something, and when it was. */
+    public static void note(Player p, String what, String words) {
+        CompoundTag root = root(p);
+        root.putString("note_" + what, words);
+        root.putLong("noted_" + what, p.level().getGameTime());
+    }
+
+    /** What was kept, or nothing. */
+    public static String noted(Player p, String what) {
+        return root(p).getStringOr("note_" + what, "");
+    }
+
+    /** How many ticks ago that was. */
+    public static long sinceNoted(Player p, String what) {
+        return p.level().getGameTime() - root(p).getLongOr("noted_" + what, 0L);
+    }
+
     /** True once a day. */
     public static boolean today(Player p, String what) {
         CompoundTag root = root(p);

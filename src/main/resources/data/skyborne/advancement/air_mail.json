@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:claws",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:emerald"
+    },
+    "title": {
+      "translate": "advancements.skyborne.air_mail.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.air_mail.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

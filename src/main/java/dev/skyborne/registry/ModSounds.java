@@ -43,6 +43,14 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> TYRANT_BREATHE = sound("tyrant.breathe");
     public static final DeferredHolder<SoundEvent, SoundEvent> HOLLOW_MUSIC = sound("music.hollow");
     public static final DeferredHolder<SoundEvent, SoundEvent> TYRANT_MUSIC = sound("music.tyrant");
+    /** Leather and claw, opening and closing. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> CLAWS = sound("dragon.claws");
+    /** Fiddles, for a goat run. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> GOAT_RUN_MUSIC = sound("music.goat_run");
+    /** Several hundred of them going over at once, a long way up. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> CROSSING = sound("ambient.crossing");
+    /** What the big one sounds like now. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> TYRANT_SONG = sound("tyrant.song");
     /** What the Hollow sounds like when nothing is happening, and what you sometimes hear on the far side of it. */
     public static final DeferredHolder<SoundEvent, SoundEvent> HOLLOW_AIR = sound("ambient.hollow");
     public static final DeferredHolder<SoundEvent, SoundEvent> HOLLOW_FAR = sound("ambient.hollow_far");

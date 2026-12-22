@@ -99,7 +99,7 @@ Carry a **Dragon Codex** (book + gold ingot + feather) and every species you get
 | ■ | **05 Life cycle** | Eggs that hatch near warmth, babies that grow a little every day, coats passed down from both parents |
 | □ | **06 Real art** | Hand-made Blockbench model and animations |
 | ■ | **07 Species** | All nine species with their own bodies, breath and a signature skill each, plus a Dragon Codex that fills in |
-| ◆ | **08 World** | Wild dragons by biome, the Haven village, wild flocks you can fly with, wild nests with guarding mothers, buried treasure, sky isles, starfall nights, the Elder, trappers and their ships, the Hollow and what sleeps there, an advancement journey (done); a riders' academy next |
+| ◆ | **08 World** | Wild dragons by biome, the Haven village, wild flocks you can fly with, wild nests with guarding mothers, buried treasure, sky isles, starfall nights, the Elder, trappers and their ships, the Hollow and what sleeps there, the goat run, the Great Crossing, an advancement journey (done); a riders' academy next |
 | ◆ | **09 Ace + polish** | A voice for every species and music above the clouds (done); advanced flight next |
 
 ## What works today
@@ -156,7 +156,17 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 | **Lazy** | a little slower, but gets its stamina back fast |
 | **Greedy** | food builds trust twice as fast; brings more gifts, and starts bringing them from a lower roost tier |
 
-**It will catch you.** Fall off something high with a loyal, saddled dragon nearby and it's already on its way: it dives in under you and you land in the saddle. Or jump on purpose. Press **G** in mid-air (20 blocks up or more) and you leap off; your dragon folds its wings, drops beside you and scoops you up before the ground does. Press G again and it catches you right away. Tell a dragon to stay and it stays, unless it would follow you anywhere.
+**It will catch you.** Fall off something high with a loyal, saddled dragon nearby and it's already on its way: it dives in under you and you land in the saddle. Or jump on purpose. Press **B** in mid-air (20 blocks up or more) and you leap off; your dragon folds its wings, drops beside you and scoops you up before the ground does. Press B again and it catches you right away. Tell a dragon to stay and it stays, unless it would follow you anywhere.
+
+**Claws.** Fly low over something and press **V**, and your dragon picks it up: a sheep, a boat, a villager with places to be, a creeper you'd rather have somewhere else. It hangs there under you, complaining. Press V again to let go. Your dragon won't drop anything that minds from too high up; monsters don't count. Pass over loose items and it sweeps them up.
+
+**Room for one more.** The saddle has a second seat. Land beside Maren, Tobb, Isla, Oren or Pip, press **V**, and they climb on behind you. They talk. They notice how high you are, that it's raining, that you've just turned them upside down. Each of the five has one thing they've always wanted to see from up there. Find out what it is and they'll never forget it. Other players can ride behind you too.
+
+**The goat run.** Ring the bell by the arena in the Haven twice, and somebody lets the goats out. You, Isla, Tobb and Pip each have a basket. Snatch goats off the hill, drop them in from the air, and roll if somebody comes up beside you, because they're after yours. When there are none left, Old Marigold comes down the hill. Nobody has ever got Old Marigold into a basket.
+
+**Dragons with jobs.** Give a dragon a roost and it finds something to do about the place. The Cinderhorn breathes on the furnace. The Tidewyrm waters the garden. The Nightglide can't stand a mess and puts what's lying about into the chest. One of the Twinstorm's heads stays up to keep watch. All nine have something, and nobody tells them to do it.
+
+**Mornings when they all go over.** Once in a while the birds stop, and you hear wings. Hundreds of them, crossing the whole sky at once. You can fly up and go with them. One of the small ones may need a hand.
 
 **Every dragon has a story.** Right-click a dragon with the Dragon Codex and you get its page: its portrait, its temper, what it loves, who its parents were, and a diary of what you two have been through. *"You told it to stay. You fell. It didn't stay."* It writes itself as you play, and no two dragons end up with the same one.
 
@@ -200,9 +210,9 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 
 **Buried treasure.** A dragon that's grown fond of you will sometimes stop, dig, and nose something up for you: bones and nuggets mostly, now and then an emerald, a diamond, a name tag, even a dragon egg. Greedy dragons dig twice as often.
 
-**A journey to remember.** Open the advancements screen (L) and you'll find a Skyborne tab that grows with your story: your first tame, your first flight, breaking through the clouds, breaching out of the sea on a Tidewyrm, skimming lava on a Cinderhorn, riding a Twinstorm through thunder, flying with a wild flock, giving a dragon the roost it deserves, jumping off and being caught. Thirty-two moments, some of them hard to find.
+**A journey to remember.** Open the advancements screen (L) and you'll find a Skyborne tab that grows with your story: your first tame, your first flight, breaking through the clouds, breaching out of the sea on a Tidewyrm, skimming lava on a Cinderhorn, riding a Twinstorm through thunder, flying with a wild flock, giving a dragon the roost it deserves, jumping off and being caught. Forty-four moments, some of them hard to find.
 
-**Going further.** Hang **Saddlebags** (leather, string and chests) over a saddled dragon and it carries 27 stacks for you: sneak-right-click behind the saddle to open them. Rub any dye into the saddle cloth to change its colour.
+**Going further.** Hang **Saddlebags** (leather, string and chests) over a saddled dragon and it carries 27 stacks for you: sneak-right-click behind the saddle to open them. Rub any dye into the saddle cloth to change its colour. A **Flower Garland** (flowers around a piece of string) goes round its neck; shears take it off again.
 
 **The flight.** Put a **Dragon Saddle** on a grown dragon, then right-click to climb on.
 
@@ -215,7 +225,8 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 | Shift | get off | dive (it won't throw you off up high) |
 | Sprint | run | hold to boost · with a full flow bar: **Surge** |
 | Attack | | **breathe fire** (6 shots, they recharge) |
-| G | | **leap off**: your dragon catches you (again to be caught at once) |
+| V | take somebody along, or let them off | **claws**: grab what's under you, let go of what you've got |
+| B | | **leap off**: your dragon catches you (again to be caught at once) |
 | R | **species skill** | **species skill**, once your dragon trusts you enough (rebind under *Skyborne Dragons* in Controls) |
 
 It's built for feel, not realism. The nose follows your view on a spring that never overshoots, so turns are quick when you're slow and wide, sweeping arcs when you're fast. You can't stall: cruising is free, and only boosting uses stamina. Diving banks speed that carries through the pull-out, so a dive into a long swoop low over the water feels as big as it looks. Touch the ground too fast and you bounce back up and keep skimming instead of crashing. The camera switches to third person on take-off, pulls back as you speed up, leans into turns, and widens with speed lines; every effect can be turned off in the mod's settings.
@@ -242,10 +253,12 @@ It's built for feel, not realism. The nose follows your view on a spring that ne
 - Maren, Tobb, Isla, Oren and Pip, who live there
 - a great hall with feast tables, a long hearth, a throne, supply chests and a hatchery of eggs warming by the fire
 - a plaza with a bonfire updraft that throws you into the sky, and perch pillars
-- an arena with targets and straw dummies to practise your breath on
+- an arena with targets and straw dummies to practise your breath on, a bell, and four goat baskets on posts
 - a watchtower with a second updraft on top
 - a fish pond whose traps keep the troughs on its bank stocked
 - a saddle-maker's smithy, a log palisade with four gates, and a ring of gale rings circling the sky for laps
+
+A Haven built with an older version won't have the bell or the baskets. You can add them yourself: a **Goat Basket** is sticks, wool and a hay bale, an empty hand changes its colour, and any bell within about 28 blocks of the gold one will do.
 
 **To see things without waiting for them** (needs cheats):
 
@@ -256,6 +269,8 @@ It's built for feel, not realism. The nose follows your view on a spring that ne
 | `/skyborne starfall` | makes the stars fall for a while |
 | `/skyborne elder` | brings the Elder by |
 | `/skyborne snare`, `camp` or `ship` | puts one of the trappers' works in front of you |
+| `/skyborne goatrun` | starts a goat run, if there's a gold basket nearby |
+| `/skyborne crossing` | sends them all over |
 | `/skyborne hollow` | takes you to the Hollow |
 
 ## Run it
@@ -284,8 +299,9 @@ Because the mod adds a dimension of its own, Minecraft may say a new world uses 
 src/main/java/dev/skyborne/
   entity/      DragonEntity: AI, taming, breeding, animation states; DragonSpecies; the breath; trappers, Haven folk, the giants
   haven/       HavenBuilder: the village generator behind /skyborne haven
+  goatrun/     the goat run and the three who want your goats
   progress/    how far your own story has come, and who remembers you
-  world/       nests, sky isles, starfall, the Elder's visits, the trappers' works, the Hollow
+  world/       nests, sky isles, starfall, the Elder's visits, the Great Crossing, the trappers' works, the Hollow
   client/      renderers, rider controls, the codex and the story page
   registry/    entities, items, creative tab, tags
   config/      server-synced settings (griefing is off by default)
@@ -306,6 +322,8 @@ tools/
   preview_isles.py            draws the sky isles without starting the game
   check_assets.py             finds textures, models, sounds, text and data that point nowhere
   gen_aerie_assets.py         writes the aerie blocks' textures, models, recipes and loot
+  gen_goatrun_assets.py       writes the goat baskets, the flower garland and the far-off flock
+  gen_progression.py          writes the advancements
   gen_species_assets.py       writes the eggs, the Haven Charter, wild spawn rules and species names
   art/                        writes every image in this README
 docs/

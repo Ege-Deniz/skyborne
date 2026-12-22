@@ -95,19 +95,32 @@ for n in re.findall(r'registerBlock\("([a-z_]+)"', code):
     exists("blockstates", f"skyborne:{n}", ".json", JAVA)
     exists("loot_table/blocks", f"skyborne:{n}", ".json", JAVA, "data")
 
+species = re.findall(r'^    [A-Z]+\("([a-z]+)"', next(s for p, s in java.items() if p.endswith("DragonSpecies.java")), re.M)
+FOLK = ("maren", "tobb", "isla", "oren", "pip")
 for p, src in java.items():
     if p.endswith("Achievements.java"):
         continue
     for a in re.findall(r'grant\([^;]*?"([a-z_]+)"\)', src) + re.findall(r'clientAchieve\.accept\("([a-z_]+)"\)', src):
         exists("advancement", f"skyborne:{a}", ".json", p, "data")
     for key in re.findall(r'remember\((?:\w+ \? )?"([a-z_]+)"', src):
-        if f"story.skyborne.{key}" not in lang:
-            say(p, f"no story text for {key}")
+        # "work_" + species, "passenger_" + who
+        for k in [key] if not key.endswith("_") else [key + x for x in (species if key == "work_" else FOLK)]:
+            if f"story.skyborne.{k}" not in lang:
+                say(p, f"no story text for {k}")
+    if p.endswith("RideTalk.java"):
+        for what in set(re.findall(r'(?:say|first)\(rider, "([a-z_]+)"\)', src)) | {"off", "changed_mind", "ask", "gift", "gift.note", "idle.0", "idle.1", "idle.2", "idle.3"}:
+            for w in FOLK:
+                if f"ride.skyborne.{w}.{what}" not in lang:
+                    say(p, f"{w} has nothing to say about {what}")
+    if p.endswith("Rival.java"):
+        for what in set(re.findall(r'say\("([a-z_]+)"\)', src)) | {"in.0", "in.1", "in.2", "won", "won_her"}:
+            for w in ("isla", "tobb", "pip"):
+                if f"run.skyborne.{w}.{what}" not in lang:
+                    say(p, f"{w} has nothing to say about {what} in the goat run")
     for key in re.findall(r'translatable\("([a-z_.]+)"', src):
         if ".skyborne" in key and key not in lang and not any(k.startswith(key) for k in lang):
             say(p, f"no text for {key}")
 sounds = files[os.path.join(RES, "assets", "skyborne", "sounds.json")]
-species = re.findall(r'^    [A-Z]+\("([a-z]+)"', next(s for p, s in java.items() if p.endswith("DragonSpecies.java")), re.M)
 for s in [f"dragon.{sp}.{k}" for sp in species for k in ("call", "roar")] + re.findall(r'= sound\("([a-z_.]+)"\)', code):
     if s not in sounds:
         say(JAVA, f"sound {s} is not in sounds.json")

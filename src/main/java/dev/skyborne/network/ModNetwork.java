@@ -13,14 +13,16 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class ModNetwork {
     @SubscribeEvent
     static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("6");
+        var registrar = event.registrar("7");
         registrar.playToServer(RiderStatePayload.TYPE, RiderStatePayload.CODEC, RiderStatePayload::handle);
         registrar.playToServer(BreathPayload.TYPE, BreathPayload.CODEC, BreathPayload::handle);
         registrar.playToServer(SkillPayload.TYPE, SkillPayload.CODEC, SkillPayload::handle);
         registrar.playToServer(AchievePayload.TYPE, AchievePayload.CODEC, AchievePayload::handle);
         registrar.playToServer(LeapPayload.TYPE, LeapPayload.CODEC, LeapPayload::handle);
-        registrar.playToServer(ShakeOffPayload.TYPE, ShakeOffPayload.CODEC, ShakeOffPayload::handle);
+        registrar.playToServer(RollPayload.TYPE, RollPayload.CODEC, RollPayload::handle);
+        registrar.playToServer(ClawPayload.TYPE, ClawPayload.CODEC, ClawPayload::handle);
         registrar.playToClient(StoryPayload.TYPE, StoryPayload.CODEC);
+        registrar.playToClient(RunPayload.TYPE, RunPayload.CODEC);
     }
 
     /**

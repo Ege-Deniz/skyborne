@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:crossing",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:turtle_egg"
+    },
+    "title": {
+      "translate": "advancements.skyborne.little_one.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.little_one.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

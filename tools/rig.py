@@ -292,7 +292,7 @@ def feather_fan(rows):
     return build
 
 
-def tack(m, y, half, z, length, belly, seat=(5.0, 6.0), neck=None, muzzle=None):
+def tack(m, y, half, z, length, belly, seat=(5.0, 6.0), neck=None, muzzle=None, garland=None):
     """
     The saddle, saddlebags and (for a dragon in trouble) ropes. They are part of every model but painted into textures
     of their own, so they only show when the game draws those. y = top of the back, half = half width there.
@@ -321,13 +321,23 @@ def tack(m, y, half, z, length, belly, seat=(5.0, 6.0), neck=None, muzzle=None):
             bone, yy, zz, ww, hh = spec
             m.cube(bone, [-ww / 2 - 0.4, yy - hh / 2 - 0.4, zz], [ww + 0.8, hh + 0.8, 1.1], "rope")
             m.cube(bone, [-ww / 2 - 0.3, yy - hh / 2 - 0.3, zz + 2.0], [ww + 0.6, hh + 0.6, 1.0], "rope")
+    # flowers: a ring of leaves, and blossoms all the way round it. (bone, y, z, w, h, x)
+    for bone, yy, zz, ww, hh, xx in garland or [(*neck, 0)]:
+        zz += 0.6
+        m.cube(bone, [xx - ww / 2 - 0.55, yy - hh / 2 - 0.75, zz], [ww + 1.1, hh + 1.3, 1.5], "flower", leaf=True)
+        n = max(9, round((ww + hh) * 0.95))
+        for k in range(n):
+            a, big = 2 * math.pi * (k + 0.5) / n, 1.9 if k % 3 else 2.3
+            x, y_ = xx + math.sin(a) * (ww / 2 + 0.55), yy - 0.1 + math.cos(a) * (hh / 2 + 0.6)
+            m.cube(bone, [x - big / 2, y_ - big / 2, zz + 0.75 - big / 2 + (0.35 if k % 2 else -0.35)], [big, big, big], "flower", blossom=k,
+                   pivot=[x, y_, zz + 0.75], rot=[0, 0, -math.degrees(a) + (12 if k % 2 else -10)])
 
 
 # ======================================================================== painting
 class Base(Painter):
     """Shared styles. A species sets self.p (palette) and can override pattern()/any style."""
     p = {}
-    OVERLAY = ("cloth", "leather", "bag", "rope")
+    OVERLAY = ("cloth", "leather", "bag", "rope", "flower")
 
     # ---- hide
     def level(self, c, f, fx, fy):
@@ -549,7 +559,7 @@ class Base(Painter):
     # ---- things people put on dragons: not in the skin, each in its own texture (see Painter.overlay)
     def style_cloth(self, *a):
         return None
-    style_leather = style_bag = style_rope = style_cloth
+    style_leather = style_bag = style_rope = style_flower = style_cloth
 
     def over_cloth(self, c, f, fx, fy, i, j, w, h):
         """The blanket is painted in greys; the game dyes it."""
@@ -591,6 +601,19 @@ class Base(Painter):
         if f in ("north", "south") and w > 2 and h > 2 and 0 < i < w - 1 and 0 < j < h - 1:
             return None
         return shade((186, 158, 108), 0.78 if (i + j) % 3 == 0 else 1.0)
+
+    def over_flower(self, c, f, fx, fy, i, j, w, h):
+        if c.data.get("leaf"):
+            if f in ("north", "south") and 0 < i < w - 1 and 0 < j < h - 1 or self.rng.random() < 0.12:
+                return None
+            return shade(((74, 122, 58), (98, 146, 70), (58, 100, 52))[(i * 2 + j) % 3], self.rng.uniform(0.92, 1.08))
+        petal, eye = (((236, 92, 80), (250, 214, 110)), ((250, 250, 244), (246, 200, 72)), ((246, 196, 64), (150, 92, 40)),
+                      ((112, 142, 226), (250, 244, 214)), ((240, 150, 190), (255, 236, 180)))[c.data["blossom"] % 5]
+        if w > 1 and h > 1 and (i in (0, w - 1)) and (j in (0, h - 1)) and w > 2 and h > 2:
+            return None                                                      # round corners
+        if f in ("up", "north") and i == w // 2 and j == h // 2:
+            return eye
+        return shade(petal, 0.86 if (i + j) % 2 else 1.06)
 
 
 # ======================================================================== movement
@@ -780,6 +803,15 @@ class Anim:
         for k, t in enumerate(self.tails):
             sh[t] = {"rotation": kf(*[(1.2 * i / 12, [0, 0 if i in (0, 12) else (13 if (i + k) % 2 else -13), 0]) for i in range(13)], easing="linear")}
         put("shake", 1.2, merge(sh, self.nod(*[(1.2 * i / 12, [0, 0, 0 if i in (0, 12) else (24 if i % 2 else -24) * math.sin(math.pi * i / 12)]) for i in range(13)])), once=True)
+        # claws: the legs come down out of the way they are carried in the air, open, close, and go back up
+        reach = {}
+        for l in self.legs:
+            tuck = P.get("tuck_front", (34, -72, 50)) if l.startswith("front") else P.get("tuck_back", (62, 26, 34))
+            k = 0.7 if l.startswith("front") else 1.0
+            for part, deg, back in (("_leg", -tuck[0] * 0.95 * k, 0.75), ("_shin", -tuck[1] * k, 0.6), ("_foot", -tuck[2] * k, 1.35)):
+                shut_ = deg + (34 if part == "_foot" else 0)
+                reach[l + part] = {"rotation": kf((0, [0, 0, 0]), (0.16, [deg, 0, 0]), (0.26, [deg, 0, 0]), (0.36, [shut_ * back, 0, 0]), (0.7, [0, 0, 0]))}
+        put("grab", 0.7, merge(reach, {"body": {"rotation": kf((0, [0, 0, 0]), (0.18, [-9, 0, 0]), (0.36, [5, 0, 0]), (0.7, [0, 0, 0]))}}), once=True)
         put("nuzzle", 3.2, merge(
             self.bend((0, [0, 0, 0]), (0.9, [P.get("reach", 26), 0, 0]), (2.4, [P.get("reach", 26), 0, 0]), (3.2, [0, 0, 0])),
             self.nod((0, [0, 0, 0]), (0.9, [-10, 0, 0]), (1.3, [-14, 0, 8]), (1.8, [-6, 0, -8]), (2.4, [-10, 0, 0]), (3.2, [0, 0, 0]))), once=True)

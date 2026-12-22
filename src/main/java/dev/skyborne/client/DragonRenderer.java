@@ -43,6 +43,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
     private static final DataTicket<Integer> CLOTH = DataTicket.create("skyborne_cloth", Integer.class);
     private static final DataTicket<Boolean> SADDLED = DataTicket.create("skyborne_saddled", Boolean.class);
     private static final DataTicket<Boolean> BAGS = DataTicket.create("skyborne_bags", Boolean.class);
+    private static final DataTicket<Boolean> GARLAND = DataTicket.create("skyborne_garland", Boolean.class);
     private static final DataTicket<Boolean> BURIED = DataTicket.create("skyborne_buried", Boolean.class);
     private static final DataTicket<Boolean> ROPED = DataTicket.create("skyborne_roped", Boolean.class);
     /** How far the head is turned to look at something, and how hard it is turning in the air (both in radians). */
@@ -61,6 +62,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         this.withRenderLayer(r -> new WornLayer<>(r, "cloth", SADDLED));
         this.withRenderLayer(r -> new WornLayer<>(r, "tack", SADDLED));
         this.withRenderLayer(r -> new WornLayer<>(r, "bags", BAGS));
+        this.withRenderLayer(r -> new WornLayer<>(r, "garland", GARLAND));
         this.withRenderLayer(r -> new WornLayer<>(r, "ropes", ROPED));
         this.withRenderLayer(AutoGlowingGeoLayer::new);
         this.withRenderLayer(StarLayer::new);
@@ -210,6 +212,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         state.addGeckolibData(CLOTH, dragon.getCloth());
         state.addGeckolibData(SADDLED, dragon.hasDragonSaddle());
         state.addGeckolibData(BAGS, dragon.hasBags());
+        state.addGeckolibData(GARLAND, dragon.hasGarland());
         state.addGeckolibData(ROPED, dragon.isRoped());
         state.addGeckolibData(BURIED, dragon.isBuried());
         boolean flying = dragon.isFlyingNow();

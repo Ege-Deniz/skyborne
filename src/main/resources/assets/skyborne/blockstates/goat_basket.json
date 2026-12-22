@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "team=0": {
+      "model": "skyborne:block/goat_basket"
+    },
+    "team=1": {
+      "model": "skyborne:block/goat_basket_blue"
+    },
+    "team=2": {
+      "model": "skyborne:block/goat_basket_orange"
+    },
+    "team=3": {
+      "model": "skyborne:block/goat_basket_pink"
+    }
+  }
+}

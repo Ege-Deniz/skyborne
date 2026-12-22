@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:claws",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:goat_horn"
+    },
+    "title": {
+      "translate": "advancements.skyborne.snatched.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.snatched.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

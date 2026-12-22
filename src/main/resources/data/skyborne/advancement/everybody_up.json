@@ -1,0 +1,49 @@
+{
+  "parent": "skyborne:room_for_one_more",
+  "criteria": {
+    "maren": {
+      "trigger": "minecraft:impossible"
+    },
+    "tobb": {
+      "trigger": "minecraft:impossible"
+    },
+    "isla": {
+      "trigger": "minecraft:impossible"
+    },
+    "oren": {
+      "trigger": "minecraft:impossible"
+    },
+    "pip": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:oak_boat"
+    },
+    "title": {
+      "translate": "advancements.skyborne.everybody_up.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.everybody_up.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "maren"
+    ],
+    [
+      "tobb"
+    ],
+    [
+      "isla"
+    ],
+    [
+      "oren"
+    ],
+    [
+      "pip"
+    ]
+  ]
+}

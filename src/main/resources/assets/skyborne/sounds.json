@@ -137,6 +137,13 @@
     ],
     "subtitle": "subtitles.skyborne.dragon.flap"
   },
+  "dragon.claws": {
+    "sounds": [
+      "skyborne:dragon/claws1",
+      "skyborne:dragon/claws2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.claws"
+  },
   "star.fall": {
     "sounds": [
       "skyborne:star/fall"
@@ -216,6 +223,18 @@
     ],
     "subtitle": "subtitles.skyborne.tyrant.breathe"
   },
+  "tyrant.song": {
+    "sounds": [
+      "skyborne:tyrant/song"
+    ],
+    "subtitle": "subtitles.skyborne.tyrant.song"
+  },
+  "ambient.crossing": {
+    "sounds": [
+      "skyborne:ambient/crossing"
+    ],
+    "subtitle": "subtitles.skyborne.ambient.crossing"
+  },
   "ambient.hollow": {
     "sounds": [
       "skyborne:ambient/hollow"
@@ -241,6 +260,14 @@
     "sounds": [
       {
         "name": "skyborne:music/hollow",
+        "stream": true
+      }
+    ]
+  },
+  "music.goat_run": {
+    "sounds": [
+      {
+        "name": "skyborne:music/goat_run",
         "stream": true
       }
     ]

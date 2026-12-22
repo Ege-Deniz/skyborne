@@ -222,7 +222,7 @@ public final class FlightPhysics {
                 nv = nv.add(left.scale(rollReq * 0.7));
                 sound(d, SoundEvents.PHANTOM_FLAP, 0.9F, 1.3F);
                 stunt(d, "BARREL ROLL", 0.08F);
-                if (d.isNetted()) shakeOff.run(); // spinning is how you get out of a net
+                clientRoll.accept(rollReq); // everybody else sees it too, and spinning is how you get out of a net
             }
         }
 
@@ -348,7 +348,7 @@ public final class FlightPhysics {
     }
 
     /** Set by the client: tells the server the rider is rolling out of a net. */
-    public static Runnable shakeOff = () -> {};
+    public static java.util.function.IntConsumer clientRoll = dir -> {};
 
     /** Ropes over the wings: it sinks, wallows and can barely climb until they come off. */
     private static Vec3 netted(DragonEntity d, Vec3 nv) {
@@ -589,6 +589,39 @@ public final class FlightPhysics {
      * Flies toward the dragon's flight target. Simple but sturdy: hold a cruise height, climb over anything in the way,
      * slow down on approach and land when close.
      */
+    /**
+     * Server: flies a dragon towards a point, for riders who aren't players. Unlike the autopilot it never means to land, and it
+     * keeps its speed through turns. With {@code terrain} it goes over hills instead of into them.
+     */
+    public static void steer(DragonEntity d, Vec3 target, double speed, boolean terrain) {
+        Vec3 pos = d.position(), v = d.getDeltaMovement(), to = target.subtract(pos);
+        double hd = to.horizontalDistance();
+        double wantY = target.y;
+        if (terrain) {
+            Vec3 flat = hd > 0.01 ? new Vec3(to.x / hd, 0, to.z / hd) : Vec3.ZERO;
+            for (double ahead = 0; ahead <= Math.min(hd, 20); ahead += 5) {
+                int ground = d.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, Mth.floor(pos.x + flat.x * ahead), Mth.floor(pos.z + flat.z * ahead));
+                wantY = Math.max(wantY, ground + 3.5);
+            }
+        }
+        double near = Math.min(1.0, (hd + Math.abs(wantY - pos.y)) * 0.09 + 0.12);
+        Vec3 aim = hd > 0.01 ? new Vec3(to.x / hd, 0, to.z / hd).scale(Math.min(speed * near, hd * 0.25)) : Vec3.ZERO;
+        Vec3 nv = v.add(new Vec3(aim.x, Mth.clamp((wantY - pos.y) * 0.14, -0.85, 0.7), aim.z).subtract(v).scale(0.14));
+        if (d.horizontalCollision) nv = new Vec3(nv.x, Math.max(nv.y, 0.45), nv.z);
+        double flat = nv.horizontalDistance();
+        if (flat > 0.06) {
+            float yaw = (float) (Mth.atan2(nv.z, nv.x) * Mth.RAD_TO_DEG) - 90.0F;
+            d.setYRot(Mth.approachDegrees(d.getYRot(), yaw, 11.0F));
+        }
+        d.yBodyRot = d.yHeadRot = d.getYRot();
+        d.setXRot(Mth.approach(d.getXRot(), (float) Mth.clamp(-Math.toDegrees(Math.atan2(nv.y, Math.max(0.12, flat))), -40, 55), 5.0F));
+        d.setDeltaMovement(nv);
+        d.move(MoverType.SELF, nv);
+        d.resetFallDistance();
+        FlightPose pose = flat < 0.3 ? FlightPose.HOVER : nv.y > 0.12 ? FlightPose.CLIMB : nv.y < -0.45 ? FlightPose.DIVE : nv.y < -0.12 ? FlightPose.GLIDE : FlightPose.FLAP;
+        d.setServerFlight(true, pose);
+    }
+
     public static void tickAutopilot(DragonEntity d) {
         Vec3 target = d.getFlightTarget();
         Vec3 pos = d.position();

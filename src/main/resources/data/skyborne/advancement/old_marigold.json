@@ -1,0 +1,26 @@
+{
+  "parent": "skyborne:goat_run",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:flower_garland"
+    },
+    "title": {
+      "translate": "advancements.skyborne.old_marigold.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.old_marigold.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

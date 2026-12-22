@@ -135,7 +135,8 @@ def cinderhorn():
     leg(m, "front", (5.8, 11.4, -6.6), (6.6, 6.4, -5.2), (6.6, 2, -6.2), 0, ((5.6, 6.8), (4.8, 5.2), (4.4, 4.6)), (5.4, 4.6), toe=(1.6, 1.6), claw=1.2, spread=12)
     leg(m, "back", (5.2, 11, 6), (6, 6.4, 3.8), (6, 2.2, 6.2), 0, ((6, 8.2), (5, 5.6), (4.4, 4.6)), (5.4, 4.6), toe=(1.6, 1.6), claw=1.2, spread=12)
     w = Wing(m, (6.4, 17.4, -6), (7, 10), (8, -16), [(18, 4), (17, 34), (13, 68)], (5.6, 7.5), bone=2.8, dip=0.13, squash=0.5)   # stubby: it flies on spite
-    tack(m, 21.4, 6.4, -1, 7, 5.8, seat=(6, 6), neck=("neck", 12.4, -15, 9, 9), muzzle=("head", 9.6, -25.4, 8.6, 6.4))
+    tack(m, 21.4, 6.4, -1, 7, 5.8, seat=(6, 6), neck=("neck", 12.4, -15, 9, 9), muzzle=("head", 9.6, -25.4, 8.6, 6.4),
+         garland=[("neck", 12.6, -14.6, 11.8, 11.6, 0)])
     P = dict(idle_len=5.0, breath=0.04, neck_amp=1.5, look=6, yawn=22, tail_amp=2.5, tail_growth=1.1, blink=6.2, gape=34,
              stride=15, lift=22, bob=0.8, waddle=4, walk_len=1.35, run_len=0.8, gallop=3, flap_len=0.44, flap_up=64, flap_down=-42, glide_dihedral=4,
              sit_drop=5.6, lie_front=(-70, -8, 76), lie_back=(-64, 74, -12), reach=14, whip=0.8,
@@ -378,7 +379,8 @@ def twinstorm():
     leg(m, "front", (4.2, 11.2, -6), (4.6, 6.8, -4), (4.5, 1.7, -6), 0, ((3, 4.2), (2.2, 2.6), (1.7, 1.9)), (2.7, 2.6), claw=2)
     leg(m, "back", (3.8, 11.6, 5), (4.9, 7.2, 1.8), (4.6, 4.2, 7.4), 0, ((4, 6.8), (2.9, 3.6), (1.8, 2)), (2.9, 2.9), claw=2)
     w = Wing(m, (4, 15.6, -6), (8.5, 16), (11, -22), [(24, -4), (25, 20), (20, 46), (15, 72)], (3.5, 7.2), dip=0.27)
-    tack(m, 16, 4.6, -0.6, 6.4, 8, neck=("tail1", 12.2, 9, 5.6, 5.6), muzzle=None)
+    tack(m, 16, 4.6, -0.6, 6.4, 8, neck=("tail1", 12.2, 9, 5.6, 5.6), muzzle=None,
+         garland=[("neck", 13.4, -13, 4.7, 5.1, 2.4), ("neck2", 13.4, -13, 4.7, 5.1, -2.4)])
     for b, x in (("head", 2.4), ("head2", -2.4)):
         m.cube(b, [x - 2.3, 9.6, -27.4], [4.6, 5, 1.1], "rope")
 
@@ -865,7 +867,7 @@ def build(fn):
         skin = skin or painter.px
         painter.write(folder, f"dragon_{m.sid}" + (f"_{coat}" if n else ""))
         if n == 0:
-            for name, styles in (("tack", ("leather",)), ("cloth", ("cloth",)), ("bags", ("bag",)), ("ropes", ("rope",))):
+            for name, styles in (("tack", ("leather",)), ("cloth", ("cloth",)), ("bags", ("bag",)), ("ropes", ("rope",)), ("garland", ("flower",))):
                 painter.overlay(folder, f"dragon_{m.sid}_{name}", styles)
     starlight(m, skin)
     cubes = sum(len(b.cubes) for b in m.bones)

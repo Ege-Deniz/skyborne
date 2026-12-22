@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:a_place_to_sleep",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:furnace"
+    },
+    "title": {
+      "translate": "advancements.skyborne.many_claws.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.many_claws.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

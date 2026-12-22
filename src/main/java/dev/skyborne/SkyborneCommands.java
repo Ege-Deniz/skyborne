@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * {@code /skyborne dragon <species> [coat 1-5]}: a tamed, saddled adult of that species, right next to you.
  * {@code /skyborne isle}: where the nearest sky isle is. {@code /skyborne starfall}: three minutes of falling stars.
  * {@code /skyborne elder}: the Elder comes by. {@code /skyborne snare|camp|ship}: something the trappers built, in front of you.
+ * {@code /skyborne goatrun}: a goat run, if there's a gold basket near. {@code /skyborne crossing}: the Great Crossing.
  * {@code /skyborne hollow}: straight to the Hollow, or straight back.
  */
 @EventBusSubscriber(modid = Skyborne.MODID)
@@ -52,6 +53,12 @@ public final class SkyborneCommands {
                 }))
                 .then(Commands.literal("elder").executes(ctx ->
                         dev.skyborne.world.ElderSightings.summon(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()) ? 1 : 0))
+                .then(Commands.literal("crossing").executes(ctx -> dev.skyborne.world.GreatCrossing.summon(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()) ? 1 : 0))
+                .then(Commands.literal("goatrun").executes(ctx -> {
+                    if (dev.skyborne.goatrun.GoatRun.start(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException())) return 1;
+                    ctx.getSource().sendFailure(Component.translatable("run.skyborne.no_basket"));
+                    return 0;
+                }))
                 .then(Commands.literal("snare").executes(ctx -> trappings(ctx.getSource(), "snare")))
                 .then(Commands.literal("camp").executes(ctx -> trappings(ctx.getSource(), "camp")))
                 .then(Commands.literal("ship").executes(ctx -> trappings(ctx.getSource(), "ship")))

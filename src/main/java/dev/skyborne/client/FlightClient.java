@@ -62,7 +62,7 @@ public final class FlightClient {
     /** Your dragon's species skill. R by default. */
     public static final KeyMapping SKILL_KEY = new KeyMapping("key.skyborne.skill", InputConstants.KEY_R, CATEGORY);
 
-    private static net.minecraft.sounds.@org.jspecify.annotations.Nullable Music highAir, tyrant;
+    private static net.minecraft.sounds.@org.jspecify.annotations.Nullable Music highAir, tyrant, goatRun;
 
     /** Above the clouds the game's own music gives way to a quieter one. */
     private static void selectMusic(net.neoforged.neoforge.client.event.SelectMusicEvent event) {
@@ -73,6 +73,12 @@ public final class FlightClient {
             event.setMusic(tyrant);
             return;
         }
+        long left = runUntil - mc.level.getGameTime();
+        if (left > 0 && left < 400) {
+            if (goatRun == null) goatRun = new net.minecraft.sounds.Music(dev.skyborne.registry.ModSounds.GOAT_RUN_MUSIC, 0, 0, true);
+            event.setMusic(goatRun);
+            return;
+        }
         if (!SkyborneClientConfig.HIGH_AIR_MUSIC.get()) return;
         if (mc.player.getVehicle() instanceof DragonEntity d && d.flight.flying && d.getY() > 200 && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             if (highAir == null) highAir = new net.minecraft.sounds.Music(dev.skyborne.registry.ModSounds.HIGH_AIR, 20 * 20, 20 * 150, false);
@@ -80,13 +86,18 @@ public final class FlightClient {
         }
     }
 
-    /** Jump off in mid-air. Your dragon catches you; press it again to be caught sooner. G by default. */
-    public static final KeyMapping LEAP_KEY = new KeyMapping("key.skyborne.leap", InputConstants.KEY_G, CATEGORY);
+    /** Jump off in mid-air. Your dragon catches you; press it again to be caught sooner. B by default. */
+    public static final KeyMapping LEAP_KEY = new KeyMapping("key.skyborne.leap", InputConstants.KEY_B, CATEGORY);
+    /** Claws in the air: grab it, let go. On the ground: take somebody along. V by default. */
+    public static final KeyMapping CLAW_KEY = new KeyMapping("key.skyborne.claws", InputConstants.KEY_V, CATEGORY);
+    /** Game time until which there's a goat run on. */
+    private static long runUntil;
 
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.registerCategory(CATEGORY);
         event.register(SKILL_KEY);
         event.register(LEAP_KEY);
+        event.register(CLAW_KEY);
     }
 
     private FlightClient() {}
@@ -95,7 +106,7 @@ public final class FlightClient {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(FlightClient::selectMusic);
         FlightPhysics.clientSync = d -> ClientPacketDistributor.sendToServer(
                 new RiderStatePayload(d.getId(), d.flight.flying, (byte) d.flight.pose.ordinal()));
-        FlightPhysics.shakeOff = () -> ClientPacketDistributor.sendToServer(dev.skyborne.network.ShakeOffPayload.INSTANCE);
+        FlightPhysics.clientRoll = dir -> ClientPacketDistributor.sendToServer(new dev.skyborne.network.RollPayload(dir > 0));
         java.util.Set<String> sent = new java.util.HashSet<>();
         FlightPhysics.clientAchieve = id -> {
             DragonEntity ridden = steeredDragon(); // once per dragon: each of them has its own story to fill
@@ -127,6 +138,13 @@ public final class FlightClient {
             boolean freefall = d == null && mc.player != null && !mc.player.onGround() && mc.player.getDeltaMovement().y < 0;
             if (flying || freefall) ClientPacketDistributor.sendToServer(dev.skyborne.network.LeapPayload.INSTANCE);
         }
+        while (CLAW_KEY.consumeClick()) {
+            if (d != null) {
+                ClientPacketDistributor.sendToServer(dev.skyborne.network.ClawPayload.INSTANCE);
+                if (flying) d.flight.shake = Math.max(d.flight.shake, 0.25F);
+            }
+        }
+        if (ticks % 5 == 0) hint = d == null || mc.player == null ? null : clawHint(mc, d);
         autoCamera(mc, flying);
         wasFlying = flying;
         if (d == null || mc.player == null) {
@@ -159,6 +177,26 @@ public final class FlightClient {
             wind = new WindSound(d);
             mc.getSoundManager().play(wind);
         }
+    }
+
+    private static @org.jspecify.annotations.Nullable Component hint;
+    private static int clawsUsed;
+
+    /** One line about the claw key, only while it would do something, and in the air only until you've got the idea. */
+    private static @org.jspecify.annotations.Nullable Component clawHint(Minecraft mc, DragonEntity d) {
+        Component key = CLAW_KEY.getTranslatedKeyMessage();
+        boolean flying = d.flight.flying;
+        if (dev.skyborne.entity.Claws.heldBy(d) != null) return clawsUsed < 60 && clawsUsed++ >= 0 ? Component.translatable("claws.skyborne.hint.drop", key) : null;
+        if (flying) return clawsUsed < 60 && dev.skyborne.entity.Claws.tempted(d, mc.player) ? Component.translatable("claws.skyborne.hint.grab", key) : null;
+        var on = dev.skyborne.entity.Seats.friendOn(d);
+        if (on != null) return Component.translatable("claws.skyborne.hint.off", key, on.getName());
+        var near = dev.skyborne.entity.Seats.friendNear(d);
+        return near == null ? null : Component.translatable("claws.skyborne.hint.on", key, near.getName());
+    }
+
+    public static void onRun(int ticksLeft) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) runUntil = mc.level.getGameTime() + ticksLeft;
     }
 
     /** The skill key: checks the bond and cooldown here so the flight half starts with no delay. */
@@ -305,6 +343,7 @@ public final class FlightClient {
             }
         }
 
+        if (hint != null) g.text(font, hint, cx - font.width(hint) / 2, y - (f.flying ? 18 : 30), 0xD0FFE9B8, true);
         if (!f.flying) {
             if (mountedTicks < 120) { // a gentle reminder right after you climb on
                 String hint = "Space to take off";

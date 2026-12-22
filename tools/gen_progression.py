@@ -66,6 +66,18 @@ TREE = [
     ("open_hand", "tame", "minecraft:poppy", "Open Hand", "Crouch down with nothing in your hand, look away, and wait", "goal", None),
     ("the_hollow", "elder", "skyborne:hollow_crystal", "Where They Went", "Follow the Elder's song all the way through", "goal", None),
     ("unbound", "the_hollow", "skyborne:hollow_horn", "Unbound", "Undo what was done to it", "challenge", None),
+    ("claws", "first_flight", "minecraft:lead", "Got You", "Pick something up in your dragon's claws", "task", None),
+    ("air_mail", "claws", "minecraft:emerald", "Air Mail", "Take a villager somewhere they weren't expecting to go", "task", None),
+    ("express_delivery", "claws", "minecraft:creeper_head", "Express Delivery", "Return something nasty to the ground, from a height", "goal", None),
+    ("room_for_one_more", "first_flight", "skyborne:saddlebags", "Room for One More", "Take somebody from Haven up behind you", "task", None),
+    ("everybody_up", "room_for_one_more", "minecraft:oak_boat", "What They Came Up For", "Show all five of them the one thing they've always wanted to see", "challenge", ["maren", "tobb", "isla", "oren", "pip"]),
+    ("snatched", "claws", "minecraft:goat_horn", "All's Fair", "Take a goat out of somebody else's claws", "task", None),
+    ("goat_run", "claws", "skyborne:goat_basket", "Gold Has It", "Win the goat run at Haven", "goal", None),
+    ("old_marigold", "goat_run", "skyborne:flower_garland", "Nobody Ever Has", "Get Old Marigold into your basket", "challenge", None),
+    ("many_claws", "a_place_to_sleep", "minecraft:furnace", "Many Claws", "Find one of your dragons helping out at home", "task", None),
+    ("crossing", "above_clouds", "minecraft:clock", "The Great Crossing", "Go with them for a while, on the morning they all go over", "goal", None),
+    ("little_one", "crossing", "minecraft:turtle_egg", "One Too Small", "Help somebody keep up", "goal", None),
+    ("old_friend", "unbound", "minecraft:sunflower", "In Its Proper Place", "See who's at the front", "challenge", None),
     ("hatch", "root", "skyborne:dragon_egg", "It Chose You", "Hatch a dragon egg", "task", None),
     ("egg_thief", "root", "minecraft:bone", "Egg Thief", "Take an egg from under a wild dragon's nose", "task", None),
     ("field_notes", "root", "skyborne:dragon_codex", "Field Notes", "Sketch a dragon into your Codex", "task", None),
@@ -89,7 +101,7 @@ for aid, parent, icon, title, desc, frame, crit in TREE:
     }
     if parent is None:
         display.update({"background": "minecraft:gui/advancements/backgrounds/stone", "show_toast": False, "announce_to_chat": False})
-    if aid == "unbound":
+    if aid in ("unbound", "old_friend", "old_marigold"):
         display["hidden"] = True  # find out for yourself
     adv = {"criteria": criteria, "display": display, "requirements": reqs}
     if parent:

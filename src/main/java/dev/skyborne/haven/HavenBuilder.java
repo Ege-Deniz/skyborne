@@ -94,6 +94,7 @@ public final class HavenBuilder {
             b.stable(side, zc, all[i]);
         }
         b.arena();
+        b.goatRun();
         b.watchtower();
         b.fishPond();
         b.galeRingCourse();
@@ -486,6 +487,18 @@ public final class HavenBuilder {
             stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
             this.level.addFreshEntity(stand);
         }
+    }
+
+    /** Four baskets on tall posts over the ring, and the bell that gets the goats let out. */
+    private void goatRun() {
+        int[][] posts = {{0, 22}, {-9, 29}, {9, 29}, {9, 17}}; // gold in the middle, then Isla, Tobb and Pip
+        for (int team = 0; team < posts.length; team++) {
+            int x = posts[team][0], z = posts[team][1], top = team == 0 ? 6 : 7;
+            for (int y = 0; y < top; y++) this.set(x, y, z, log(y == top - 1 ? Blocks.STRIPPED_SPRUCE_LOG : Blocks.SPRUCE_LOG, Direction.Axis.Y));
+            this.set(x, top, z, ModBlocks.GOAT_BASKET.get().defaultBlockState().setValue(dev.skyborne.block.GoatBasketBlock.TEAM, team));
+        }
+        this.set(-5, 0, 11, this.stoneMix(-5, 11));
+        this.set(-5, 1, 11, Blocks.BELL.defaultBlockState().setValue(net.minecraft.world.level.block.BellBlock.FACING, Direction.NORTH));
     }
 
     // ================================================================ watchtower

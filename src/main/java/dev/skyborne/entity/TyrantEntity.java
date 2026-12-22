@@ -70,7 +70,7 @@ import org.jspecify.annotations.Nullable;
  * When it can't fight any more it comes down on the shore, and what happens then is up to you.
  */
 public class TyrantEntity extends Mob implements GeoEntity {
-    public enum State { SLEEP, WAKE, CIRCLE, INHALE, BREATHE, CHARGE, GALE, STAGGER, FALL, DOWN, FREE }
+    public enum State { SLEEP, WAKE, CIRCLE, INHALE, BREATHE, CHARGE, GALE, STAGGER, FALL, DOWN, FREE, LEAD }
 
     private static final State[] STATES = State.values();
     private static final EntityDataAccessor<Byte> DATA_STATE = SynchedEntityData.defineId(TyrantEntity.class, EntityDataSerializers.BYTE);
@@ -271,6 +271,7 @@ public class TyrantEntity extends Mob implements GeoEntity {
             case FALL -> this.fall(level);
             case DOWN -> this.down(level);
             case FREE -> this.leave(level);
+            case LEAD -> this.goInFront(level);
         }
     }
 
@@ -568,7 +569,7 @@ public class TyrantEntity extends Mob implements GeoEntity {
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurtServer(level, source, damage);
-        return this.struck(level, source, damage);
+        return this.state() != State.LEAD && this.struck(level, source, damage);
     }
 
     /** You cut them loose, and they went. This is where they went. */
@@ -638,6 +639,38 @@ public class TyrantEntity extends Mob implements GeoEntity {
         this.noise(level, ModSounds.ROPE.get(), 2.0F, 0.6F);
         player.sendOverlayMessage(Component.translatable("journey.skyborne.chain." + left).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         if (left <= 0) this.go(State.FREE);
+    }
+
+    /** Where it was going before somebody put a collar on it. Set when it's at the front of the Great Crossing. */
+    private @Nullable CrossingEntity flock;
+
+    public void lead(CrossingEntity flock) {
+        this.flock = flock;
+        this.entityData.set(DATA_CHAINS, (byte) 0);
+        this.entityData.set(DATA_CRACKS, (byte) 3);
+        this.go(State.LEAD);
+    }
+
+    /** It knows who you are. */
+    public void greet(ServerLevel level) {
+        this.triggerAnim("action", "roar_air");
+        this.noise(level, ModSounds.TYRANT_SONG.get(), 9.0F, 1.0F);
+    }
+
+    private void goInFront(ServerLevel level) {
+        if (this.flock == null || this.flock.isRemoved()) {
+            this.discard();
+            return;
+        }
+        if (this.time % 420 == 200) this.noise(level, ModSounds.TYRANT_SONG.get(), 10.0F, 0.95F);
+        Vec3 to = this.flock.at(CrossingEntity.FRONT, Math.sin(this.time * 0.01) * 4, 2 + Math.sin(this.time * 0.017) * 2.5).subtract(this.position());
+        this.drift(this.flock.getDeltaMovement().add(to.scale(0.03)), 0.12);
+        this.turn(this.flock.getDeltaMovement().add(to.scale(0.006)), 1.5F);
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        return this.state() != State.LEAD && super.shouldBeSaved();
     }
 
     private void leave(ServerLevel level) {
@@ -790,6 +823,7 @@ public class TyrantEntity extends Mob implements GeoEntity {
             case FALL -> GLIDE;
             case DOWN -> DOWN;
             case FREE -> this.time < 148 ? IDLE : FLY;
+            case LEAD -> this.tickCount / 80 % 3 == 2 ? GLIDE : FLY;
         })));
         controllers.add(new AnimationController<TyrantEntity>("action", 0, test -> com.geckolib.animation.object.PlayState.STOP).additiveAnimations()
                 .triggerableAnim("roar", RawAnimation.begin().thenPlay("animation.dragon.roar"))

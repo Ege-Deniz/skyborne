@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
  * breathes, where it lives, its skill and how it flies. The rest are blank silhouettes with a hint where to look.
  */
 public class CodexScreen extends Screen {
-    private static final int W = 340, H = 236;
+    private static final int W = 340, H = 256;
     private static final int PAPER = 0xF0E9DFC8, INK = 0xFF3B2F25, FAINT = 0xFF8C7B66, EDGE = 0xFF6B4F35;
 
     private final ItemStack codex;
@@ -51,7 +51,7 @@ public class CodexScreen extends Screen {
             boolean seen = DragonCodexItem.hasSeen(this.codex, sp);
             Component label = seen ? sp.displayName() : Component.literal("? ? ?");
             this.addRenderableWidget(Button.builder(label, b -> this.page = sp).bounds(this.left + 8, y, 84, 20).build());
-            y += 24;
+            y += 23;
         }
     }
 
@@ -122,7 +122,8 @@ public class CodexScreen extends Screen {
 
         int ly = Math.max(py + 110, y + 4);
         ly = g.textWithWordWrap(this.font, Component.translatable("codex.skyborne." + sp.id + ".lore"), px, ly, W - 114, INK, false) + 2;
-        g.textWithWordWrap(this.font, Component.translatable("skill.skyborne." + DragonSkill.of(sp).id + ".desc"), px, ly + 2, W - 114, FAINT, false);
+        ly = g.textWithWordWrap(this.font, Component.translatable("skill.skyborne." + DragonSkill.of(sp).id + ".desc"), px, ly + 2, W - 114, FAINT, false) + 4;
+        g.textWithWordWrap(this.font, Component.translatable("codex.skyborne.at_home").append(" ").append(Component.translatable("codex.skyborne." + sp.id + ".work")), px, ly, W - 114, INK, false);
     }
 
     private int line(GuiGraphicsExtractor g, String key, Component value, int x, int y, int w) {

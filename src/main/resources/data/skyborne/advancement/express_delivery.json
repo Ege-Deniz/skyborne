@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:claws",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:creeper_head"
+    },
+    "title": {
+      "translate": "advancements.skyborne.express_delivery.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.express_delivery.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -58,6 +58,11 @@ public final class ModEntities {
             "tyrant", dev.skyborne.entity.TyrantEntity::new, MobCategory.MISC,
             builder -> builder.sized(10.0F, 8.0F).eyeHeight(6F).clientTrackingRange(20).updateInterval(1).fireImmune());
 
+    /** Hundreds of them, going over at dawn. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.CrossingEntity>> CROSSING = ENTITIES.registerEntityType(
+            "crossing", dev.skyborne.entity.CrossingEntity::new, MobCategory.MISC,
+            builder -> builder.sized(2.0F, 2.0F).clientTrackingRange(32).updateInterval(1).noSave().noSummon().fireImmune());
+
     @SubscribeEvent
     static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(DRAGON.get(), DragonEntity.createAttributes().build());

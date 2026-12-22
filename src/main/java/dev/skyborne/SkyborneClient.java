@@ -31,6 +31,7 @@ public class SkyborneClient {
 
     @SubscribeEvent
     static void registerPayloads(net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent event) {
+        event.register(dev.skyborne.network.RunPayload.TYPE, (msg, context) -> dev.skyborne.client.FlightClient.onRun(msg.ticks()));
         event.register(dev.skyborne.network.StoryPayload.TYPE, (msg, context) -> {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.level != null && mc.level.getEntity(msg.dragon()) instanceof dev.skyborne.entity.DragonEntity dragon) {
@@ -54,6 +55,7 @@ public class SkyborneClient {
                 t -> t.getLook() >= dev.skyborne.entity.TrapperEntity.CAPTAIN ? "trapper_captain" : "trapper_" + t.getLook()));
         event.registerEntityRenderer(ModEntities.HAVEN_FOLK.get(), context -> new dev.skyborne.client.PersonRenderer<>(context, f -> "folk_" + f.who().id));
         event.registerEntityRenderer(ModEntities.SKY_GATE.get(), dev.skyborne.client.SkyGateRenderer::new);
+        event.registerEntityRenderer(ModEntities.CROSSING.get(), dev.skyborne.client.CrossingRenderer::new);
         event.registerEntityRenderer(ModEntities.TYRANT.get(), dev.skyborne.client.TyrantRenderer::new);
         event.registerEntityRenderer(ModEntities.DRAGON_BLAST.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
     }

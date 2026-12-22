@@ -1,0 +1,6 @@
+{
+  "parent": "skyborne:block/goat_basket",
+  "textures": {
+    "cloth": "skyborne:block/goat_basket_pink"
+  }
+}

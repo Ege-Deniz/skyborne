@@ -362,6 +362,22 @@ def flap(rng):
     return room(x + thump * 0.35, rng, 0.35, 0.1, 1500)
 
 
+def claws(rng):
+    """Four big toes closing on something: a creak, and then a clack for each."""
+    n = secs(0.42)
+    creak = np.zeros(n)
+    for i in range(12):
+        creak[int(n * 0.45 * (i / 12) ** 0.8 + rng.integers(0, 260))] = rng.uniform(0.2, 0.6)
+    x = shape(creak * 10, throat([(700, 260, 1), (1700, 500, 0.5)])) * 0.6
+    for i in range(4):
+        a, m = secs(0.13 + i * 0.022 + rng.uniform(0, 0.008)), secs(0.1)
+        t = np.arange(m) / SR
+        x[a:a + m] += sum(np.sin(2 * np.pi * f * rng.uniform(0.95, 1.05) * t) * g for f, g in ((410, 1), (1130, 0.6), (2350, 0.3))) * np.exp(-t * 70) * rng.uniform(0.4, 0.7)
+    a, m = secs(0.12), secs(0.2)
+    x[a:a + m] += shape(rng.standard_normal(m) * np.exp(-np.arange(m) / SR * 26), throat([(240, 160, 1.4), (900, 500, 0.4)]))
+    return room(x, rng, 0.25, 0.1, 2200)
+
+
 def star_fall(rng):
     n = secs(2.6)
     env = curve(n, (0, 0), (0.35, 1), (0.6, 0.8), (1, 0))
@@ -514,6 +530,35 @@ def horn_call(rng):
     f = np.convolve(np.pad(f, k, mode="edge"), np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), mode="valid")
     x = buzz(f, rng, 28, 0.95, 0.005) * env ** 1.4 + buzz(f * 1.004, rng, 18, 1.3, 0.005) * env * 0.5 + air(n, rng) * 0.05 * env
     return room(shape(x, throat([(420, 220, 1.2), (980, 320, 0.7), (2100, 500, 0.2)])), rng, 3.2, 0.6, 2400)
+
+
+def crossing(rng):
+    """Hundreds of them, a long way up: every voice there is, none of them close, over the rush of all those wings."""
+    n = secs(10.5)
+    x = np.zeros(n)
+    kinds = list(VOICES)
+    for i in range(26):
+        v = VOICES[kinds[i % len(kinds)]]("call", rng)
+        far = rng.uniform(0.25, 1.0)
+        v = shape(v, lambda pos, f, c=500 + 2300 * far: 1 / (1 + (f / c) ** 2))
+        v = v / (np.abs(v).max() + 1e-9) * (0.10 + 0.5 * far ** 2)
+        a = int(rng.uniform(0.02, 0.86) * n)
+        x[a:a + len(v)] += v[:n - a]
+    beat = 0.55 + 0.45 * np.sin(2 * np.pi * np.cumsum(1.9 * (1 + drift(n, rng, 1.5, 0.12))) / SR)
+    x += shape(air(n, rng) * (0.5 + 0.5 * beat) * 1.6, throat([([(0, 260), (0.5, 420), (1, 260)], 200, 1), (1500, 700, 0.12)]))
+    for f, g in ((110.0, 1), (164.8, 0.8), (220.0, 0.5), (247.0, 0.3)):  # and under that, if you listen, a chord
+        x += buzz(np.full(n, f) * (1 + drift(n, rng, 0.6, 0.004)), rng, 7, 1.9, 0.004) * g * 0.05
+    return room(x * curve(n, (0, 0), (0.16, 1), (0.8, 0.95), (1, 0)), rng, 4.0, 1.1, 2200)
+
+
+def tyrant_song(rng):
+    """The same voice as the roar, with nothing round its neck. It knew the Elder's tune all along."""
+    x = elder_song(rng, [(55.0, 2.6), (82.4, 3.2), (73.4, 4.4)])
+    n = len(x)
+    f = curve(n, (0, 105), (0.12, 110), (0.24, 110), (0.32, 164.8), (0.55, 164.8), (0.62, 146.8), (1, 146.8))
+    env = curve(n, (0, 0), (0.12, 0.5), (0.35, 1), (0.75, 0.8), (1, 0))
+    warm = shape(buzz(f, rng, 26, 1.0, 0.006, growl=0.15) * env, throat([([(0, 300), (0.4, 560), (1, 320)], 140, 1.2), (1050, 260, 0.45), (2500, 500, 0.08)], low=35))
+    return room(x / np.abs(x).max() + warm / np.abs(warm).max() * 0.7, rng, 3.4, 0.4, 1800)
 
 
 # ------------------------------------------------------------------ the big one
@@ -754,6 +799,63 @@ def tyrant_music(rng):
     return d.master(0.35, 2.2, 2600, 0, 2.2)
 
 
+def goat_run_music(rng):
+    """A jig, for goats. Two fiddles, a whistle, somebody hitting a barrel, and in the third part the Elder's tune at ten times the speed."""
+    q = 0.142
+    bar = q * 6
+    chords = {"D": (38, [57, 62, 66]), "G": (43, [55, 59, 62]), "A": (45, [57, 61, 64]), "Bm": (47, [54, 59, 62]), "Em": (40, [55, 59, 64]), "F#m": (42, [57, 61, 66])}
+    a_line, b_line = ["D", "D", "G", "A", "D", "Bm", "Em", "A"], ["Bm", "F#m", "G", "D", "Em", "Bm", "G", "A"]
+    c_line = ["D", "A", "Bm", "F#m", "G", "D", "Em", "A"]
+    # quavers, as they'd be sung; None is a breath
+    a_tune = [74, 69, 74, 78, 74, 78, 81, 78, 74, 78, 74, 69, 71, 74, 79, 83, 79, 74, 73, 76, 81, 79, 76, 73,
+              74, 69, 74, 78, 81, 78, 83, 81, 78, 74, 78, 71, 71, 76, 79, 83, 79, 76, 76, 73, 71, 69, 71, 73]
+    b_tune = [83, None, 83, 81, 78, 74, 78, None, 78, 81, 85, 81, 83, 79, 74, 79, 83, 86, 81, 78, 74, 69, 74, 78,
+              79, 76, 71, 76, 79, 83, 78, 74, 71, 74, 78, 83, 79, 83, 86, 83, 79, 74, 76, 73, 69, 73, 76, 79]
+    c_tune = [(0, 74, 3), (3, 81, 6), (9, 79, 3), (12, 78, 6), (18, 76, 3), (21, 73, 3), (24, 74, 3), (27, 81, 6), (33, 83, 3), (36, 79, 6), (42, 76, 3), (45, 73, 3)]
+    plan = [("a", a_line), ("a2", a_line), ("b", b_line), ("b2", b_line), ("c", c_line), ("c2", c_line), ("a3", a_line), ("b3", b_line), ("c3", c_line), ("a4", a_line)]
+    d = Desk(bar * 8 * len(plan) + 1.2)
+    thump, knock, clap = drum(rng, 74, 0.13, 1.0) * 0.55, drum(rng, 190, 0.05, 1.6) * 0.5, drum(rng, 420, 0.02, 3.0) * 0.4
+    for p, (part, line) in enumerate(plan):
+        full = part not in ("a", "c")
+        for b, name in enumerate(line):
+            t0, (bass, notes) = (p * 8 + b) * bar, chords[name]
+            for i in (0, 3):
+                d.put(play("string", bass + (0 if i == 0 else 7), q * 2.2), t0 + i * q, 0.42, 0.55)
+                d.put(thump, t0 + i * q, 0.9 if i == 0 else 0.6, 0.5)
+                for k, note in enumerate(notes):
+                    d.put(play("pluck", note, q), t0 + (i + 2) * q + k * 0.008, 0.26, 0.25 + 0.2 * k)
+                    if full:
+                        d.put(play("pluck", note, q), t0 + (i + 1) * q + k * 0.008, 0.13, 0.7 - 0.2 * k)
+            if full:
+                for i in range(6):
+                    d.put(knock, t0 + i * q, (0.5 if i % 3 == 0 else 0.22) * rng.uniform(0.8, 1.15), 0.66)
+                d.put(clap, t0 + 3 * q, 0.8, 0.4)
+            if b == 7:
+                for i in range(5):
+                    d.put(knock, t0 + 3 * q + i * q * 0.6, 0.3 + 0.1 * i, 0.4)
+        t0 = p * 8 * bar
+        if part[0] == "c":
+            for at, note, long in c_tune:
+                d.put(play("flute", note, long * q * 0.95), t0 + at * q, 0.95, 0.42)
+                d.put(play("string", note - 12, long * q * 0.95), t0 + at * q, 0.42, 0.6)
+                if full:
+                    d.put(play("choir", note - 12, long * q), t0 + at * q, 0.3, 0.5)
+            continue
+        for i, note in enumerate(a_tune if part[0] == "a" else b_tune):
+            if note is None:
+                continue
+            push = 1.0 if i % 3 == 0 else 0.72
+            at = max(0, t0 + i * q + (0.012 if i % 3 == 1 else 0) + rng.uniform(-0.004, 0.004))  # nobody plays a jig quite straight
+            d.put(play("string", note, q * 0.85), at, 0.62 * push, 0.38)
+            if i % 12 == 0:  # and a flick on the way in
+                d.put(play("string", note + 2, 0.03), max(0, at - 0.045), 0.3, 0.38)
+            if part[1:] in ("3", "4"):
+                d.put(play("flute", note + (12 if part == "a4" else 0), q * 0.8), at, 0.5 * push, 0.62)
+            elif full:
+                d.put(play("string", note - 12, q * 0.85), at + 0.006, 0.3 * push, 0.64)
+    return d.master(0.22, 1.1, 4200, 0, 0.8)
+
+
 def hollow_music(rng):
     """Glass, a harp somewhere, people humming, and now and then a flute that knows the Elder's tune."""
     step = 7.6
@@ -839,6 +941,10 @@ def everything():
         jobs[f"dragon/hurt{i}"] = (lambda i=i: hurt(rng_for(f"hurt{i}")), -17)
     for i in (1, 2, 3):
         jobs[f"dragon/flap{i}"] = (lambda i=i: flap(rng_for(f"flap{i}")), -19)
+    for i in (1, 2):
+        jobs[f"dragon/claws{i}"] = (lambda i=i: claws(rng_for(f"claws{i}")), -18)
+    jobs["ambient/crossing"] = (lambda: crossing(rng_for("crossing")), -18)
+    jobs["tyrant/song"] = (lambda: tyrant_song(rng_for("freesong")), -14)
     jobs["star/fall"] = (lambda: star_fall(rng_for("fall")), -22)
     jobs["star/chime"] = (lambda: star_chime(rng_for("chime")), -19)
     jobs["elder/song1"] = (lambda: elder_song(rng_for("song1"), [(82.4, 2.6), (123.5, 3.0), (110.0, 3.4)]), -15)
@@ -859,6 +965,7 @@ def everything():
         jobs[f"ambient/far{i + 1}"] = (lambda sp=sp: hollow_far(rng_for("far" + sp), sp), -31)
     jobs["music/high_air"] = (lambda: high_air(rng_for("music")), -24)
     jobs["music/hollow"] = (lambda: hollow_music(rng_for("hollow")), -23)
+    jobs["music/goat_run"] = (lambda: goat_run_music(rng_for("goats")), -21)
     jobs["music/tyrant"] = (lambda: tyrant_music(rng_for("tyrantmusic")), -17)
     return jobs
 
@@ -917,6 +1024,7 @@ def main():
     event("dragon.purr", ["dragon/purr"], "Dragon purrs")
     event("dragon.hurt", ["dragon/hurt1", "dragon/hurt2"], "Dragon hurts")
     event("dragon.flap", ["dragon/flap1", "dragon/flap2", "dragon/flap3"], "Wings beat")
+    event("dragon.claws", ["dragon/claws1", "dragon/claws2"], "Claws close")
     event("star.fall", ["star/fall"], "Star falls")
     event("star.chime", ["star/chime"], "Star rings")
     event("elder.song", ["elder/song1", "elder/song2"], "The Elder sings")
@@ -929,10 +1037,13 @@ def main():
     event("tyrant.roar", ["tyrant/roar"], "The Bound One roars")
     event("tyrant.inhale", ["tyrant/inhale"], "It breathes in")
     event("tyrant.breathe", ["tyrant/breathe"], "Something huge breathes")
+    event("tyrant.song", ["tyrant/song"], "The big one sings")
+    event("ambient.crossing", ["ambient/crossing"], "Hundreds of dragons pass over")
     event("ambient.hollow", ["ambient/hollow"])
     event("ambient.hollow_far", [f"ambient/far{i}" for i in range(1, 5)])
     event("music.high_air", ["music/high_air"], stream=True)
     event("music.hollow", ["music/hollow"], stream=True)
+    event("music.goat_run", ["music/goat_run"], stream=True)
     event("music.tyrant", ["music/tyrant"], stream=True)
     json.dump(events, open(os.path.join(ASSETS, "sounds.json"), "w"), indent=2)
     path = os.path.join(ASSETS, "lang", "en_us.json")

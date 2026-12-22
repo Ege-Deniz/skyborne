@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:above_clouds",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:clock"
+    },
+    "title": {
+      "translate": "advancements.skyborne.crossing.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.crossing.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

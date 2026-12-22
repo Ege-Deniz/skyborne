@@ -50,7 +50,11 @@ public final class ModItems {
     public static final DeferredItem<dev.skyborne.item.HollowHornItem> HOLLOW_HORN = ITEMS.registerItem("hollow_horn", dev.skyborne.item.HollowHornItem::new,
             p -> p.stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant());
 
+    /** Six flowers on a string. Put it on your dragon; shears take it off again. */
+    public static final DeferredItem<Item> FLOWER_GARLAND = ITEMS.registerSimpleItem("flower_garland", p -> p.stacksTo(16));
+
     static {
+        ITEMS.registerSimpleBlockItem(ModBlocks.GOAT_BASKET);
         ITEMS.registerSimpleBlockItem(ModBlocks.HOLLOW_CRYSTAL);
         ITEMS.registerSimpleBlockItem(ModBlocks.SKYSTONE);
         ITEMS.registerSimpleBlockItem(ModBlocks.SKYSTONE_BRICKS);
