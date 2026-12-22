@@ -24,7 +24,7 @@ public final class FlightState {
     public boolean boosting;
     public int surgeTicks;
     /** Species skills on the rider's side: Winter's Wake (free stamina), Storm Blink (the dash), Magma Quake (the drop). */
-    public int frostTicks, blinkTicks, slamTicks;
+    public int frostTicks, blinkTicks, slamTicks, liftTicks;
     /** Being in the world: underwater (Tidewyrm), above the cloud deck, flying with a wild flock. */
     public boolean underwaterWas, aboveCloudsWas;
     public int flockTicks;
@@ -60,6 +60,7 @@ public final class FlightState {
     public float camDist = 4.0F, camDistO = 4.0F;
 
     // ---- visuals, every client
+    public boolean wasFlying;
     public float bank, bankO;
     public float barrel, barrelO;
     public float visualPitch, visualPitchO;

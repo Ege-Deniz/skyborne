@@ -13,12 +13,13 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class ModNetwork {
     @SubscribeEvent
     static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("5");
+        var registrar = event.registrar("6");
         registrar.playToServer(RiderStatePayload.TYPE, RiderStatePayload.CODEC, RiderStatePayload::handle);
         registrar.playToServer(BreathPayload.TYPE, BreathPayload.CODEC, BreathPayload::handle);
         registrar.playToServer(SkillPayload.TYPE, SkillPayload.CODEC, SkillPayload::handle);
         registrar.playToServer(AchievePayload.TYPE, AchievePayload.CODEC, AchievePayload::handle);
         registrar.playToServer(LeapPayload.TYPE, LeapPayload.CODEC, LeapPayload::handle);
+        registrar.playToServer(ShakeOffPayload.TYPE, ShakeOffPayload.CODEC, ShakeOffPayload::handle);
         registrar.playToClient(StoryPayload.TYPE, StoryPayload.CODEC);
     }
 
@@ -28,6 +29,7 @@ public final class ModNetwork {
      */
     @SubscribeEvent
     static void onDismount(EntityMountEvent event) {
+        if (dev.skyborne.world.HollowRealm.isTravelling()) return; // going through a gate means getting off and on again
         if (event.isDismounting() && event.getEntityBeingMounted() instanceof DragonEntity dragon && event.getEntityMounting() instanceof Player player
                 && player.isAlive() && dragon.isAlive() && player.isShiftKeyDown() && dragon.isFlyingNow()
                 && FlightPhysics.gapBelow(dragon.level(), dragon.position(), 4) > 3) {

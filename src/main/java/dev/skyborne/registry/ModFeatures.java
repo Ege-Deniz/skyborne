@@ -17,5 +17,13 @@ public final class ModFeatures {
     /** Islands above the clouds. Runs once for every chunk and draws whatever part of an isle belongs in it. */
     public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<dev.skyborne.world.SkyIsleFeature>> SKY_ISLE = FEATURE_TYPES.register("sky_isle", () -> dev.skyborne.world.SkyIsleFeature.CODEC);
 
+    /** What the trappers leave in the world: snares, camps and ships. */
+    public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<dev.skyborne.world.TrappingsFeature>> TRAPPINGS = FEATURE_TYPES.register("trappings", () -> dev.skyborne.world.TrappingsFeature.CODEC);
+
+    public static final DeferredRegister<MapCodec<? extends net.minecraft.world.level.chunk.ChunkGenerator>> GENERATORS = DeferredRegister.create(Registries.CHUNK_GENERATOR, Skyborne.MODID);
+
+    /** The Hollow, all of it. */
+    public static final DeferredHolder<MapCodec<? extends net.minecraft.world.level.chunk.ChunkGenerator>, MapCodec<dev.skyborne.world.HollowGenerator>> HOLLOW = GENERATORS.register("hollow", () -> dev.skyborne.world.HollowGenerator.CODEC);
+
     private ModFeatures() {}
 }

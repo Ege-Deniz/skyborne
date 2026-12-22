@@ -190,6 +190,7 @@ public final class FlightPhysics {
             f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.0035F * d.staminaRegen());
         }
         if (f.surgeTicks > 0) target += SURGE;
+        if (d.isNetted()) target *= 0.45;
 
         // diving banks speed, climbing spends it; it fades slowly once you level out so the dive carries
         f.momentum = Mth.clamp(f.momentum + noseDown * (noseDown > 0 ? 0.05 : 0.035), -0.45, 1.7);
@@ -221,6 +222,7 @@ public final class FlightPhysics {
                 nv = nv.add(left.scale(rollReq * 0.7));
                 sound(d, SoundEvents.PHANTOM_FLAP, 0.9F, 1.3F);
                 stunt(d, "BARREL ROLL", 0.08F);
+                if (d.isNetted()) shakeOff.run(); // spinning is how you get out of a net
             }
         }
 
@@ -255,6 +257,12 @@ public final class FlightPhysics {
             nv = new Vec3(nv.x * 0.85, Math.min(nv.y, -1.7), nv.z * 0.85);
             f.shake = Math.max(f.shake, 0.4F);
         }
+        if (f.liftTicks > 0) {
+            f.liftTicks--;
+            nv = new Vec3(nv.x * 0.9, Math.max(nv.y, 1.35), nv.z * 0.9);
+            f.shake = Math.max(f.shake, 0.25F);
+        }
+        if (d.isNetted()) nv = netted(d, nv);
         if (f.blinkTicks > 0) {
             f.blinkTicks--;
             nv = fwd.scale(3.6);
@@ -337,6 +345,19 @@ public final class FlightPhysics {
         else if (in.jump() || pitch < -15.0F) f.pose = FlightPose.CLIMB;
         else if (in.forward() > 0 || f.boosting || f.surgeTicks > 0 || s < 0.7) f.pose = FlightPose.FLAP;
         else f.pose = FlightPose.GLIDE;
+    }
+
+    /** Set by the client: tells the server the rider is rolling out of a net. */
+    public static Runnable shakeOff = () -> {};
+
+    /** Ropes over the wings: it sinks, wallows and can barely climb until they come off. */
+    private static Vec3 netted(DragonEntity d, Vec3 nv) {
+        FlightState f = d.flight;
+        f.momentum = Math.min(f.momentum, 0.2);
+        f.surgeTicks = 0;
+        f.shake = Math.max(f.shake, 0.18F);
+        double wallow = Math.sin(d.tickCount * 0.5) * 0.05;
+        return new Vec3(nv.x + wallow, Math.min(nv.y, 0.1) - 0.09, nv.z - wallow);
     }
 
     // ================================================================ flow and stunts
@@ -439,6 +460,15 @@ public final class FlightPhysics {
                     d.setDeltaMovement(look.x * 2.2, 0.6, look.z * 2.2);
                 }
                 f.fovKick = 1.0F;
+            }
+            case DUST_DEVIL -> {
+                if (f.flying) {
+                    f.liftTicks = 26; // straight up, riding its own whirlwind
+                } else {
+                    d.setDeltaMovement(d.getDeltaMovement().add(0, 1.4, 0));
+                }
+                f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.25F);
+                f.fovKick = 0.8F;
             }
             case WINTERS_WAKE -> {
                 f.frostTicks = 200;

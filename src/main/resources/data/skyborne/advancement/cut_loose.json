@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:shears"
+    },
+    "title": {
+      "translate": "advancements.skyborne.cut_loose.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.cut_loose.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

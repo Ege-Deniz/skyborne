@@ -50,6 +50,9 @@ public record DragonNestFeature() implements Feature {
             case RIMEBACK -> new Style(Blocks.SNOW_BLOCK, Blocks.PACKED_ICE, Blocks.SNOW_BLOCK, Blocks.BLUE_ICE);
             case TWINSTORM -> new Style(Blocks.STONE, Blocks.COBBLESTONE, Blocks.HAY_BLOCK, Blocks.ANDESITE);
             case THORNQUILL -> new Style(Blocks.MOSS_BLOCK, Blocks.HAY_BLOCK, Blocks.MOSS_BLOCK, Blocks.FLOWERING_AZALEA_LEAVES);
+            case DUNESKATE -> new Style(Blocks.SMOOTH_SANDSTONE, Blocks.CUT_SANDSTONE, Blocks.SAND, Blocks.BONE_BLOCK);
+            case MIREHOOD -> new Style(Blocks.PACKED_MUD, Blocks.MANGROVE_LOG, Blocks.MOSS_BLOCK, Blocks.SHROOMLIGHT);
+            case LUMENMOTH -> new Style(Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), Blocks.OCHRE_FROGLIGHT);
         };
     }
 

@@ -71,6 +71,42 @@
     },
     "hatch=3,species=5": {
       "model": "skyborne:block/dragon_egg_thornquill_3"
+    },
+    "hatch=0,species=6": {
+      "model": "skyborne:block/dragon_egg_duneskate_0"
+    },
+    "hatch=1,species=6": {
+      "model": "skyborne:block/dragon_egg_duneskate_1"
+    },
+    "hatch=2,species=6": {
+      "model": "skyborne:block/dragon_egg_duneskate_2"
+    },
+    "hatch=3,species=6": {
+      "model": "skyborne:block/dragon_egg_duneskate_3"
+    },
+    "hatch=0,species=7": {
+      "model": "skyborne:block/dragon_egg_mirehood_0"
+    },
+    "hatch=1,species=7": {
+      "model": "skyborne:block/dragon_egg_mirehood_1"
+    },
+    "hatch=2,species=7": {
+      "model": "skyborne:block/dragon_egg_mirehood_2"
+    },
+    "hatch=3,species=7": {
+      "model": "skyborne:block/dragon_egg_mirehood_3"
+    },
+    "hatch=0,species=8": {
+      "model": "skyborne:block/dragon_egg_lumenmoth_0"
+    },
+    "hatch=1,species=8": {
+      "model": "skyborne:block/dragon_egg_lumenmoth_1"
+    },
+    "hatch=2,species=8": {
+      "model": "skyborne:block/dragon_egg_lumenmoth_2"
+    },
+    "hatch=3,species=8": {
+      "model": "skyborne:block/dragon_egg_lumenmoth_3"
     }
   }
 }

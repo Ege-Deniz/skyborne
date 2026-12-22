@@ -19,7 +19,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * {@code /skyborne haven}: build a dragon village around you, with a tamed dragon of every species.
  * {@code /skyborne dragon <species> [coat 1-5]}: a tamed, saddled adult of that species, right next to you.
  * {@code /skyborne isle}: where the nearest sky isle is. {@code /skyborne starfall}: three minutes of falling stars.
- * {@code /skyborne elder}: the Elder comes by.
+ * {@code /skyborne elder}: the Elder comes by. {@code /skyborne snare|camp|ship}: something the trappers built, in front of you.
+ * {@code /skyborne hollow}: straight to the Hollow, or straight back.
  */
 @EventBusSubscriber(modid = Skyborne.MODID)
 public final class SkyborneCommands {
@@ -51,6 +52,13 @@ public final class SkyborneCommands {
                 }))
                 .then(Commands.literal("elder").executes(ctx ->
                         dev.skyborne.world.ElderSightings.summon(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()) ? 1 : 0))
+                .then(Commands.literal("snare").executes(ctx -> trappings(ctx.getSource(), "snare")))
+                .then(Commands.literal("camp").executes(ctx -> trappings(ctx.getSource(), "camp")))
+                .then(Commands.literal("ship").executes(ctx -> trappings(ctx.getSource(), "ship")))
+                .then(Commands.literal("hollow").executes(ctx -> {
+                    dev.skyborne.world.HollowRealm.travel(ctx.getSource().getPlayerOrException());
+                    return 1;
+                }))
                 .then(Commands.literal("dragon")
                         .then(Commands.argument("species", StringArgumentType.word())
                                 .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
@@ -59,6 +67,17 @@ public final class SkyborneCommands {
                                 .then(Commands.argument("coat", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, dev.skyborne.entity.Coat.COUNT))
                                         .executes(ctx -> summon(ctx.getSource(), StringArgumentType.getString(ctx, "species"),
                                                 com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "coat") - 1))))));
+    }
+
+    /** One of the trappers' works, a little way in front of you; a ship goes up where a ship would be. */
+    private static int trappings(CommandSourceStack source, String what) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        net.minecraft.world.phys.Vec3 dir = net.minecraft.world.phys.Vec3.directionFromRotation(0, player.getYRot());
+        int far = what.equals("snare") ? 10 : what.equals("camp") ? 22 : 40;
+        int x = player.getBlockX() + (int) (dir.x * far), z = player.getBlockZ() + (int) (dir.z * far);
+        int y = dev.skyborne.world.TrappingsFeature.ground(source.getLevel(), x, z);
+        dev.skyborne.world.TrappingsFeature.build(source.getLevel(), source.getLevel().getRandom(), new net.minecraft.core.BlockPos(x, what.equals("ship") ? y + 46 : y, z), what, null);
+        return 1;
     }
 
     private static int summon(CommandSourceStack source, String id, int coat) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

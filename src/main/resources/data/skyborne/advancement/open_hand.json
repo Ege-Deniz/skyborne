@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:tame",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:poppy"
+    },
+    "title": {
+      "translate": "advancements.skyborne.open_hand.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.open_hand.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

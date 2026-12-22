@@ -1,0 +1,26 @@
+{
+  "parent": "skyborne:the_hollow",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:hollow_horn"
+    },
+    "title": {
+      "translate": "advancements.skyborne.unbound.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.unbound.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

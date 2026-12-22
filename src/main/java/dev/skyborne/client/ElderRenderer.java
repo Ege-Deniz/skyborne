@@ -17,7 +17,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 
-/** The Elder's body: geckolib/models/entity/dragon_elder.geo.json at four times the size, made by tools/gen_elder.py. */
+/** The Elder's body: geckolib/models/entity/dragon_elder.geo.json at four times the size, made by tools/gen_giants.py. */
 public class ElderRenderer<R extends EntityRenderState & GeoRenderState> extends GeoEntityRenderer<ElderEntity, R> {
     private static final DataTicket<Float> PITCH = DataTicket.create("skyborne_elder_pitch", Float.class);
     private static final DataTicket<Float> BANK = DataTicket.create("skyborne_elder_bank", Float.class);

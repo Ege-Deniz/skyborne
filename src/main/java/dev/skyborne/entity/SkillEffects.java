@@ -71,6 +71,21 @@ public final class SkillEffects {
                 quillNova(d, level);
                 return 0;
             }
+            case DUST_DEVIL -> {
+                sound(level, at, SoundEvents.BREEZE_WHIRL, 2.0F, 0.6F);
+                sound(level, at, SoundEvents.SAND_BREAK, 2.0F, 0.5F);
+                return 50;
+            }
+            case MIRE_FOG -> {
+                sound(level, at, SoundEvents.SPORE_BLOSSOM_BREAK, 2.0F, 0.5F);
+                sound(level, at, dev.skyborne.registry.ModSounds.ROARS.get(DragonSpecies.MIREHOOD).get(), 1.0F, 0.7F);
+                d.skillAt = d.position();
+                return 180;
+            }
+            case LULLABY -> {
+                sound(level, at, dev.skyborne.registry.ModSounds.LULLABY.get(), 2.0F, 1.0F);
+                return 200;
+            }
         }
         return 0;
     }
@@ -89,6 +104,9 @@ public final class SkillEffects {
                 }
             }
             case WINTERS_WAKE -> wintersWake(d, level, left);
+            case DUST_DEVIL -> dustDevil(d, level, left);
+            case MIRE_FOG -> mireFog(d, level, left);
+            case LULLABY -> lullaby(d, level, left);
             case STORM_BLINK -> {
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK, d.getX(), d.getY() + 1, d.getZ(), 30, 1.2, 0.8, 1.2, 0.4);
                 if (left == 1) {
@@ -223,6 +241,67 @@ public final class SkillEffects {
         sound(level, c, SoundEvents.PUFFER_FISH_BLOW_UP, 1.5F, 0.7F);
     }
 
+    private static void dustDevil(DragonEntity d, ServerLevel level, int left) {
+        Vec3 c = d.position();
+        BlockParticleOption sand = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SAND.defaultBlockState());
+        for (int i = 0; i < 26; i++) { // a spinning funnel, wider the further down it goes
+            double h = i / 26.0, a = left * 0.9 + i * 0.7, r = 1.2 + (1 - h) * 4.5;
+            level.sendParticles(sand, c.x + Math.cos(a) * r, c.y - 7 + h * 9, c.z + Math.sin(a) * r, 2, 0.15, 0.2, 0.15, 0.1);
+        }
+        if (left % 4 != 0) return;
+        for (LivingEntity e : enemies(d, level, d.getBoundingBox().inflate(7, 14, 7))) {
+            Vec3 to = c.subtract(e.position()).multiply(1, 0, 1);
+            Vec3 swirl = new Vec3(-to.z, 0, to.x).normalize().scale(0.5).add(to.normalize().scale(0.2));
+            e.push(swirl.x, 0.55, swirl.z);
+            e.needsSync = true;
+            e.hurtServer(level, d.damageSources().source(DamageTypes.MOB_ATTACK, d, d.getControllingPassenger()), 2.0F);
+            if (e instanceof Mob mob) mob.setTarget(null);
+        }
+    }
+
+    private static void mireFog(DragonEntity d, ServerLevel level, int left) {
+        Vec3 c = d.skillAt == null ? d.position() : d.skillAt;
+        var r = level.getRandom();
+        for (int i = 0; i < 7; i++) {
+            double a = r.nextDouble() * Math.PI * 2, q = Math.sqrt(r.nextDouble()) * 13;
+            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, c.x + Math.cos(a) * q, c.y + r.nextDouble() * 3 - 1, c.z + Math.sin(a) * q, 1, 0.4, 0.2, 0.4, 0.002);
+            level.sendParticles(ParticleTypes.SPORE_BLOSSOM_AIR, c.x + Math.cos(a) * q, c.y + r.nextDouble() * 4, c.z + Math.sin(a) * q, 2, 0.6, 0.6, 0.6, 0);
+        }
+        if (left % 20 != 0) return;
+        AABB box = new AABB(c, c).inflate(13, 8, 13);
+        for (LivingEntity e : enemies(d, level, box)) {
+            e.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 1));
+            e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 2));
+            e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0));
+            if (e instanceof Mob mob) mob.setTarget(null);
+        }
+        for (LivingEntity ally : level.getEntitiesOfClass(LivingEntity.class, box, e -> isFriend(d, e))) {
+            ally.removeEffect(MobEffects.POISON);
+            ally.heal(1.0F);
+        }
+    }
+
+    private static void lullaby(DragonEntity d, ServerLevel level, int left) {
+        Vec3 c = d.position().add(0, d.getBbHeight() * 0.6, 0);
+        var r = level.getRandom();
+        double ring = (200 - left) % 40 * 0.4;
+        for (int i = 0; i < 10; i++) {
+            double a = i * Math.PI / 5 + left * 0.05;
+            level.sendParticles(ParticleTypes.END_ROD, c.x + Math.cos(a) * ring, c.y + r.nextDouble() - 0.5, c.z + Math.sin(a) * ring, 1, 0, 0, 0, 0.005);
+        }
+        if (left % 10 != 0) return;
+        for (LivingEntity e : enemies(d, level, d.getBoundingBox().inflate(16))) {
+            e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 9, false, false));
+            e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 30, 4, false, false));
+            if (e instanceof Mob mob) {
+                mob.setTarget(null);
+                mob.getNavigation().stop();
+            }
+            level.sendParticles(ParticleTypes.NOTE, e.getX(), e.getY() + e.getBbHeight() + 0.3, e.getZ(), 1, 0.2, 0.1, 0.2, 1);
+        }
+        for (LivingEntity ally : level.getEntitiesOfClass(LivingEntity.class, d.getBoundingBox().inflate(16), e -> isFriend(d, e))) ally.heal(0.5F);
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static void bolt(ServerLevel level, Vec3 at) {
@@ -239,6 +318,7 @@ public final class SkillEffects {
     /** Your dragon, you, your other pets, and anyone riding them. */
     static boolean isFriend(DragonEntity d, Entity e) {
         if (e == d || d.hasPassenger(e)) return true;
+        if (d.isAlly()) return e instanceof Player || e instanceof DragonEntity; // it came to help
         Entity owner = d.getOwner();
         if (owner == null) return false;
         if (e == owner || owner.hasPassenger(e) || e.getVehicle() == owner) return true;

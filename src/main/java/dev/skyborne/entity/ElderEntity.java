@@ -49,6 +49,8 @@ public class ElderEntity extends Entity implements GeoEntity {
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private final Map<UUID, Integer> company = new HashMap<>();
     private final Set<UUID> known = new HashSet<>();
+    /** Those it sang to but had nothing to show yet. If they come back having let something go, it sings again. */
+    private final Set<UUID> notYet = new HashSet<>();
     private int songIn = 60;
     private double climb;
 
@@ -108,6 +110,11 @@ public class ElderEntity extends Entity implements GeoEntity {
     /** Stay beside it for a little while and it notices you. */
     private void watch(ServerLevel level) {
         for (ServerPlayer p : level.players()) {
+            if (this.notYet.contains(p.getUUID()) && dev.skyborne.progress.Journey.freed(p) > 0) {
+                this.notYet.remove(p.getUUID());
+                this.known.remove(p.getUUID());
+                this.company.remove(p.getUUID());
+            }
             if (this.known.contains(p.getUUID()) || !(p.getVehicle() instanceof DragonEntity dragon) || !dragon.isFlyingNow()) continue;
             int t = this.company.getOrDefault(p.getUUID(), 0);
             boolean close = this.near(p.position());
@@ -120,7 +127,22 @@ public class ElderEntity extends Entity implements GeoEntity {
             p.sendSystemMessage(Component.translatable("elder.skyborne.noticed").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
             if (dragon.remember("elder")) dragon.addTrust(12);
             Achievements.grant(p, "elder");
+            this.openTheWay(level, p, dragon);
         }
+    }
+
+    /** It only does this for people who have let something go. */
+    private void openTheWay(ServerLevel level, ServerPlayer p, DragonEntity dragon) {
+        if (dev.skyborne.progress.Journey.freed(p) == 0) {
+            this.notYet.add(p.getUUID());
+            p.sendSystemMessage(Component.translatable("elder.skyborne.not_yet").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            return;
+        }
+        Vec3 dir = Vec3.directionFromRotation(0, p.getYRot()), at = dragon.position().add(dir.scale(78));
+        double far = 78;
+        while (far > 30 && !level.isPositionEntityTicking(net.minecraft.core.BlockPos.containing(at))) at = dragon.position().add(dir.scale(far -= 12));
+        SkyGateEntity.open(level, at, p.getYRot(), 20 * 75, 15F);
+        p.sendSystemMessage(Component.translatable("elder.skyborne.opens").withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC));
     }
 
     /** Distance is measured to the line from its head to the root of its tail, not to its middle. */

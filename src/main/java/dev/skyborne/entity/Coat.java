@@ -26,7 +26,10 @@ public final class Coat {
             {"lagoon", "coral", "kelp", "abyss", "pearl"},
             {"snowfall", "stormcloud", "fawn", "glacier", "aurora"},
             {"thunderhead", "verdigris", "dustdevil", "nightstorm", "sunstorm"},
-            {"meadow", "autumn", "berry", "cactus", "blossom"}};
+            {"meadow", "autumn", "berry", "cactus", "blossom"},
+            {"dune", "redrock", "saltpan", "oasis", "mirage"},
+            {"bog", "peat", "lily", "blackwater", "wisp"},
+            {"luna", "rosy", "bark", "bluebell", "midnight_sun"}};
 
     private Coat() {}
 

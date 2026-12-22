@@ -29,6 +29,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public class DragonBlastEntity extends AbstractHurtingProjectile {
     private static final int LIFETIME = 60;
+    private static final net.minecraft.core.particles.BlockParticleOption SAND =
+            new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.SAND.defaultBlockState());
     private static final net.minecraft.network.syncher.EntityDataAccessor<Byte> DATA_KIND =
             net.minecraft.network.syncher.SynchedEntityData.defineId(DragonBlastEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BYTE);
     private int life;
@@ -101,6 +103,18 @@ public class DragonBlastEntity extends AbstractHurtingProjectile {
                     if (i % 3 == 0) level.addParticle(ParticleTypes.END_ROD, p.x, p.y, p.z, 0, 0, 0);
                 }
                 case SPINES -> level.addParticle(ParticleTypes.CRIT, p.x, p.y, p.z, 0, 0, 0);
+                case SAND -> {
+                    level.addParticle(SAND, p.x + jx * 2, p.y + jy * 2, p.z + jz * 2, jx, 0.02, jz);
+                    if (i % 3 == 0) level.addParticle(ParticleTypes.DUST_PLUME, p.x, p.y, p.z, 0, 0, 0);
+                }
+                case SPORES -> {
+                    level.addParticle(ParticleTypes.ITEM_SLIME, p.x + jx, p.y + jy, p.z + jz, 0, 0, 0);
+                    level.addParticle(ParticleTypes.FALLING_SPORE_BLOSSOM, p.x + jx * 2, p.y + jy * 2, p.z + jz * 2, 0, 0, 0);
+                }
+                case GLIMMER -> {
+                    level.addParticle(ParticleTypes.END_ROD, p.x, p.y, p.z, jx * 0.1, jy * 0.1, jz * 0.1);
+                    if (i % 2 == 0) level.addParticle(ParticleTypes.GLOW, p.x + jx, p.y + jy, p.z + jz, 0, 0, 0);
+                }
             }
         }
         if (kind == DragonSpecies.Breath.PLASMA && r.nextInt(3) == 0) {
@@ -118,6 +132,7 @@ public class DragonBlastEntity extends AbstractHurtingProjectile {
         Entity shooter = this.getOwner();
         if (shooter == null) return false;
         if (e == shooter || shooter.hasPassenger(e) || e.getVehicle() == shooter || e instanceof DragonBlastEntity) return true;
+        if (shooter instanceof DragonEntity ally && ally.isAlly()) return e instanceof net.minecraft.world.entity.player.Player || e instanceof DragonEntity;
         Entity master = shooter instanceof OwnableEntity pet ? pet.getOwner() : null;
         if (master == null) return false;
         if (e == master || master.hasPassenger(e) || e.getVehicle() == master) return true;
@@ -210,6 +225,37 @@ public class DragonBlastEntity extends AbstractHurtingProjectile {
                 }
                 level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 10, 0.2, 0.2, 0.2, 0.3);
                 level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.ARROW_HIT, net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 0.8F);
+            }
+            case SAND -> {
+                // a wall of grit: it stings, it blinds, and it shoves
+                for (LivingEntity e : this.enemiesNear(level, 4.0)) {
+                    e.hurtServer(level, this.damageSources().source(DamageTypes.MOB_PROJECTILE, this, shooter), 7.0F);
+                    e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 100, 0));
+                    e.push(e.position().subtract(at).normalize().scale(0.9).add(0, 0.35, 0));
+                }
+                level.sendParticles(SAND, at.x, at.y, at.z, 90, 1.4, 0.8, 1.4, 0.2);
+                level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.SAND_BREAK, net.minecraft.sounds.SoundSource.NEUTRAL, 2.0F, 0.6F);
+            }
+            case SPORES -> {
+                // bursts into a cloud that keeps working after you've gone
+                for (LivingEntity e : this.enemiesNear(level, 4.5)) {
+                    e.hurtServer(level, this.damageSources().source(DamageTypes.MOB_PROJECTILE, this, shooter), 4.0F);
+                    e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 140, 1));
+                    e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS, 100, 1));
+                }
+                level.sendParticles(ParticleTypes.SPORE_BLOSSOM_AIR, at.x, at.y, at.z, 80, 1.8, 1.0, 1.8, 0);
+                level.sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y, at.z, 30, 0.8, 0.5, 0.8, 0.1);
+                level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, net.minecraft.sounds.SoundSource.NEUTRAL, 1.5F, 0.6F);
+            }
+            case GLIMMER -> {
+                // more light than anyone should look at
+                for (LivingEntity e : this.enemiesNear(level, 4.0)) {
+                    e.hurtServer(level, this.damageSources().source(DamageTypes.INDIRECT_MAGIC, this, shooter), 7.0F);
+                    e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 200, 0));
+                    if (e instanceof net.minecraft.world.entity.Mob mob) mob.setTarget(null);
+                }
+                level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 50, 0.3, 0.3, 0.3, 0.25);
+                level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.AMETHYST_CLUSTER_BREAK, net.minecraft.sounds.SoundSource.NEUTRAL, 1.6F, 1.3F);
             }
         }
     }

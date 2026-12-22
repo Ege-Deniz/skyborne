@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=true": {
+      "model": "skyborne:block/hollow_crystal"
+    },
+    "lit=false": {
+      "model": "skyborne:block/hollow_crystal_dim"
+    }
+  }
+}

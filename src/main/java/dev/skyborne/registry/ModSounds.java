@@ -32,6 +32,20 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> STAR_FALL = sound("star.fall");
     public static final DeferredHolder<SoundEvent, SoundEvent> STAR_CHIME = sound("star.chime");
     public static final DeferredHolder<SoundEvent, SoundEvent> ELDER_SONG = sound("elder.song");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LULLABY = sound("dragon.lullaby");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ROPE = sound("rope.cut");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NET = sound("net.throw");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MURMUR = sound("folk.murmur");
+    public static final DeferredHolder<SoundEvent, SoundEvent> GATE = sound("gate.open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HORN = sound("horn.call");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TYRANT_ROAR = sound("tyrant.roar");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TYRANT_INHALE = sound("tyrant.inhale");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TYRANT_BREATHE = sound("tyrant.breathe");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HOLLOW_MUSIC = sound("music.hollow");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TYRANT_MUSIC = sound("music.tyrant");
+    /** What the Hollow sounds like when nothing is happening, and what you sometimes hear on the far side of it. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> HOLLOW_AIR = sound("ambient.hollow");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HOLLOW_FAR = sound("ambient.hollow_far");
     /** Quiet music for high, unhurried flying. */
     public static final DeferredHolder<SoundEvent, SoundEvent> HIGH_AIR = sound("music.high_air");
 

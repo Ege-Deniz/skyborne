@@ -111,14 +111,81 @@ species = re.findall(r'^    [A-Z]+\("([a-z]+)"', next(s for p, s in java.items()
 for s in [f"dragon.{sp}.{k}" for sp in species for k in ("call", "roar")] + re.findall(r'= sound\("([a-z_.]+)"\)', code):
     if s not in sounds:
         say(JAVA, f"sound {s} is not in sounds.json")
-coats = re.findall(r'\{((?:"[a-z]+"(?:, )?){5})\}', next(s for p, s in java.items() if p.endswith("Coat.java")))
+coats = re.findall(r'\{((?:"[a-z_]+"(?:, )?){5})\}', next(s for p, s in java.items() if p.endswith("Coat.java")))
 for sp, row in zip(species, coats):
-    for i, c in enumerate(re.findall(r'"([a-z]+)"', row)):
+    for i, c in enumerate(re.findall(r'"([a-z_]+)"', row)):
         exists("textures/entity", f"skyborne:dragon_{sp}" + (f"_{c}" if i else ""), ".png", JAVA)
         exists("textures/entity", f"skyborne:dragon_{sp}" + (f"_{c}" if i else "") + "_glowmask", ".png", JAVA)
         if f"coat.skyborne.{sp}.{c}" not in lang:
             say(JAVA, f"no name for coat {sp} {c}")
     exists("textures/entity", f"skyborne:dragon_{sp}_stars", ".png", JAVA)
+
+
+# everything the code spells out a piece at a time
+def text(*keys):
+    for k in keys:
+        if k not in lang:
+            say(JAVA, f"no text for {k}")
+
+
+moods = ("brave", "shy", "playful", "lazy", "greedy")
+for who in ("maren", "tobb", "isla", "oren", "pip"):
+    text(f"folk.skyborne.{who}", *[f"folk.skyborne.{who}.{stage}.{i}" for stage in range(5) for i in (0, 1)])
+    exists("textures/entity/person", f"skyborne:folk_{who}", ".png", JAVA)
+text(*["folk.skyborne." + k for k in ("maren.codex", "tobb.saddle", "tobb.bags", "oren.fish.0", "oren.fish.1", "pip.treat", "isla.caught", "isla.isle")],
+     *[f"folk.skyborne.pip.dragon.{m}" for m in moods], *[f"personality.skyborne.{m}{e}" for m in moods for e in ("", ".desc")], *[f"story.skyborne.page.temper.{m}" for m in moods],
+     *[f"trapper.skyborne.{k}.{i}" for k, n in (("tangled", 2), ("rider", 3), ("spotted", 3), ("gives_up", 4), ("captain_gives_up", 1)) for i in range(n)],
+     *[f"way.skyborne.{w}" for w in ("south", "southwest", "west", "northwest", "north", "northeast", "east", "southeast")],
+     *[f"journey.skyborne.chain.{i}" for i in range(3)], *[f"trust.skyborne.{k}" for k in ("stare", "watching", "closer")],
+     *[f"bond.skyborne.feeling.{i}" for i in range(5)], *[f"story.skyborne.page.feeling.{i}" for i in range(5)],
+     *[f"{k}.skyborne.{sp}{e}" for sp in species for k, e in (("species", ""), ("codex", ".home"), ("codex", ".lore"), ("codex", ".hint"))],
+     *[k for i in re.findall(r'^    [A-Z_]+\("([a-z_]+)", \d+ \* 20\)', next(s for p, s in java.items() if p.endswith("DragonSkill.java")), re.M) for k in (f"skill.skyborne.{i}", f"skill.skyborne.{i}.desc")],
+     *[f"breath.skyborne.{b.strip().lower()}" for b in re.search(r"enum Breath \{([^}]*)\}", code)[1].split(",")])
+for n in ("trapper_0", "trapper_1", "trapper_2", "trapper_captain"):
+    exists("textures/entity/person", f"skyborne:{n}", ".png", JAVA)
+for sp in species:
+    for part in ("tack", "cloth", "bags", "ropes"):
+        exists("textures/entity", f"skyborne:dragon_{sp}_{part}", ".png", JAVA)
+for model in [f"dragon_{sp}" for sp in species] + ["dragon_elder", "tyrant", "sky_gate"]:
+    exists("geckolib/models/entity", f"skyborne:{model}", ".geo.json", JAVA)
+    exists("geckolib/animations/entity", f"skyborne:{model}", ".animation.json", JAVA)
+    exists("textures/entity", f"skyborne:{model}", ".png", JAVA)
+    have = files.get(os.path.join(RES, "assets/skyborne/geckolib/animations/entity", model + ".animation.json"), {}).get("animations", {})
+    geo = files.get(os.path.join(RES, "assets/skyborne/geckolib/models/entity", model + ".geo.json"), {})
+    bones = {b["name"] for g in geo.get("minecraft:geometry", []) for b in g["bones"]}
+    for a, anim in have.items():
+        for b in set(anim.get("bones", {})) - bones:
+            say(JAVA, f"{model}: {a} moves a bone that isn't there: {b}")
+    if model in ("tyrant", "dragon_elder", "sky_gate"):
+        src = next(s for p, s in java.items() if p.endswith({"tyrant": "TyrantEntity", "dragon_elder": "ElderEntity", "sky_gate": "SkyGateEntity"}[model] + ".java"))
+        for a in re.findall(r'"(animation\.[a-z_.]+[a-z_])"', src) + ["animation.dragon." + n for n in re.findall(r'loop\("([a-z_]+)"\)', src)]:
+            if a not in have:
+                say(JAVA, f"{model} has no {a}")
+# every movement DragonEntity asks for, in every dragon that is asked for it
+OWN = {"buried": ["duneskate"], "hood_up": ["mirehood"], "hood_down": ["mirehood"]}
+src = next(s for p, s in java.items() if p.endswith("/DragonEntity.java"))
+moves = set(re.findall(r'"animation\.dragon\.([a-z_]+)"', src)) | set(re.findall(r'"([a-z_]+)"', re.search(r"ACTIONS = \{([^}]*)\}", src)[1]))
+for n in sorted(moves):
+    for sp in OWN.get(n, species):
+        if f"animation.dragon.{n}" not in files.get(os.path.join(RES, "assets/skyborne/geckolib/animations/entity", f"dragon_{sp}.animation.json"), {}).get("animations", {}):
+            say(JAVA, f"dragon_{sp} can't {n}")
+for i in range(1, 5):
+    exists("textures/entity", f"skyborne:tyrant_cracks{i}", ".png", JAVA)
+# the Hollow: sounds in its air, and the three files that have to agree with each other
+for p, d in files.items():
+    rel = os.path.relpath(p, RES)
+    if "/dimension" in rel or "/worldgen/biome/" in rel:
+        for k, v in walk(d):
+            if k in ("sound", "loop") and isinstance(v, str) and v.startswith("skyborne:") and v[9:] not in sounds:
+                say(p, f"no such sound: {v}")
+    if "/dimension/" in rel:
+        exists("dimension_type", d["type"], ".json", p, "data")
+        exists("worldgen/biome", d["generator"]["biome"], ".json", p, "data")
+    if "/biome_modifier/" in rel and isinstance(d.get("features"), list):
+        for v in d["features"]:
+            exists("worldgen/placed_feature", v, ".json", p, "data")
+    if "/recipe/" in rel and d["result"]["id"].startswith("skyborne:") and d["result"]["id"][9:] not in registered:
+        say(p, f"makes something that isn't there: {d['result']['id']}")
 
 print("\n".join(sorted(set(bad))) or f"all good: {len(files)} JSON files, {len(registered)} items and blocks, {len(species)} species, {len(coats) * 5} coats, {len(sounds)} sounds, {len(lang)} lines of text")
 sys.exit(1 if bad else 0)

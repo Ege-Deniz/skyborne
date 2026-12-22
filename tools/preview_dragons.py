@@ -79,26 +79,50 @@ def bone_matrices(geo, anim, t):
     return mats
 
 
+def layered(base, extra, t):
+    """One still frame of `extra` added on top of `base`, the way the game adds roars and landings to walking or flying."""
+    out = {}
+    for name in set(base["bones"]) | set(extra["bones"]):
+        ch = {}
+        for key, neutral, op in (("rotation", 0.0, np.add), ("position", 0.0, np.add), ("scale", 1.0, np.multiply)):
+            v = np.full(3, neutral)
+            for a, at in ((base, 0.0), (extra, t)):
+                c = a["bones"].get(name, {}).get(key)
+                if c:
+                    v = op(v, sample(c, at, a.get("animation_length", 1)))
+            ch[key] = {"0": {"vector": [float(x) for x in v]}}
+        out[name] = ch
+    return {"loop": True, "animation_length": 1, "bones": out}
+
+
 def face_frames(c):
-    x0, y0, z0 = c["origin"]
-    w, h, d = c["size"]
+    g = c.get("inflate", 0)
+    x0, y0, z0 = (v - g for v in c["origin"])
+    w, h, d = (v + 2 * g for v in c["size"])
     x1, y1, z1 = x0 + w, y0 + h, z0 + d
     P = lambda x, y, z: np.array([x, y, z], float)
+    # corner, then the full width and height vectors of the face
     return {
-        "north": (P(x0, y1, z0), P(1, 0, 0), P(0, -1, 0), (w, h)),
-        "south": (P(x1, y1, z1), P(-1, 0, 0), P(0, -1, 0), (w, h)),
+        "north": (P(x0, y1, z0), P(w, 0, 0), P(0, -h, 0)),
+        "south": (P(x1, y1, z1), P(-w, 0, 0), P(0, -h, 0)),
         # GeckoLib's actual mapping (see dragonkit.JSON_FACE): "west" sits on +x, "east" on -x, "up" runs back to front
-        "west": (P(x1, y1, z0), P(0, 0, 1), P(0, -1, 0), (d, h)),
-        "east": (P(x0, y1, z1), P(0, 0, -1), P(0, -1, 0), (d, h)),
-        "up": (P(x0, y1, z1), P(1, 0, 0), P(0, 0, -1), (w, d)),
-        "down": (P(x0, y0, z0), P(1, 0, 0), P(0, 0, 1), (w, d)),
+        "west": (P(x1, y1, z0), P(0, 0, d), P(0, -h, 0)),
+        "east": (P(x0, y1, z1), P(0, 0, -d), P(0, -h, 0)),
+        "up": (P(x0, y1, z1), P(w, 0, 0), P(0, 0, -d)),
+        "down": (P(x0, y0, z0), P(w, 0, 0), P(0, 0, d)),
     }
 
 
-def quads(geo, tex, glow, anim, t):
+MIRROR = np.diag([-1.0, 1.0, 1.0])
+
+
+def texels(geo, tex, glow, anim, t, hide=(), overlays=()):
+    """Every visible texel as (corner, u vector, v vector, colour, glows?) in game space."""
     mats = bone_matrices(geo, anim, t)
-    out = []
+    C0, DU, DV, COL, GL = [], [], [], [], []
     for b in geo["bones"]:
+        if b["name"] in hide:
+            continue
         M = mats[b["name"]]
         for c in b.get("cubes", []):
             C = np.eye(4)
@@ -106,59 +130,71 @@ def quads(geo, tex, glow, anim, t):
                 pv = np.array([-c["pivot"][0], c["pivot"][1], c["pivot"][2]])
                 C = affine(t=pv) @ affine(mc_rot(c["rotation"])) @ affine(t=-pv)
             T = M @ C
-            for f, (o, du, dv, (fw, fh)) in face_frames(c).items():
+            A = T[:3, :3] @ MIRROR
+            for f, (o, du, dv) in face_frames(c).items():
                 if f not in c["uv"]:
                     continue
                 u, v = c["uv"][f]["uv"]
-                for j in range(fh):
-                    for i in range(fw):
-                        r, g, bl, a = tex[v + j, u + i]
-                        if a < 128:
-                            continue
-                        corners = [o + du * (i + a_) + dv * (j + b_) for a_, b_ in ((0, 0), (1, 0), (1, 1), (0, 1))]
-                        pts = []
-                        for p in corners:
-                            q = T @ np.array([-p[0], p[1], p[2], 1.0])  # bedrock x is mirrored
-                            pts.append(q[:3])
-                        gl = glow[v + j, u + i]
-                        out.append((np.array(pts), (r, g, bl), tuple(gl[:3]) if gl[3] > 128 else None))
-    return out
+                fw, fh = c["uv"][f]["uv_size"]
+                o2, du2, dv2 = A @ o + T[:3, 3], A @ du / fw, A @ dv / fh
+                for layer, lit in [(tex, glow)] + [(x, None) for x in overlays]:
+                    block = layer[v:v + fh, u:u + fw]
+                    jj, ii = np.nonzero(block[..., 3] >= 128)
+                    if len(ii) == 0:
+                        continue
+                    col = block[jj, ii, :3].astype(float)
+                    g = np.zeros(len(ii), bool)
+                    if lit is not None:
+                        gb = lit[v:v + fh, u:u + fw]
+                        g = gb[jj, ii, 3] > 128
+                        col[g] = gb[jj, ii, :3][g]
+                    C0.append(o2 + ii[:, None] * du2 + jj[:, None] * dv2)
+                    DU.append(np.repeat(du2[None], len(ii), 0))
+                    DV.append(np.repeat(dv2[None], len(ii), 0))
+                    COL.append(col)
+                    GL.append(g)
+    return tuple(np.concatenate(x) for x in (C0, DU, DV, COL, GL))
 
 
-def render(geo, tex, glow, anim, t, yaw, pitch, size=420, scale=None, night=False):
-    qs = quads(geo, tex, glow, anim, t)
+def render(geo, tex, glow, anim, t, yaw, pitch, size=420, scale=None, night=False, hide=(), overlays=(), bg=None):
+    """Draws the model with a depth buffer by scattering points over every texel."""
+    c0, du, dv, col, gl = texels(geo, tex, glow, anim, t, hide, overlays)
+    pitch = -pitch                                 # positive looks down on it
     cy, sy, cp, sp = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)), math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
     V = np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]) @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
+    n = np.cross(du, dv)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
     light = np.array([0.4, 0.85, -0.35])
     light /= np.linalg.norm(light)
-    proj = []
-    allpts = []
-    for pts, col, gl in qs:
-        s = pts @ V.T
-        n = np.cross(pts[1] - pts[0], pts[3] - pts[0])
-        nn = np.linalg.norm(n)
-        k = 0.55 + 0.45 * abs(float(n @ light) / nn) if nn > 0 else 1
-        proj.append((s, col, gl, k, float(s[:, 2].mean())))
-        allpts.append(s)
-    allpts = np.concatenate(allpts)
-    lo, hi = allpts.min(0), allpts.max(0)
-    span = max(hi[0] - lo[0], hi[1] - lo[1])
+    k = 0.55 + 0.45 * np.abs(n @ light)
+    k = np.where(gl, 1.0, k * (0.45 if night else 1.0))[:, None]
+    col = col * k
+    c0, du, dv = c0 @ V.T, du @ V.T, dv @ V.T
+    ends = np.concatenate([c0, c0 + du + dv])
+    lo, hi = ends.min(0), ends.max(0)
     ss = 2
     W = size * ss
-    sc = scale or (W * 0.86 / span)
-    cx, cyy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
-    bg = (14, 18, 28) if night else (196, 210, 222)
-    img = Image.new("RGB", (W, W), bg)
-    d = ImageDraw.Draw(img)
-    proj.sort(key=lambda p: -p[4])
-    for s, col, gl, k, _ in proj:
-        if gl is not None:
-            c = gl
-        else:
-            c = tuple(int(v * k * (0.45 if night else 1)) for v in col)
-        poly = [(W / 2 + (p[0] - cx) * sc, W / 2 - (p[1] - cyy) * sc) for p in s]
-        d.polygon(poly, fill=c)
-    return img.resize((size, size), Image.LANCZOS)
+    sc = scale * ss if scale else W * 0.86 / max(hi[0] - lo[0], hi[1] - lo[1])
+    mx, my = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
+    img = np.empty((W * W, 3))
+    img[:] = bg or ((14, 18, 28) if night else (196, 210, 222))
+    depth = np.full(W * W, np.inf)
+    m = max(2, int(math.ceil(sc * 1.25)))
+    s = (np.arange(m) + 0.5) / m
+    for a in s:
+        for b in s:
+            p = c0 + du * a + dv * b
+            x = np.floor(W / 2 + (p[:, 0] - mx) * sc).astype(int)
+            y = np.floor(W / 2 - (p[:, 1] - my) * sc).astype(int)
+            ok = (x >= 0) & (x < W) & (y >= 0) & (y < W)
+            idx, z, cc = (y * W + x)[ok], p[ok, 2], col[ok]
+            order = np.argsort(-z)                 # nearest written last
+            idx, z, cc = idx[order], z[order], cc[order]
+            win = z < depth[idx]
+            idx, z, cc = idx[win], z[win], cc[win]
+            depth[idx] = z
+            img[idx] = cc
+    return Image.fromarray(img.reshape(W, W, 3).clip(0, 255).astype("uint8")).resize((size, size), Image.LANCZOS)
 
 
 def load(sid):
@@ -202,6 +238,6 @@ if __name__ == "__main__":
     ap.add_argument("species", nargs="*")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    sids = a.species or ["nightglide", "cinderhorn", "tidewyrm", "rimeback", "twinstorm", "thornquill"]
+    sids = a.species or list(__import__("coats").COATS)
     for s in sids:
         print(sheet(s, a.out))

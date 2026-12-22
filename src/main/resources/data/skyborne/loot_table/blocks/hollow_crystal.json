@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "skyborne:blocks/hollow_crystal",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "skyborne:hollow_crystal"
+        }
+      ]
+    }
+  ]
+}

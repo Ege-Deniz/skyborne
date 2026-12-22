@@ -1,5 +1,6 @@
 package dev.skyborne.client;
 
+import com.geckolib.constant.DataTickets;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.model.DefaultedEntityGeoModel;
 import com.geckolib.renderer.GeoEntityRenderer;
@@ -8,6 +9,7 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.GeoRenderer;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.builtin.AutoGlowingGeoLayer;
+import com.geckolib.renderer.layer.builtin.TextureLayerGeoLayer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
@@ -26,7 +28,9 @@ import net.minecraft.util.Mth;
  * Draws each species with its own body: geckolib/models/entity/dragon_<species>.geo.json, animated by
  * geckolib/animations/entity/dragon_<species>.animation.json and skinned by textures/entity/dragon_<species>.png.
  * The matching _glowmask.png (eyes, lava seams, glowing spots...) is drawn at full brightness, so they shine at night.
- * In flight the whole body pitches with the dive and banks into turns (plus barrel rolls), on top of the wing animations.
+ * What a dragon wears is drawn over that as separate skins on the same body: dyed cloth, saddle, bags, or a trapper's ropes.
+ * In flight the whole body pitches with the dive and banks into turns (plus barrel rolls), on top of the wing animations,
+ * and its neck and tail are alive: the head leads into a turn, the tail swings wide after it, and on the ground it looks at you.
  * All of these files come from tools/gen_dragons.py.
  */
 public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> extends GeoEntityRenderer<DragonEntity, R> {
@@ -36,17 +40,40 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
     private static final DataTicket<Integer> COAT = DataTicket.create("skyborne_coat", Integer.class);
     private static final DataTicket<Boolean> STARLIT = DataTicket.create("skyborne_starlit", Boolean.class);
     private static final DataTicket<Float> GROWTH = DataTicket.create("skyborne_growth", Float.class);
+    private static final DataTicket<Integer> CLOTH = DataTicket.create("skyborne_cloth", Integer.class);
+    private static final DataTicket<Boolean> SADDLED = DataTicket.create("skyborne_saddled", Boolean.class);
+    private static final DataTicket<Boolean> BAGS = DataTicket.create("skyborne_bags", Boolean.class);
+    private static final DataTicket<Boolean> BURIED = DataTicket.create("skyborne_buried", Boolean.class);
+    private static final DataTicket<Boolean> ROPED = DataTicket.create("skyborne_roped", Boolean.class);
+    /** How far the head is turned to look at something, and how hard it is turning in the air (both in radians). */
+    private static final DataTicket<Float> LOOK_YAW = DataTicket.create("skyborne_look_yaw", Float.class);
+    private static final DataTicket<Float> LOOK_PITCH = DataTicket.create("skyborne_look_pitch", Float.class);
+    private static final DataTicket<Float> TURN = DataTicket.create("skyborne_turn", Float.class);
     private static final DragonSpecies[] ALL = DragonSpecies.values();
     private static final String[] HEADS = {"head", "head2"};
+    private static final String[] NECKS = {"neck", "neck2", "neck3"};
+    private static final String[] TAILS = {"tail1", "tail2", "tail3", "tail4", "tail5", "tail6", "tail_end"};
+    /** How many bones share the turn of the head; a Twinstorm has a neck for each head, not one long one. */
+    private static final int[] NECK_BONES = {2, 1, 3, 3, 1, 1, 1, 3, 1};
 
     public DragonRenderer(EntityRendererProvider.Context context) {
         super(context, new SpeciesModel());
+        this.withRenderLayer(r -> new WornLayer<>(r, "cloth", SADDLED));
+        this.withRenderLayer(r -> new WornLayer<>(r, "tack", SADDLED));
+        this.withRenderLayer(r -> new WornLayer<>(r, "bags", BAGS));
+        this.withRenderLayer(r -> new WornLayer<>(r, "ropes", ROPED));
         this.withRenderLayer(AutoGlowingGeoLayer::new);
         this.withRenderLayer(StarLayer::new);
         this.shadowRadius = 1.4F;
     }
 
-    /** Six bodies, six skins, six animation sets: picked by the species the render state carries. */
+    /** Something hiding under the sand shouldn't be given away by its own shadow. */
+    @Override
+    protected float getShadowRadius(R state) {
+        return state.getOrDefaultGeckolibData(BURIED, false) ? 0F : super.getShadowRadius(state);
+    }
+
+    /** Nine bodies, nine sets of skins, nine animation sets: picked by the species the render state carries. */
     private static class SpeciesModel extends DefaultedEntityGeoModel<DragonEntity> {
         private final Identifier[] models = new Identifier[ALL.length];
         private final Identifier[][] textures = new Identifier[ALL.length][Coat.COUNT];
@@ -84,6 +111,40 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         }
     }
 
+    /** Something it wears, painted on the same body and only drawn while it has it on. The cloth is grey and takes the dye's colour. */
+    private static class WornLayer<R extends LivingEntityRenderState & GeoRenderState> extends TextureLayerGeoLayer<DragonEntity, Void, R> {
+        private final Identifier[] textures = new Identifier[ALL.length];
+        private final DataTicket<Boolean> worn;
+        private final boolean dyed;
+
+        WornLayer(GeoRenderer<DragonEntity, Void, R> renderer, String what, DataTicket<Boolean> worn) {
+            super(renderer, Identifier.fromNamespaceAndPath(Skyborne.MODID, "textures/entity/dragon_nightglide_" + what + ".png"));
+            this.worn = worn;
+            this.dyed = what.equals("cloth");
+            for (DragonSpecies sp : ALL) {
+                this.textures[sp.ordinal()] = Identifier.fromNamespaceAndPath(Skyborne.MODID, "textures/entity/dragon_" + sp.id + "_" + what + ".png");
+            }
+        }
+
+        @Override
+        protected Identifier getTextureResource(R state) {
+            return this.textures[Math.floorMod(state.getOrDefaultGeckolibData(SPECIES, 0), ALL.length)];
+        }
+
+        @Override
+        public void submitRenderTask(RenderPassInfo<R> info, SubmitNodeCollector collector) {
+            if (!info.getOrDefaultGeckolibData(this.worn, false)) return;
+            if (!this.dyed) {
+                super.submitRenderTask(info, collector);
+                return;
+            }
+            int before = info.renderColor();
+            info.renderState().addGeckolibData(DataTickets.RENDER_COLOR, before & 0xFF000000 | info.getOrDefaultGeckolibData(CLOTH, DragonEntity.PLAIN_CLOTH));
+            super.submitRenderTask(info, collector);
+            info.renderState().addGeckolibData(DataTickets.RENDER_COLOR, before);
+        }
+    }
+
     /** Constellations that shine through the skin of a dragon that has eaten a fallen star. */
     private static class StarLayer<R extends LivingEntityRenderState & GeoRenderState> extends AutoGlowingGeoLayer<DragonEntity, Void, R> {
         private static final Identifier[] STARS = new Identifier[ALL.length];
@@ -116,10 +177,22 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         super.scaleModelForRender(info, width * age, height * age);
     }
 
-    /** A young dragon is mostly head. It grows into it. */
+    /** Everything a fixed animation can't do: looking at you, leaning into a turn, and growing into its own head. */
     @Override
     public void adjustModelBonesForRender(RenderPassInfo<R> info, BoneSnapshots bones) {
         super.adjustModelBonesForRender(info, bones);
+        float yaw = info.getOrDefaultGeckolibData(LOOK_YAW, 0F), pitch = info.getOrDefaultGeckolibData(LOOK_PITCH, 0F);
+        float turn = info.getOrDefaultGeckolibData(TURN, 0F);
+        int species = Math.floorMod(info.getOrDefaultGeckolibData(SPECIES, 0), ALL.length);
+        if (yaw != 0 || pitch != 0 || turn != 0) {
+            int shared = NECK_BONES[species];
+            boolean two = ALL[species] == DragonSpecies.TWINSTORM;
+            float y = (yaw - turn * 0.6F) / (shared + 1), x = pitch / (shared + 1);
+            int used = two ? 2 : shared;
+            for (int i = 0; i < used; i++) bones.ifPresent(NECKS[i], b -> b.setRotY(b.getRotY() + y).setRotX(b.getRotX() + x));
+            for (String bone : HEADS) bones.ifPresent(bone, b -> b.setRotY(b.getRotY() + y).setRotX(b.getRotX() + x));
+            for (String bone : TAILS) bones.ifPresent(bone, b -> b.setRotY(b.getRotY() + turn * 0.17F));
+        }
         float growth = info.getOrDefaultGeckolibData(GROWTH, 1F);
         if (growth >= 1F) return;
         float head = 1.5F - 0.45F * growth;
@@ -134,6 +207,17 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         state.addGeckolibData(COAT, dragon.getCoat());
         state.addGeckolibData(STARLIT, dragon.isStarlit());
         state.addGeckolibData(GROWTH, dragon.getGrowth());
+        state.addGeckolibData(CLOTH, dragon.getCloth());
+        state.addGeckolibData(SADDLED, dragon.hasDragonSaddle());
+        state.addGeckolibData(BAGS, dragon.hasBags());
+        state.addGeckolibData(ROPED, dragon.isRoped());
+        state.addGeckolibData(BURIED, dragon.isBuried());
+        boolean flying = dragon.isFlyingNow();
+        boolean looking = !flying && !dragon.isAsleep() && !dragon.isDeadOrDying();
+        float headYaw = Mth.wrapDegrees(Mth.rotLerp(partialTick, dragon.yHeadRotO, dragon.yHeadRot) - Mth.rotLerp(partialTick, dragon.yBodyRotO, dragon.yBodyRot));
+        state.addGeckolibData(LOOK_YAW, looking && !dragon.isVehicle() ? -Mth.clamp(headYaw, -75F, 75F) * Mth.DEG_TO_RAD : 0F);
+        state.addGeckolibData(LOOK_PITCH, looking && !dragon.isVehicle() ? -Mth.clamp(dragon.getXRot(partialTick), -35F, 35F) * Mth.DEG_TO_RAD : 0F);
+        state.addGeckolibData(TURN, flying ? Mth.clamp(Mth.lerp(partialTick, f.bankO, f.bank) / 65F, -1F, 1F) : 0F);
         state.addGeckolibData(PITCH, Mth.lerp(partialTick, f.visualPitchO, f.visualPitch));
         state.addGeckolibData(ROLL, Mth.lerp(partialTick, f.bankO, f.bank) + Mth.lerp(partialTick, f.barrelO, f.barrel));
     }

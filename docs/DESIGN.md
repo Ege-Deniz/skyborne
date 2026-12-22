@@ -122,6 +122,21 @@ What people say they love in this kind of game is collecting, hatching and bondi
 
 ---
 
+## 7. Notes from the "whole journey" pass
+
+The mod had a lot to do and no reason to do it in any order. This pass gave it a beginning, a middle and an end, and no quest log.
+
+- **It begins by being needed.** The first dragon you meet can't get away from you. What you do about that is the first thing the game learns about you.
+- **Nobody gives you a quest.** People talk about what they've seen, and what they say changes with your story. Your progress is kept as a few facts (you've flown, you've freed one, you've been there), never shown as a number.
+- **Trust without a fish.** Crouching, looking away and waiting is slower than feeding, and it's the version people will tell their friends about.
+- **Trappers who are bad at it.** They throw nets instead of doing damage, and they run when hurt. Being caught is a flying problem with a flying answer: roll.
+- **The debt is repaid.** Dragons you freed are remembered by species, coat and temper. Some come back to you, and they come to the one fight where you need them.
+- **The boss isn't the villain.** Beating it means wearing it out, then walking up and cutting three chains.
+- **Fights you read, not grind.** Every attack has a tell in the body first: the throat lights, the wings pull up. There is no health bar; its armour cracks and light shows through.
+- **Species should do what the book says.** If the codex says a Duneskate hides in the sand and a Mirehood raises its hood in the rain, they do.
+
+---
+
 ## Sources
 - [Designing Trico, The Last Guardian (Game Developer)](https://gamedeveloper.com/design/calling-trico-in-the-last-guardian)
 - [Flight in AER (Kotaku)](https://kotaku.com/aer-has-some-of-the-best-flight-in-video-games-1820667655)

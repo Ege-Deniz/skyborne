@@ -12,7 +12,7 @@ import zlib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources")
 ASSETS = os.path.join(ROOT, "assets", "skyborne")
 DATA = os.path.join(ROOT, "data", "skyborne")
-SPECIES = ["nightglide", "cinderhorn", "tidewyrm", "rimeback", "twinstorm", "thornquill"]
+SPECIES = ["nightglide", "cinderhorn", "tidewyrm", "rimeback", "twinstorm", "thornquill", "duneskate", "mirehood", "lumenmoth"]
 
 
 def write_json(path, data):
@@ -50,7 +50,7 @@ TREE = [
     ("slipstream", "first_flight", "minecraft:phantom_membrane", "Slipstream", "Fly alongside a wild flock", "task", None),
     ("follow_me_home", "slipstream", "minecraft:tropical_fish", "Follow Me Home", "Tame a dragon that left its flock to follow you", "goal", None),
     ("signature_move", "first_flight", "minecraft:blaze_powder", "Signature Move", "Use your dragon's skill", "task", None),
-    ("six_tricks", "signature_move", "minecraft:nether_star", "Six Tricks", "Use the skill of every species", "challenge", SPECIES),
+    ("every_trick", "signature_move", "minecraft:nether_star", "Every Trick They Know", "Use the skill of every species", "challenge", SPECIES),
     ("a_place_to_sleep", "tame", "skyborne:roost", "A Place to Sleep", "Give your dragon a roost", "task", None),
     ("sky_citadel", "a_place_to_sleep", "minecraft:gold_block", "Sky Citadel", "Build a roost worthy of a Sky Citadel", "goal", None),
     ("bonded", "tame", "minecraft:golden_apple", "Would Follow You Anywhere", "Earn a dragon's complete trust", "goal", None),
@@ -61,6 +61,11 @@ TREE = [
     ("elder", "above_clouds", "minecraft:heart_of_the_sea", "Older Than the Isles", "Keep the Elder company for a while", "challenge", None),
     ("catch_a_star", "first_flight", "skyborne:fallen_star", "Catch a Falling Star", "On a starfall night, fly into one before it burns out", "goal", None),
     ("starlit", "catch_a_star", "minecraft:end_rod", "Starlit", "Share a fallen star with your dragon", "goal", None),
+    ("cut_loose", "root", "minecraft:shears", "Cut Loose", "Free a dragon from a trapper's ropes", "task", None),
+    ("it_came_back", "cut_loose", "minecraft:lead", "It Came Back", "Befriend a dragon you once set free", "goal", None),
+    ("open_hand", "tame", "minecraft:poppy", "Open Hand", "Crouch down with nothing in your hand, look away, and wait", "goal", None),
+    ("the_hollow", "elder", "skyborne:hollow_crystal", "Where They Went", "Follow the Elder's song all the way through", "goal", None),
+    ("unbound", "the_hollow", "skyborne:hollow_horn", "Unbound", "Undo what was done to it", "challenge", None),
     ("hatch", "root", "skyborne:dragon_egg", "It Chose You", "Hatch a dragon egg", "task", None),
     ("egg_thief", "root", "minecraft:bone", "Egg Thief", "Take an egg from under a wild dragon's nose", "task", None),
     ("field_notes", "root", "skyborne:dragon_codex", "Field Notes", "Sketch a dragon into your Codex", "task", None),
@@ -84,6 +89,8 @@ for aid, parent, icon, title, desc, frame, crit in TREE:
     }
     if parent is None:
         display.update({"background": "minecraft:gui/advancements/backgrounds/stone", "show_toast": False, "announce_to_chat": False})
+    if aid == "unbound":
+        display["hidden"] = True  # find out for yourself
     adv = {"criteria": criteria, "display": display, "requirements": reqs}
     if parent:
         adv = {"parent": f"skyborne:{parent}", **adv}

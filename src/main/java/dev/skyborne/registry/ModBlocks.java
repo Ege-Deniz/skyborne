@@ -43,5 +43,9 @@ public final class ModBlocks {
     public static final DeferredBlock<dev.skyborne.block.StarLanternBlock> STAR_LANTERN = BLOCKS.registerBlock("star_lantern", dev.skyborne.block.StarLanternBlock::new,
             p -> p.mapColor(MapColor.GOLD).strength(1.0F).sound(SoundType.LANTERN).noOcclusion().lightLevel(s -> 15));
 
+    /** The great crystal of the Hollow. Dim until somebody does something about it. */
+    public static final DeferredBlock<dev.skyborne.block.HollowCrystalBlock> HOLLOW_CRYSTAL = BLOCKS.registerBlock("hollow_crystal", dev.skyborne.block.HollowCrystalBlock::new,
+            p -> p.mapColor(MapColor.DIAMOND).strength(2.0F, 12.0F).sound(SoundType.AMETHYST).lightLevel(s -> s.getValue(dev.skyborne.block.HollowCrystalBlock.LIT) ? 15 : 6));
+
     private ModBlocks() {}
 }

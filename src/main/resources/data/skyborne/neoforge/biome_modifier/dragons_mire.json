@@ -1,0 +1,17 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "#c:is_swamp",
+      "#minecraft:is_jungle"
+    ]
+  },
+  "spawners": [
+    {
+      "type": "skyborne:dragon",
+      "count": 1,
+      "weight": 3
+    }
+  ]
+}

@@ -22,7 +22,7 @@ public final class ModItems {
     public static final DeferredItem<SpawnEggItem> DRAGON_SPAWN_EGG = ITEMS.registerItem("dragon_spawn_egg",
             SpawnEggItem::new, p -> p.spawnEgg(ModEntities.DRAGON.get()));
 
-    /** All six eggs; the species is stored on the stack. */
+    /** All the eggs; the species is stored on the stack. */
     public static final DeferredItem<DragonEggItem> DRAGON_EGG = ITEMS.registerItem("dragon_egg",
             p -> new DragonEggItem(ModBlocks.DRAGON_EGG.get(), p), p -> p.stacksTo(16).useBlockDescriptionPrefix());
 
@@ -40,7 +40,18 @@ public final class ModItems {
     public static final DeferredItem<Item> FALLEN_STAR = ITEMS.registerSimpleItem("fallen_star",
             p -> p.stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE).fireResistant());
 
+    /** Hang them behind the saddle. Sneak and use an empty hand on the back half of the dragon to open them. */
+    public static final DeferredItem<Item> SADDLEBAGS = ITEMS.registerSimpleItem("saddlebags", p -> p.stacksTo(1));
+
+    /** What trappers throw. Works on them too. */
+    public static final DeferredItem<dev.skyborne.item.NetItem> NET = ITEMS.registerItem("net", dev.skyborne.item.NetItem::new, p -> p.stacksTo(16));
+
+    /** Made from what the Tyrant left behind. Opens the way to the Hollow, from anywhere with a sky. */
+    public static final DeferredItem<dev.skyborne.item.HollowHornItem> HOLLOW_HORN = ITEMS.registerItem("hollow_horn", dev.skyborne.item.HollowHornItem::new,
+            p -> p.stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant());
+
     static {
+        ITEMS.registerSimpleBlockItem(ModBlocks.HOLLOW_CRYSTAL);
         ITEMS.registerSimpleBlockItem(ModBlocks.SKYSTONE);
         ITEMS.registerSimpleBlockItem(ModBlocks.SKYSTONE_BRICKS);
         ITEMS.registerSimpleBlockItem(ModBlocks.SKY_SOIL);

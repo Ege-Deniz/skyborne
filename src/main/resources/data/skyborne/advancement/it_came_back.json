@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:cut_loose",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:lead"
+    },
+    "title": {
+      "translate": "advancements.skyborne.it_came_back.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.it_came_back.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

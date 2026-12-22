@@ -77,6 +77,45 @@
     ],
     "subtitle": "subtitles.skyborne.dragon.thornquill.roar"
   },
+  "dragon.duneskate.call": {
+    "sounds": [
+      "skyborne:dragon/duneskate_call1",
+      "skyborne:dragon/duneskate_call2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.duneskate.call"
+  },
+  "dragon.duneskate.roar": {
+    "sounds": [
+      "skyborne:dragon/duneskate_roar1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.duneskate.roar"
+  },
+  "dragon.mirehood.call": {
+    "sounds": [
+      "skyborne:dragon/mirehood_call1",
+      "skyborne:dragon/mirehood_call2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.mirehood.call"
+  },
+  "dragon.mirehood.roar": {
+    "sounds": [
+      "skyborne:dragon/mirehood_roar1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.mirehood.roar"
+  },
+  "dragon.lumenmoth.call": {
+    "sounds": [
+      "skyborne:dragon/lumenmoth_call1",
+      "skyborne:dragon/lumenmoth_call2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.lumenmoth.call"
+  },
+  "dragon.lumenmoth.roar": {
+    "sounds": [
+      "skyborne:dragon/lumenmoth_roar1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.lumenmoth.roar"
+  },
   "dragon.purr": {
     "sounds": [
       "skyborne:dragon/purr"
@@ -117,10 +156,99 @@
     ],
     "subtitle": "subtitles.skyborne.elder.song"
   },
+  "dragon.lullaby": {
+    "sounds": [
+      "skyborne:dragon/lullaby"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.lullaby"
+  },
+  "rope.cut": {
+    "sounds": [
+      "skyborne:item/rope1",
+      "skyborne:item/rope2"
+    ],
+    "subtitle": "subtitles.skyborne.rope.cut"
+  },
+  "net.throw": {
+    "sounds": [
+      "skyborne:item/net1",
+      "skyborne:item/net2"
+    ],
+    "subtitle": "subtitles.skyborne.net.throw"
+  },
+  "folk.murmur": {
+    "sounds": [
+      "skyborne:folk/murmur1",
+      "skyborne:folk/murmur2",
+      "skyborne:folk/murmur3",
+      "skyborne:folk/murmur4",
+      "skyborne:folk/murmur5"
+    ],
+    "subtitle": "subtitles.skyborne.folk.murmur"
+  },
+  "gate.open": {
+    "sounds": [
+      "skyborne:gate/open"
+    ],
+    "subtitle": "subtitles.skyborne.gate.open"
+  },
+  "horn.call": {
+    "sounds": [
+      "skyborne:horn/call"
+    ],
+    "subtitle": "subtitles.skyborne.horn.call"
+  },
+  "tyrant.roar": {
+    "sounds": [
+      "skyborne:tyrant/roar"
+    ],
+    "subtitle": "subtitles.skyborne.tyrant.roar"
+  },
+  "tyrant.inhale": {
+    "sounds": [
+      "skyborne:tyrant/inhale"
+    ],
+    "subtitle": "subtitles.skyborne.tyrant.inhale"
+  },
+  "tyrant.breathe": {
+    "sounds": [
+      "skyborne:tyrant/breathe"
+    ],
+    "subtitle": "subtitles.skyborne.tyrant.breathe"
+  },
+  "ambient.hollow": {
+    "sounds": [
+      "skyborne:ambient/hollow"
+    ]
+  },
+  "ambient.hollow_far": {
+    "sounds": [
+      "skyborne:ambient/far1",
+      "skyborne:ambient/far2",
+      "skyborne:ambient/far3",
+      "skyborne:ambient/far4"
+    ]
+  },
   "music.high_air": {
     "sounds": [
       {
         "name": "skyborne:music/high_air",
+        "stream": true
+      }
+    ]
+  },
+  "music.hollow": {
+    "sounds": [
+      {
+        "name": "skyborne:music/hollow",
+        "stream": true
+      }
+    ]
+  },
+  "music.tyrant": {
+    "sounds": [
+      {
+        "name": "skyborne:music/tyrant",
         "stream": true
       }
     ]

@@ -31,6 +31,7 @@ public class Skyborne {
         ModEntities.ENTITIES.register(modEventBus);
         ModDataComponents.COMPONENTS.register(modEventBus);
         dev.skyborne.registry.ModFeatures.FEATURE_TYPES.register(modEventBus);
+        dev.skyborne.registry.ModFeatures.GENERATORS.register(modEventBus);
         dev.skyborne.registry.ModSounds.SOUNDS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModCreativeTabs.TABS.register(modEventBus);

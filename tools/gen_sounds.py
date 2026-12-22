@@ -2,11 +2,14 @@
 Every sound in Skyborne, made from nothing: no recordings, no samples. A dragon's voice here is a throat (a buzzing source
 with jitter and growl) put through a moving set of resonances, plus breath and a room. Each species has its own numbers.
 
-    python3 tools/gen_sounds.py            (needs NumPy, and Blender for writing mono OGG Vorbis)
+    python3 tools/gen_sounds.py [part of a name ...]      (needs NumPy, and Blender for writing OGG Vorbis)
+
+Give it "tyrant" or "music/" to make only those again. One tune runs through all of it, the Elder's: up a fifth, down a step.
+The Lumenmoth hums it, it drifts about in the Hollow, and when the big one wakes it comes back on horns.
 
 Set BLENDER to its path if it isn't in /Applications.
 """
-import json, os, subprocess, sys, tempfile, wave as wavefile
+import json, multiprocessing, os, subprocess, sys, tempfile, wave as wavefile
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -127,7 +130,7 @@ def secs(s):
     return int(SR * s)
 
 
-# ------------------------------------------------------------------ the six voices
+# ------------------------------------------------------------------ the nine voices
 def nightglide(kind, rng):
     if kind == "call":  # a low, curious warble, like a question
         n = secs(0.95)
@@ -247,7 +250,83 @@ def thornquill(kind, rng):
     return room(y + rattle(n, 24, 46) * 0.45 * env, rng, 1.1, 0.28, 4000)
 
 
-VOICES = dict(nightglide=nightglide, cinderhorn=cinderhorn, tidewyrm=tidewyrm, rimeback=rimeback, twinstorm=twinstorm, thornquill=thornquill)
+def duneskate(kind, rng):
+    def grit(n, rate):  # dry grains running over each other
+        x = np.zeros(n)
+        hits = rng.integers(0, n, int(n / SR * rate))
+        x[hits] = rng.uniform(-1, 1, len(hits)) * rng.random(len(hits)) ** 2
+        return shape(x * 9, throat([(4600, 1800, 1), (7800, 2200, 0.6)]))
+    if kind == "call":  # a hiss, a click of the tongue, and a short question
+        n = secs(0.85)
+        hiss = shape(air(n, rng) * curve(n, (0, 0), (0.12, 0.8), (0.38, 0.5), (0.45, 0), (1, 0)), throat([([(0, 5200), (0.4, 3100)], 700, 1), (7200, 1200, 0.4)]))
+        f = curve(n, (0, 190), (0.5, 205), (0.72, 330), (1, 270)) * rng.uniform(0.94, 1.08)
+        x = buzz(f, rng, 22, 1.2, 0.02, growl=0.55) * curve(n, (0, 0), (0.48, 0), (0.56, 1), (0.8, 0.7), (1, 0))
+        y = shape(x, throat([([(0, 700), (0.6, 760), (0.75, 1150), (1, 800)], 190, 1), (2500, 420, 0.4)]))
+        return room(y + hiss * 0.8 + grit(n, 160) * curve(n, (0, 1), (0.4, 0.4), (1, 0)) * 0.5, rng, 0.35, 0.12, 4200)
+    n = secs(2.2)  # a rasp that starts low in the sand and comes up out of it
+    f = curve(n, (0, 96), (0.22, 250), (0.5, 300), (1, 110))
+    env = curve(n, (0, 0), (0.18, 0.9), (0.4, 1), (0.75, 0.7), (1, 0))
+    x = buzz(f, rng, 36, 0.85, 0.045, growl=0.95) * env + air(n, rng) * 0.9 * env
+    y = shape(x, throat([([(0, 420), (0.3, 1150), (1, 560)], 240, 1.1), (2200, 420, 0.6), (4300, 1000, 0.35)]))
+    return room(y + grit(n, 420) * env * 0.9, rng, 1.2, 0.25, 3000)
+
+
+def mirehood(kind, rng):
+    def glug(n, at, f0):  # one bubble coming up through something thick
+        x = np.zeros(n)
+        m = secs(0.13)
+        t = np.arange(m) / SR
+        b = np.sin(2 * np.pi * np.cumsum(f0 * (1 + 7 * t)) / SR) * np.exp(-t * 26) * np.minimum(1, t / 0.004)
+        a = secs(at)
+        x[a:a + m] += b[:max(0, n - a)]
+        return x
+    if kind == "call":  # somewhere between a bullfrog and a tuba
+        n = secs(1.15)
+        a = rng.uniform(0.92, 1.08)
+        f = curve(n, (0, 78 * a), (0.25, 108 * a), (0.45, 84 * a), (0.6, 92 * a), (1, 66 * a))
+        env = curve(n, (0, 0), (0.08, 1), (0.36, 0.7), (0.44, 0.1), (0.56, 0.9), (1, 0))
+        x = buzz(f, rng, 26, 1.0, 0.015, growl=0.4) * env
+        y = shape(x, throat([([(0, 190), (0.25, 340), (0.45, 210), (0.7, 300), (1, 170)], 80, 1.4), (820, 160, 0.3)], low=30))
+        for at in (0.4, 0.52, 0.92):
+            y += glug(n, at, rng.uniform(210, 330)) * 0.35
+        return room(y, rng, 0.6, 0.25, 1500)
+    n = secs(2.7)
+    f = curve(n, (0, 70), (0.15, 128), (0.55, 104), (1, 52))
+    env = curve(n, (0, 0), (0.1, 1), (0.7, 0.85), (1, 0))
+    gargle = 0.62 + 0.38 * np.sin(2 * np.pi * np.cumsum(17 + drift(n, rng, 6, 5)) / SR)
+    x = buzz(f, rng, 46, 0.85, 0.03, growl=0.7) * env * gargle + air(n, rng) * 0.3 * env
+    y = shape(x, throat([([(0, 240), (0.2, 520), (1, 220)], 120, 1.3), ([(0, 700), (0.3, 1050), (1, 640)], 200, 0.7), (1900, 400, 0.2)], low=30))
+    for _ in range(9):
+        y += glug(n, rng.uniform(0.2, 2.4), rng.uniform(160, 380)) * 0.3
+    return room(y, rng, 1.6, 0.4, 1500)
+
+
+def lumenmoth(kind, rng):
+    if kind == "call":  # a coo with a tremble in it, and one small bell
+        n = secs(1.0)
+        a = rng.choice([1.0, 1.122, 0.891])
+        f = curve(n, (0, 520 * a), (0.3, 660 * a), (0.55, 590 * a), (0.75, 790 * a), (1, 740 * a))
+        trill = 1 + 0.035 * np.sin(2 * np.pi * 24 * np.arange(n) / SR)
+        env = curve(n, (0, 0), (0.12, 0.8), (0.42, 0.9), (0.5, 0.25), (0.66, 1), (1, 0))
+        x = buzz(f * trill, rng, 5, 2.2, 0.004) * env + air(n, rng) * 0.06 * env
+        y = np.concatenate([shape(x, throat([(700 * a, 300, 1), (1900, 420, 0.25)])), np.zeros(secs(0.5))])
+        b = bells([1318.5 * a, 1975.5 * a], secs(0.9), 0.3, rng) * 0.07
+        y[secs(0.6):secs(0.6) + len(b)] += b[:len(y) - secs(0.6)]
+        return room(y, rng, 1.4, 0.4, 5200)
+    n = secs(2.4)  # not much of a roar. More of a chord
+    env = curve(n, (0, 0), (0.12, 1), (0.6, 0.8), (1, 0))
+    x = np.zeros(n)
+    for ratio, g in ((1, 1), (1.25, 0.7), (1.5, 0.8), (2, 0.45)):
+        f = curve(n, (0, 330 * ratio), (0.14, 494 * ratio), (0.6, 440 * ratio), (1, 300 * ratio)) * (1 + 0.012 * np.sin(2 * np.pi * (5 + ratio) * np.arange(n) / SR))
+        x += buzz(f, rng, 10, 1.5, 0.008, growl=0.18) * g * env
+    y = shape(x + air(n, rng) * 0.25 * env, throat([([(0, 800), (0.2, 1300), (1, 700)], 260, 1), (2900, 500, 0.4)]))
+    ring = np.pad(bells([1318.5, 1661.2, 1975.5, 2637], secs(1.9), 0.6, rng), (secs(0.25), 0))
+    y[:len(ring)] += ring[:n] * 0.1
+    return room(y, rng, 2.0, 0.45, 6000)
+
+
+VOICES = dict(nightglide=nightglide, cinderhorn=cinderhorn, tidewyrm=tidewyrm, rimeback=rimeback, twinstorm=twinstorm, thornquill=thornquill,
+              duneskate=duneskate, mirehood=mirehood, lumenmoth=lumenmoth)
 
 
 # ------------------------------------------------------------------ everything else
@@ -323,6 +402,385 @@ def elder_song(rng, notes):
     return room(y, rng, 4.0, 0.9, 1500)
 
 
+def lullaby(rng):
+    """The Elder's tune, hummed very small, in three-time. Nine seconds of it."""
+    beat = 0.52
+    tune = [(659.3, 2), (987.8, 1), (880.0, 3), (740.0, 2), (659.3, 1), (587.3, 3), (659.3, 1), (740.0, 1), (880.0, 1), (659.3, 3)]
+    n = secs(beat * sum(d for _, d in tune) + 0.5)
+    f, env = np.zeros(n), np.zeros(n)
+    at = 0.0
+    for hz, d in tune:
+        a, b = secs(at * beat), secs((at + d) * beat)
+        f[a:b] = hz
+        m = b - a
+        env[a:b] = curve(m, (0, 0.25), (0.18, 1), (0.7, 0.75), (1, 0.25))
+        at += d
+    f[f == 0] = tune[-1][0]
+    k = secs(0.06)
+    f = np.convolve(np.pad(f, k, mode="edge"), np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), mode="valid")  # slides from note to note
+    f = f * (1 + 0.006 * np.sin(2 * np.pi * 5.2 * np.arange(n) / SR))
+    env *= curve(n, (0, 0), (0.04, 1), (0.9, 1), (1, 0))
+    x = buzz(f, rng, 4, 2.3, 0.003) * env + buzz(f * 0.5, rng, 5, 2.0, 0.003) * env * 0.5 + air(n, rng) * 0.03 * env
+    y = shape(x, throat([(620, 300, 1), (1500, 400, 0.2)]))
+    at = 0.0
+    for hz, d in tune:
+        b = bells([hz * 2], secs(1.4), 0.4, rng, 0.6) * 0.05
+        a = secs(at * beat)
+        y[a:a + len(b)] += b[:n - a]
+        at += d
+    return room(y, rng, 2.4, 0.55, 4200)
+
+
+def rope(rng):
+    """Fibres going one after another, then all of them, and the loose end hitting the ground."""
+    n = secs(0.55)
+    x = np.zeros(n)
+    for i in range(16):
+        x[int(n * 0.36 * (i / 16) ** 0.6 + rng.integers(0, 300))] = rng.uniform(0.2, 0.7)
+    creak = shape(x * 14, throat([(1500, 500, 1), (3600, 900, 0.6)]))
+    snap = np.zeros(n)
+    a = secs(0.21)
+    m = secs(0.12)
+    snap[a:a + m] = rng.standard_normal(m) * np.exp(-np.arange(m) / SR * 55)
+    twang = np.zeros(n)
+    m = n - a
+    t = np.arange(m) / SR
+    twang[a:] = np.sin(2 * np.pi * np.cumsum(170 * np.exp(-t * 3) + 60) / SR) * np.exp(-t * 14)
+    return room(creak * 0.7 + shape(snap * 1.6, throat([(900, 600, 1), (4200, 2000, 0.8)])) + twang * 0.4, rng, 0.3, 0.12, 3000)
+
+
+def net_throw(rng):
+    n = secs(0.62)
+    env = curve(n, (0, 0), (0.22, 1), (0.6, 0.45), (1, 0))
+    ph = np.cumsum(curve(n, (0, 9), (0.4, 26), (1, 15))) / SR
+    flutter = 0.45 + 0.55 * np.exp(-(ph % 1) * 4)
+    x = shape(air(n, rng) * env * flutter * 2.4, throat([([(0, 500), (0.25, 1500), (1, 420)], 420, 1), (3300, 1200, 0.3)]))
+    for at in (0.05, 0.12, 0.31):  # the weights knock together
+        b = bells([rng.uniform(1900, 2500)], secs(0.12), 0.03, rng) * 0.12
+        x[secs(at):secs(at) + len(b)] += b
+    return room(x, rng, 0.3, 0.1, 3000)
+
+
+VOWELS = {"a": (760, 1220), "o": (480, 860), "e": (520, 1800), "u": (340, 760), "i": (330, 2150), "m": (260, 900)}
+
+
+def murmur(rng, words):
+    """Somebody saying something. You don't catch the words, only that they meant it."""
+    out = []
+    for w, syllable in enumerate(words):
+        n = secs(rng.uniform(0.11, 0.17) * (1.35 if w == len(words) - 1 else 1))
+        up = 1.0 + 0.16 * np.sin(w * 1.9) - 0.05 * w
+        f = curve(n, (0, 158 * up), (0.4, 176 * up), (1, 150 * up))
+        env = curve(n, (0, 0), (0.18, 1), (0.7, 0.8), (1, 0))
+        a, b = VOWELS[syllable[0]], VOWELS[syllable[1]]
+        x = buzz(f, rng, 26, 1.25, 0.012, growl=0.12) * env + air(n, rng) * 0.05 * env
+        y = shape(x, throat([([(0, a[0]), (1, b[0])], 90, 1.2), ([(0, a[1]), (1, b[1])], 130, 0.6), (2600, 320, 0.18)]), 1024)
+        k = secs(0.018)
+        y[:k] += rng.standard_normal(k) * np.hanning(k) * 0.05  # a consonant, more or less
+        out += [y, np.zeros(secs(rng.uniform(0.0, 0.05)))]
+    return room(np.concatenate(out), rng, 0.25, 0.08, 3000)
+
+
+def gate(rng):
+    """The air opening: a breath drawn backwards into a chord."""
+    n = secs(4.2)
+    t = np.arange(n) / SR
+    suck = shape(air(n, rng) * curve(n, (0, 0), (0.26, 1), (0.3, 0.15), (1, 0)) * 2, throat([([(0, 300), (0.28, 4200), (1, 700)], 700, 1)]))
+    x = np.zeros(n)
+    for i, f in enumerate((164.8, 246.9, 440.0, 493.9, 659.3, 987.8)):
+        for det in (0.997, 1.003):
+            x += np.sin(2 * np.pi * f * det * t + rng.uniform(0, 6)) * curve(n, (0, 0), (0.2 + i * 0.02, 0.05), (0.36 + i * 0.03, 1), (0.7, 0.55), (1, 0)) / (1 + i * 0.5)
+    ring = np.zeros(n)
+    for i, f in enumerate((659.3, 987.8, 880.0, 1318.5, 1975.5)):
+        b = bells([f, f * 1.004], secs(2.2), 0.8, rng, 0.9) * 0.6
+        a = secs(1.15 + i * 0.11)
+        ring[a:a + len(b)] += b[:n - a]
+    thud = np.sin(2 * np.pi * np.cumsum(curve(n, (0, 90), (0.28, 90), (0.4, 42), (1, 34))) / SR) * curve(n, (0, 0), (0.27, 0), (0.29, 1), (0.6, 0.2), (1, 0))
+    return room(suck + x * 0.16 + ring * 0.4 + thud * 0.5, rng, 3.4, 0.6, 4500)
+
+
+def horn_call(rng):
+    """A long horn, blown by somebody who means it: up a fifth, then down a step."""
+    parts = [(146.8, 0.55), (220.0, 1.0), (196.0, 1.9)]
+    n = secs(sum(d for _, d in parts) + 0.2)
+    f, env, at = np.zeros(n), np.zeros(n), 0
+    for hz, d in parts:
+        m = secs(d)
+        f[at:at + m] = hz
+        env[at:at + m] = curve(m, (0, 0.55 if at else 0), (min(0.4, 0.1 / d), 1), (0.8, 0.85), (1, 0.55 if hz != 196.0 else 0))
+        at += m
+    f[f == 0] = 196.0
+    k = secs(0.03)
+    f = np.convolve(np.pad(f, k, mode="edge"), np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), mode="valid")
+    x = buzz(f, rng, 28, 0.95, 0.005) * env ** 1.4 + buzz(f * 1.004, rng, 18, 1.3, 0.005) * env * 0.5 + air(n, rng) * 0.05 * env
+    return room(shape(x, throat([(420, 220, 1.2), (980, 320, 0.7), (2100, 500, 0.2)])), rng, 3.2, 0.6, 2400)
+
+
+# ------------------------------------------------------------------ the big one
+def tyrant(kind, rng):
+    if kind == "breathe":  # asleep, or tired: air going in and out of something the size of a church
+        n = secs(4.0)
+        env = curve(n, (0, 0), (0.18, 0.55), (0.4, 0.12), (0.5, 0.2), (0.62, 1), (0.8, 0.6), (1, 0))
+        x = shape(air(n, rng) * env * 3, throat([([(0, 420), (0.3, 520), (0.5, 180), (0.65, 300), (1, 120)], 150, 1), ([(0, 1300), (0.6, 900), (1, 400)], 350, 0.3)], low=25))
+        rumble = buzz(np.full(n, 33.0), rng, 26, 0.9, 0.04, growl=0.8) * curve(n, (0, 0), (0.5, 0.1), (0.66, 1), (1, 0))
+        return room(x + shape(rumble, throat([(90, 50, 1.4), (240, 90, 0.5)], low=25)), rng, 2.4, 0.45, 900)
+    if kind == "inhale":  # everything goes towards it, and up, and then stops
+        n = secs(2.5)
+        env = curve(n, (0, 0), (0.15, 0.25), (0.7, 0.8), (0.95, 1), (1, 0))
+        x = shape(air(n, rng) * env * 3, throat([([(0, 160), (0.6, 700), (1, 2300)], 220, 1), ([(0, 500), (1, 4800)], 600, 0.5)], low=30))
+        f = curve(n, (0, 48), (0.5, 88), (1, 310))
+        howl = shape(buzz(f, rng, 24, 1.0, 0.02, growl=0.5) * env, throat([([(0, 200), (1, 1300)], 160, 1.2)], low=30))
+        glow = sum(np.sin(2 * np.pi * np.cumsum(f * r) / SR) for r in (3, 4.5, 6)) * env ** 3 * 0.12
+        return room(x + howl * 0.8 + glow, rng, 1.6, 0.35, 3000)
+    n = secs(4.6)
+    f = curve(n, (0, 40), (0.1, 66), (0.22, 88), (0.5, 74), (0.75, 58), (1, 30))
+    env = curve(n, (0, 0), (0.05, 0.6), (0.18, 1), (0.6, 0.9), (0.82, 0.5), (1, 0))
+    chest = buzz(f, rng, 70, 0.7, 0.045, growl=0.9) * env + air(n, rng) * 0.6 * env
+    y = shape(chest, throat([([(0, 120), (0.2, 330), (0.6, 280), (1, 110)], 110, 1.6), ([(0, 420), (0.22, 820), (1, 360)], 210, 1.0), (1700, 460, 0.35), (3100, 800, 0.12)], low=25))
+    g = curve(n, (0, 170), (0.16, 410), (0.45, 350), (1, 120))  # and something higher in it that used to be a voice
+    cry = shape(buzz(g, rng, 20, 1.1, 0.02, growl=0.5) * env ** 1.5, throat([([(0, 700), (0.2, 1250), (1, 600)], 230, 1)]))
+    sub = np.sin(2 * np.pi * np.cumsum(f * 0.5) / SR) * env
+    links = np.zeros(n)
+    for _ in range(12):  # chains
+        b = bells([rng.uniform(520, 1500)], secs(0.3), 0.07, rng, 1.4) * rng.uniform(0.02, 0.07)
+        a = int(rng.uniform(0.05, 0.85) * n)
+        links[a:a + len(b)] += b[:n - a]
+    return room(y + cry * 0.35 + sub * 0.55 + links, rng, 3.6, 0.55, 1300)
+
+
+# ------------------------------------------------------------------ the Hollow
+def hollow_air(rng):
+    """The room itself. Loops: the last two seconds are folded back over the first two."""
+    body, lap = secs(26), secs(2)
+    n = body + lap
+    out = []
+    for side in range(2):
+        wind = shape(air(n, rng) * (0.7 + drift(n, rng, 0.35, 0.2)), throat([([(0, 190), (0.3, 300), (0.6, 210), (1, 190)], 90, 1), (620, 200, 0.12)], low=30))
+        water = shape(air(n, rng) * (0.8 + drift(n, rng, 1.5, 0.12)), throat([(1500, 900, 0.5), (3800, 1600, 0.35)])) * 0.09
+        hum = sum(np.sin(2 * np.pi * f * np.arange(n) / SR + rng.uniform(0, 6)) * g * (1 + 0.5 * np.sin(2 * np.pi * r * np.arange(n) / SR + side))
+                  for f, g, r in ((82.4, 0.05, 1 / 13), (123.5, 0.035, 1 / 6.5), (164.8, 0.02, 2 / 13)))
+        out.append(wind * 0.5 + water + hum)
+    x = np.stack(out, 1)
+    for _ in range(15):  # drips, a long way off
+        f, at, pan = rng.uniform(900, 2300), int(rng.uniform(0.02, 0.86) * body), rng.uniform(0.15, 0.85)
+        m = secs(0.05)
+        t = np.arange(m) / SR
+        d = room(np.sin(2 * np.pi * np.cumsum(f * (1 + 5 * t)) / SR) * np.exp(-t * 90), rng, 1.4, 1.2, 3500) * rng.uniform(0.015, 0.05)
+        d = d[:n - at]
+        x[at:at + len(d), 0] += d * (1 - pan)
+        x[at:at + len(d), 1] += d * pan
+    k = np.linspace(0, 1, lap)[:, None]
+    x[:lap] = x[:lap] * np.sqrt(k) + x[body:] * np.sqrt(1 - k)
+    x = x[:body]
+    return x / np.abs(x).max() * 0.22
+
+
+def hollow_far(rng, sp):
+    """One of them, on the far side."""
+    x = VOICES[sp]("call", rng)
+    n = len(x)
+    x = shape(x, lambda pos, f: 1 / (1 + (f / 900) ** 2))
+    return room(np.concatenate([x, np.zeros(secs(0.2))]), rng, 4.5, 2.4, 1100)
+
+
+# ------------------------------------------------------------------ an orchestra, of a sort
+NOTE = {}
+
+
+def hz(m):
+    return 440 * 2 ** ((m - 69) / 12)
+
+
+def play(kind, m, d):
+    """One note, kept so it only has to be worked out once. kind: string, horn, choir, pluck, glass, flute."""
+    key = (kind, m, round(d, 3))
+    if key in NOTE:
+        return NOTE[key]
+    rng = np.random.default_rng([m, int(d * 1000), len(kind)])
+    f0, tail = hz(m), {"string": 0.14, "horn": 0.3, "choir": 0.9, "pluck": 1.6, "glass": 2.4, "flute": 0.35}[kind]
+    n = secs(d + tail)
+    t = np.arange(n) / SR
+    rel = np.clip((d + tail - t) / tail, 0, 1) ** 1.5
+    x = np.zeros(n)
+    if kind == "string":
+        env = np.minimum(1, t / 0.012) * (0.45 + 0.55 * np.exp(-t * 6)) * rel
+        for det in (0.9965, 1.0, 1.0038):
+            for k in range(1, 40):
+                f = f0 * k * det
+                if f > 7000:
+                    break
+                x += np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) / k ** 1.05 * (0.5 + np.exp(-((f - 480) / 420) ** 2)) * np.exp(-t * k * 0.35)
+        x *= 0.3
+    elif kind == "horn":
+        env = np.minimum(1, t / 0.09) * (0.85 + 0.15 * np.exp(-t * 3)) * rel
+        for det in (0.9975, 1.002):
+            ph = 2 * np.pi * np.cumsum(f0 * det * (1 + 0.003 * np.sin(2 * np.pi * 5 * t) * np.minimum(1, t / 0.6))) / SR
+            for k in range(1, 22):
+                if f0 * k > 6000:
+                    break
+                x += np.sin(ph * k + rng.uniform(0, 6)) / k ** 0.7 * np.exp(-f0 * k / 1700) * env ** (0.4 + k * 0.12)
+        x *= 0.42
+    elif kind == "choir":
+        env = np.minimum(1, t / 0.35) ** 1.5 * rel
+        for _ in range(6):
+            det, wob, p = 1 + rng.normal(0, 0.0032), rng.uniform(4.4, 5.8), rng.uniform(0, 6)
+            ph = 2 * np.pi * np.cumsum(f0 * det * (1 + 0.0055 * np.sin(2 * np.pi * wob * t + p))) / SR
+            for k in range(1, 26):
+                f = f0 * k
+                if f > 5000:
+                    break
+                g = np.exp(-((f - 640) / 210) ** 2) + 0.55 * np.exp(-((f - 1080) / 230) ** 2) + 0.16 * np.exp(-((f - 2700) / 420) ** 2) + 0.05
+                x += np.sin(ph * k + rng.uniform(0, 6)) * g / k ** 0.35
+        x *= 0.13
+    elif kind == "pluck":
+        env = np.minimum(1, t / 0.005) * rel
+        for k in range(1, 9):
+            x += np.sin(2 * np.pi * f0 * k * t) * np.exp(-t * (1.3 + k * 1.1)) / k ** 1.5
+        x *= 0.6
+    elif kind == "glass":
+        env = np.minimum(1, t / 0.03) * rel
+        for k, g in ((1, 1), (2.76, 0.18), (4.07, 0.07)):
+            x += np.sin(2 * np.pi * f0 * k * t * (1 + rng.normal(0, 0.0004))) * g * np.exp(-t * (0.7 + k * 0.4))
+        x *= 0.5
+    else:
+        env = np.minimum(1, t / 0.12) * rel
+        ph = 2 * np.pi * np.cumsum(f0 * (1 + 0.005 * np.sin(2 * np.pi * 4.7 * t) * np.minimum(1, t / 0.8))) / SR
+        for k, g in ((1, 1), (2, 0.3), (3, 0.1), (4, 0.03)):
+            x += np.sin(ph * k) * g
+        x = x * 0.5 + shape(rng.standard_normal(n) * 0.05, throat([(f0 * 2, 300, 1)]))
+    NOTE[key] = x * env
+    return NOTE[key]
+
+
+class Desk:
+    def __init__(self, seconds):
+        self.n = secs(seconds)
+        self.x = np.zeros((self.n, 2))
+
+    def put(self, wave, at, vol=1.0, pan=0.5):
+        a = secs(at)
+        w = wave[:max(0, self.n - a)]
+        self.x[a:a + len(w), 0] += w * vol * np.cos(pan * np.pi / 2) * 1.2
+        self.x[a:a + len(w), 1] += w * vol * np.sin(pan * np.pi / 2) * 1.2
+
+    def master(self, wet, seconds, dark, fade_in, fade_out):
+        x = np.stack([room(self.x[:, c], np.random.default_rng(7 + c), seconds, wet, dark) for c in (0, 1)], 1)
+        f = np.ones(len(x))
+        if fade_in:
+            f[:secs(fade_in)] = np.linspace(0, 1, secs(fade_in))
+        f[-secs(fade_out):] = np.linspace(1, 0, secs(fade_out))
+        return x * f[:, None]
+
+
+def drum(rng, low, decay, skin):
+    n = secs(decay * 4)
+    t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * np.cumsum(low * (1 + 1.3 * np.exp(-t * 32))) / SR) * np.exp(-t / decay)
+    k = secs(0.05)
+    slap = np.zeros(n)
+    slap[:k] = rng.standard_normal(k) * np.exp(-np.arange(k) / SR * 90)
+    return x + shape(slap, throat([(700, 500, 1), (2400, 900, 0.4)]), 512) * skin
+
+
+def tyrant_music(rng):
+    """The Elder's tune, with an army under it. Six quavers to a bar, seventy-two bars, and it goes round again."""
+    q = 0.196
+    bar = q * 6
+    chords = {"Dm": (38, [50, 53, 57]), "Bb": (34, [50, 53, 58]), "C": (36, [52, 55, 60]), "F": (41, [53, 57, 60]), "Gm": (43, [55, 58, 62]), "A": (45, [52, 57, 61]),
+              "D": (38, [50, 54, 57]), "Bbm": (34, [49, 53, 58])}
+    a_line = ["Dm", "Dm", "Bb", "C", "Dm", "F", "Gm", "A"]
+    b_line = ["Bb", "C", "Dm", "Dm", "Gm", "A", "Dm", "A"]
+    hymn = ["Bb", "F", "C", "Dm", "Bb", "F", "Gm", "A"]
+    # (quavers from the start of the phrase, note, how many quavers)
+    a_tune = [(0, 62, 3), (3, 69, 3), (6, 67, 6), (12, 65, 2), (14, 67, 1), (15, 65, 3), (18, 64, 3), (21, 60, 3),
+              (24, 62, 3), (27, 69, 3), (30, 72, 6), (36, 70, 2), (38, 69, 1), (39, 67, 3), (42, 69, 6)]
+    b_tune = [(0, 74, 3), (3, 70, 3), (6, 72, 2), (8, 74, 1), (9, 76, 3), (12, 77, 6), (18, 76, 3), (21, 74, 3),
+              (24, 70, 3), (27, 74, 3), (30, 73, 3), (33, 76, 3), (36, 74, 9), (45, 73, 3)]
+    h_tune = [(0, 62, 6), (6, 69, 6), (12, 67, 12), (24, 65, 6), (30, 69, 6), (36, 70, 6), (42, 69, 6)]
+    plan = [("intro", a_line), ("a", a_line), ("a2", a_line), ("b", b_line), ("hymn", hymn), ("hymn2", hymn), ("a3", a_line), ("b2", b_line), ("out", a_line)]
+    d = Desk(bar * 8 * len(plan) + 1.5)
+    big, mid, tick = drum(rng, 58, 0.24, 1.3) * 0.5, drum(rng, 104, 0.16, 1.2) * 0.8, drum(rng, 260, 0.04, 2.2)
+    for p, (part, line) in enumerate(plan):
+        quiet = part.startswith("hymn")
+        for b, name in enumerate(line):
+            t0 = (p * 8 + b) * bar
+            bass, notes = chords[name]
+            # low strings, digging in on the first of every three
+            for i in range(6):
+                if part == "hymn":
+                    continue
+                up = [0, 0, 7, 0, 0, 12][i] if part != "hymn2" else [0, 7, 12, 7, 12, 7][i]
+                v = (0.5 if i % 3 == 0 else 0.3) * (0.55 if part in ("intro", "hymn2") else 1)
+                d.put(play("string", bass + up + 12, q * 0.8), t0 + i * q, v * 1.15, 0.62)
+                d.put(play("string", bass + up, q * 0.8), t0 + i * q, v * 0.4, 0.5)
+                if part in ("a2", "b", "a3", "b2"):
+                    d.put(play("string", notes[(i * 2) % 3] + 12, q * 0.6), t0 + i * q, v * 0.4, 0.3)
+            # drums
+            if quiet:
+                d.put(big, t0, 0.5, 0.5)
+                if b % 2 and part == "hymn2":
+                    d.put(mid, t0 + 5 * q, 0.35, 0.6)
+            else:
+                for i, v in ((0, 1.0), (3, 0.75)) if part != "intro" or b > 3 else ((0, 0.8),):
+                    d.put(big, t0 + i * q, v, 0.5)
+                if part != "intro" or b > 3:
+                    for i, v in ((2, 0.4), (4, 0.35), (5, 0.55)):
+                        d.put(mid, t0 + i * q, v * rng.uniform(0.85, 1.1), 0.36 + 0.06 * i)
+                    for i in range(6):
+                        d.put(tick, t0 + i * q, 0.12 * rng.uniform(0.7, 1.2), 0.72)
+                if b == 7:  # a roll into the next eight
+                    for i in range(8):
+                        d.put(mid, t0 + 3 * q + i * q * 3 / 8, 0.2 + 0.07 * i, 0.4)
+            # voices
+            if quiet or part in ("b", "a3", "b2"):
+                for i, note in enumerate(notes):
+                    d.put(play("choir", note + 12, bar), t0, 0.5 if quiet else 0.3, 0.25 + 0.25 * i)
+                d.put(play("choir", bass + 12, bar), t0, 0.4 if quiet else 0.25, 0.5)
+            if part == "out":
+                d.put(play("horn", bass + 12, bar * 0.9), t0, 0.35, 0.4)
+        tune = {"a": a_tune, "a2": a_tune, "a3": a_tune, "b": b_tune, "b2": b_tune, "hymn": h_tune, "hymn2": h_tune}.get(part, [])
+        for at, note, long in tune:
+            t0 = p * 8 * bar + at * q
+            if quiet:
+                d.put(play("choir", note + 12, long * q), t0, 0.75, 0.5)
+                if part == "hymn2":
+                    d.put(play("horn", note, long * q), t0, 0.5, 0.4)
+            else:
+                d.put(play("horn", note, long * q * 0.95), t0, 0.85, 0.4)
+                d.put(play("horn", note - 12, long * q * 0.95), t0, 0.5, 0.45)
+                if part in ("a3", "b2"):
+                    d.put(play("string", note + 12, long * q), t0, 0.35, 0.65)
+                    d.put(play("choir", note + 12, long * q), t0, 0.35, 0.55)
+    return d.master(0.35, 2.2, 2600, 0, 2.2)
+
+
+def hollow_music(rng):
+    """Glass, a harp somewhere, people humming, and now and then a flute that knows the Elder's tune."""
+    step = 7.6
+    chords = [(40, [59, 62, 66, 71]), (43, [59, 62, 66, 69]), (38, [57, 61, 66, 69]), (45, [57, 59, 64, 69]),
+              (40, [55, 59, 66, 71]), (47, [54, 59, 62, 69]), (43, [55, 59, 66, 74]), (45, [57, 61, 64, 71]),
+              (38, [57, 62, 66, 73]), (43, [59, 62, 67, 69]), (40, [59, 62, 66, 67]), (42, [57, 61, 64, 69]), (43, [55, 59, 62, 69]), (40, [59, 64, 66, 71])]
+    d = Desk(step * len(chords) + 7)
+    for i, (bass, notes) in enumerate(chords):
+        t0 = i * step
+        for j, note in enumerate([bass, bass + 12] + notes[:3]):
+            d.put(play("choir", note, step * 0.95), t0 + rng.uniform(0, 0.2), 0.3 if j < 2 else 0.17, 0.15 + 0.17 * j)
+        run = [bass + 12] + notes + [notes[1] + 12, notes[2] + 12]  # the harp goes up it, not every time the same way
+        for k in range(8 if i % 3 else 5):
+            note = run[(k * (2 if i % 2 else 1)) % len(run)]
+            d.put(play("pluck", note, 0.5), t0 + 0.4 + k * step / 9 + rng.uniform(-0.03, 0.03), 0.3 * rng.uniform(0.7, 1.1), 0.3 + 0.05 * k)
+        for _ in range(3):
+            note, at, pan = rng.choice(notes) + 24, t0 + rng.uniform(0.5, step - 1), rng.uniform(0.1, 0.9)
+            for e in range(4):  # and its echo off the far wall
+                d.put(play("glass", int(note), 0.6), at + e * 0.62, 0.17 * 0.52 ** e, pan if e % 2 == 0 else 1 - pan)
+    motif = [(0, 76, 1.6), (1.7, 83, 1.5), (3.3, 81, 3.0)]
+    after = [(0, 78, 1.0), (1.1, 79, 1.0), (2.2, 78, 1.0), (3.3, 74, 1.2), (4.6, 76, 2.6)]
+    for start, tune, vol in ((2, motif, 0.3), (4, motif, 0.32), (5, after, 0.3), (8, motif, 0.34), (9, after, 0.32), (12, motif, 0.26)):
+        for at, note, long in tune:
+            d.put(play("flute", note, long), start * step + 0.8 + at, vol, 0.42)
+    return d.master(0.7, 4.5, 3400, 2.5, 6)
+
+
 def high_air(rng):
     """Music for above the clouds: slow open chords, a few plucked notes, plenty of nothing. Stereo, about 100 seconds."""
     step, chords = 8.0, [
@@ -385,7 +843,23 @@ def everything():
     jobs["star/chime"] = (lambda: star_chime(rng_for("chime")), -19)
     jobs["elder/song1"] = (lambda: elder_song(rng_for("song1"), [(82.4, 2.6), (123.5, 3.0), (110.0, 3.4)]), -15)
     jobs["elder/song2"] = (lambda: elder_song(rng_for("song2"), [(110.0, 2.4), (92.5, 2.4), (146.8, 3.0), (82.4, 3.2)]), -15)
+    jobs["dragon/lullaby"] = (lambda: lullaby(rng_for("lullaby")), -20)
+    for i in (1, 2):
+        jobs[f"item/rope{i}"] = (lambda i=i: rope(rng_for(f"rope{i}")), -18)
+        jobs[f"item/net{i}"] = (lambda i=i: net_throw(rng_for(f"net{i}")), -19)
+    for i, words in enumerate((("ma", "ue", "ao"), ("eo", "ai", "ma", "ou"), ("oa", "ie"), ("au", "me", "oe", "ia", "am"), ("ie", "ao", "eu"))):
+        jobs[f"folk/murmur{i + 1}"] = (lambda i=i, words=words: murmur(rng_for(f"murmur{i}"), words), -23)
+    jobs["gate/open"] = (lambda: gate(rng_for("gate")), -17)
+    jobs["horn/call"] = (lambda: horn_call(rng_for("horn")), -16)
+    jobs["tyrant/roar"] = (lambda: tyrant("roar", rng_for("tyrant")), -13)
+    jobs["tyrant/inhale"] = (lambda: tyrant("inhale", rng_for("inhale")), -15)
+    jobs["tyrant/breathe"] = (lambda: tyrant("breathe", rng_for("breathe")), -20)
+    jobs["ambient/hollow"] = (lambda: hollow_air(rng_for("air")), None)
+    for i, sp in enumerate(("tidewyrm", "nightglide", "lumenmoth", "cinderhorn")):
+        jobs[f"ambient/far{i + 1}"] = (lambda sp=sp: hollow_far(rng_for("far" + sp), sp), -31)
     jobs["music/high_air"] = (lambda: high_air(rng_for("music")), -24)
+    jobs["music/hollow"] = (lambda: hollow_music(rng_for("hollow")), -23)
+    jobs["music/tyrant"] = (lambda: tyrant_music(rng_for("tyrantmusic")), -17)
     return jobs
 
 
@@ -401,13 +875,20 @@ print("ENCODED")
 """
 
 
+def render(name):
+    make, loud = everything()[name]
+    x = make()
+    return name, (x if loud is None else finish(x, loud)).astype(np.float32)  # no loudness given: it's a loop, leave its ends alone
+
+
 def main():
     if not os.path.exists(BLENDER):
         raise SystemExit("Blender not found; set BLENDER to its executable")
-    with tempfile.TemporaryDirectory() as tmp:
+    names = [n for n in everything() if len(sys.argv) < 2 or any(a in n for a in sys.argv[1:])]
+    names.sort(key=lambda n: not n.startswith("music/"))  # the long ones first
+    with tempfile.TemporaryDirectory() as tmp, multiprocessing.Pool(min(5, len(names))) as pool:
         todo = []
-        for name, (make, loud) in everything().items():
-            x = finish(make(), loud)
+        for name, x in pool.imap_unordered(render, names):
             src, dst = os.path.join(tmp, name.replace("/", "_") + ".wav"), os.path.join(OUT, name + ".ogg")
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with wavefile.open(src, "wb") as w:
@@ -439,7 +920,20 @@ def main():
     event("star.fall", ["star/fall"], "Star falls")
     event("star.chime", ["star/chime"], "Star rings")
     event("elder.song", ["elder/song1", "elder/song2"], "The Elder sings")
+    event("dragon.lullaby", ["dragon/lullaby"], "Something hums")
+    event("rope.cut", ["item/rope1", "item/rope2"], "Rope gives way")
+    event("net.throw", ["item/net1", "item/net2"], "Net whirls")
+    event("folk.murmur", [f"folk/murmur{i}" for i in range(1, 6)], "Somebody speaks")
+    event("gate.open", ["gate/open"], "The air opens")
+    event("horn.call", ["horn/call"], "Horn sounds")
+    event("tyrant.roar", ["tyrant/roar"], "The Bound One roars")
+    event("tyrant.inhale", ["tyrant/inhale"], "It breathes in")
+    event("tyrant.breathe", ["tyrant/breathe"], "Something huge breathes")
+    event("ambient.hollow", ["ambient/hollow"])
+    event("ambient.hollow_far", [f"ambient/far{i}" for i in range(1, 5)])
     event("music.high_air", ["music/high_air"], stream=True)
+    event("music.hollow", ["music/hollow"], stream=True)
+    event("music.tyrant", ["music/tyrant"], stream=True)
     json.dump(events, open(os.path.join(ASSETS, "sounds.json"), "w"), indent=2)
     path = os.path.join(ASSETS, "lang", "en_us.json")
     merged = json.load(open(path))

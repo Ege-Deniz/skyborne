@@ -1,5 +1,5 @@
 """
-Generates the assets for the six species: dragon egg textures, models, blockstate, item and loot table; the Haven
+Generates the assets for the nine species: dragon egg textures, models, blockstate, item and loot table; the Haven
 Charter item; wild spawn biome modifiers; and the species names in the lang file.
 
     python3 -I tools/gen_species_assets.py
@@ -19,6 +19,9 @@ SPECIES = [
     ("rimeback",   "Rimeback",   (190, 220, 232), (110, 130, 190), (255, 255, 255), (207, 244, 255)),
     ("twinstorm",  "Twinstorm",  (70, 68, 100),  (32, 30, 50),  (242, 228, 107), (242, 228, 107)),
     ("thornquill", "Thornquill", (78, 128, 62),  (44, 88, 40),  (232, 236, 170), (155, 210, 90)),
+    ("duneskate",  "Duneskate",  (214, 168, 102), (132, 86, 52), (250, 228, 176), (240, 194, 116)),
+    ("mirehood",   "Mirehood",   (86, 100, 54),  (40, 48, 34),  (206, 186, 92),  (155, 224, 106)),
+    ("lumenmoth",  "Lumenmoth",  (240, 228, 196), (176, 132, 96), (248, 172, 120), (255, 224, 138)),
 ]
 
 # Where each species lives in the wild: (biome tag, weight)
@@ -29,6 +32,8 @@ SPAWNS = {
     "dragons_peaks":    (["#minecraft:is_mountain", "#c:is_windswept"], 3),
     "dragons_meadows":  (["#c:is_plains", "#c:is_flower_forest"], 2),
     "dragons_forests":  (["#minecraft:is_forest", "#minecraft:is_taiga"], 2),
+    "dragons_dunes":    (["#c:is_desert"], 3),
+    "dragons_mire":     (["#c:is_swamp", "#minecraft:is_jungle"], 3),
 }
 
 
@@ -270,6 +275,12 @@ lang.update({
     "skill.skyborne.storm_blink.desc": "Skill: becomes lightning for a heartbeat, flashes forward and strikes where it lands.",
     "skill.skyborne.quill_nova": "Quill Nova",
     "skill.skyborne.quill_nova.desc": "Skill: shakes out every quill at once, a ring of spines in all directions.",
+    "skill.skyborne.dust_devil": "Dust Devil",
+    "skill.skyborne.dust_devil.desc": "Skill: spins a whirlwind out of nothing. It carries the two of you straight up and throws everything else about.",
+    "skill.skyborne.mire_fog": "Mire Fog",
+    "skill.skyborne.mire_fog.desc": "Skill: breathes out the whole swamp. Whatever is hunting you gets lost in it, coughing.",
+    "skill.skyborne.lullaby": "Lullaby",
+    "skill.skyborne.lullaby.desc": "Skill: hums something its mother hummed. Everything that wanted to hurt you sits down instead.",
 
     # breath
     "breath.skyborne.plasma": "Plasma bolts",
@@ -278,6 +289,9 @@ lang.update({
     "breath.skyborne.frost": "Frost breath",
     "breath.skyborne.lightning": "Chain lightning",
     "breath.skyborne.spines": "Spine volleys",
+    "breath.skyborne.sand": "Blasts of sand",
+    "breath.skyborne.spores": "Clouds of spores",
+    "breath.skyborne.glimmer": "Too much light",
 
     # the codex
     "codex.skyborne.new_entry": "You sketch a %s into your Codex.",
@@ -305,9 +319,18 @@ lang.update({
     "codex.skyborne.twinstorm.home": "Windswept hills and mountains",
     "codex.skyborne.twinstorm.lore": "Two heads that never agree on anything, except where the lightning should go.",
     "codex.skyborne.twinstorm.hint": "Go where the wind howls and the peaks are high.",
-    "codex.skyborne.thornquill.home": "Plains, meadows and flower forests",
+    "codex.skyborne.thornquill.home": "Plains and open hills",
     "codex.skyborne.thornquill.lore": "Small, round and covered in quills. It puffs up when it's excited and fires spines in fans.",
-    "codex.skyborne.thornquill.hint": "Search the flowery meadows.",
+    "codex.skyborne.thornquill.hint": "Search the open plains.",
+    "codex.skyborne.duneskate.home": "Deserts",
+    "codex.skyborne.duneskate.lore": "Wide, flat and quick. It lies just under the sand with only its eyes out, and slides over the dunes a hand's width up. If you've trodden on one, you'll know.",
+    "codex.skyborne.duneskate.hint": "Walk the desert. Watch where you put your feet.",
+    "codex.skyborne.mirehood.home": "Swamps and jungles",
+    "codex.skyborne.mirehood.lore": "It puts its hood up when it's cross, when it's pleased, and when it rains. It would rather sit in a warm puddle than fight, but what it breathes out hangs about for a good while.",
+    "codex.skyborne.mirehood.hint": "Follow the smell. Somewhere warm, wet and quiet.",
+    "codex.skyborne.lumenmoth.home": "Cherry groves, flower forests, meadows and birch woods",
+    "codex.skyborne.lumenmoth.lore": "Four soft wings, and a light of its own. It weighs next to nothing and turns on the spot. Cats like it. It's very patient about that.",
+    "codex.skyborne.lumenmoth.hint": "Look for a lamp moving between the blossoms, where nobody has hung one.",
 })
 write_json(lang_path, lang)
 print("species assets written:", len(variants), "egg variants")

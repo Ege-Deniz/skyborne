@@ -1,0 +1,7 @@
+{
+  "type": "skyborne:the_hollow",
+  "generator": {
+    "type": "skyborne:hollow",
+    "biome": "skyborne:the_hollow"
+  }
+}

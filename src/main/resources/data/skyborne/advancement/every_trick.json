@@ -18,6 +18,15 @@
     },
     "thornquill": {
       "trigger": "minecraft:impossible"
+    },
+    "duneskate": {
+      "trigger": "minecraft:impossible"
+    },
+    "mirehood": {
+      "trigger": "minecraft:impossible"
+    },
+    "lumenmoth": {
+      "trigger": "minecraft:impossible"
     }
   },
   "display": {
@@ -25,10 +34,10 @@
       "id": "minecraft:nether_star"
     },
     "title": {
-      "translate": "advancements.skyborne.six_tricks.title"
+      "translate": "advancements.skyborne.every_trick.title"
     },
     "description": {
-      "translate": "advancements.skyborne.six_tricks.description"
+      "translate": "advancements.skyborne.every_trick.description"
     },
     "frame": "challenge"
   },
@@ -50,6 +59,15 @@
     ],
     [
       "thornquill"
+    ],
+    [
+      "duneskate"
+    ],
+    [
+      "mirehood"
+    ],
+    [
+      "lumenmoth"
     ]
   ]
 }

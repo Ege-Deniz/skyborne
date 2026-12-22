@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "skyborne:block/hollow_crystal_dim"
+  }
+}

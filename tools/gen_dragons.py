@@ -1,487 +1,153 @@
 """
-Generates the six dragon species: a GeckoLib model, skin, glowmask and animation set for each.
+Generates every dragon species: a GeckoLib model, skins, glow, saddle textures and the animation set for each.
 
-    python3 -I tools/gen_dragons.py
+    python3 tools/gen_dragons.py [species ...]
     python3 tools/preview_dragons.py --out <folder>     # look at them
 
-Every species has its own body plan and its own way of moving, to match its personality:
+The anatomy (jointed legs, folding wings) and the movement live in rig.py; this file is what makes each one itself:
 
     Nightglide   sleek, curious night hunter: big bat wings, ear fins, twin tail fins, a glowing plasma line
     Cinderhorn   grumpy walking boulder: rock plates with lava cracks, huge horns, tusks, a club tail, stubby wings
     Tidewyrm     graceful sea serpent: long neck and tail, sail fins, glowing spots, a paddle tail
-    Rimeback     calm old glider: the widest feathered wings, antlers, an ice-crystal mane
+    Rimeback     calm old glider: the widest feathered wings, antlers, a fur ruff and an ice-crystal mane
     Twinstorm    two heads that never agree: jagged crests, tattered wings, lightning stripes, a bolt tail
     Thornquill   small, bouncy and prickly: a big head, big eyes, a back of quills, a quill-mace tail
-
-Bone names the animations rely on: root, body, neck*, head, jaw, tail1..tailN, tail_end, *_leg, *_wing, *_wing_tip.
+    Duneskate    a desert ray: flat as a blade, wings that start at its cheeks, horn fins, a whip of a tail
+    Mirehood     a swamp ambusher: cobra hood, crocodile back with a garden on it, a throat that glows
+    Lumenmoth    shy and soft: four painted moth wings, a fur collar, feather antennae, a lantern tail
 """
-import math, os, sys
+import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from dragonkit import (Model, Painter, kf, const, wave, loop, merge, mix, shade, clamp, write_json, write_png)
-from coats import COATS, mark
+from dragonkit import (Model, kf, const, wave, limb, loft, mix, shade, write_json, write_png)
+from coats import COATS, cube_pos, mark
+from rig import Anim, Base, Wing, chain, eyes, feather_fan, jaw_teeth, leg, merge, mirrored, tack, tube
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "assets", "skyborne")
 
 
-# ======================================================================== shared body parts
-def leg(m, name, side, hip, parts):
-    """parts: list of (origin, size, style) for the right side; mirrored if side == 'left'."""
-    s = 1 if side == "right" else -1
-    m.bone(name, "body", [hip[0] * s, hip[1], hip[2]])
-    for o, sz, st in parts:
-        if s == 1:
-            m.cube(name, o, sz, st)
-        else:
-            m.cube(name, [-(o[0] + sz[0]), o[1], o[2]], sz, st, mirrored=True)
-
-
-def legs(m, front_hip, front_parts, back_hip, back_parts):
-    for side in ("right", "left"):
-        leg(m, f"front_{side}_leg", side, front_hip, front_parts)
-        leg(m, f"back_{side}_leg", side, back_hip, back_parts)
-
-
-def wings(m, shoulder, L1, D1, L2, D2, tip_sweep=-12, claw=True, extra=None):
-    """Spread-at-rest wings (the animations fold them). shoulder = (x, y, z) of the right shoulder."""
-    sx, sy, sz = shoulder
-    m.bone("right_wing", "body", [sx, sy, sz])
-    m.cube("right_wing", [sx, sy - 1, sz - 1], [L1, 2, 2], "wingbone")
-    m.cube("right_wing", [sx, sy - 0.5, sz], [L1, 1, D1], "membrane", part="inner")
-    m.bone("right_wing_tip", "right_wing", [sx + L1, sy, sz], [0, tip_sweep, 0])
-    m.cube("right_wing_tip", [sx + L1, sy - 1, sz - 1], [L2, 2, 2], "wingbone")
-    m.cube("right_wing_tip", [sx + L1, sy - 0.5, sz], [L2, 1, D2], "membrane", part="outer")
-    if claw:
-        m.cube("right_wing_tip", [sx + L1 - 1, sy + 1, sz - 2], [1, 2, 1], "claw")
-    if extra:
-        extra(m)
-    m.mirror_bone("right_wing", "left_wing", "body")
-    m.mirror_bone("right_wing_tip", "left_wing_tip", "left_wing")
-
-
-def chain(m, names, parent, segs):
-    """segs: list of (pivot, [(origin, size, style, kwargs)][, rest_rotation]). Each bone is the child of the previous."""
-    prev = parent
-    for name, seg in zip(names, segs):
-        pivot, cubes = seg[0], seg[1]
-        m.bone(name, prev, pivot, seg[2] if len(seg) > 2 else None)
-        for c in cubes:
-            o, sz, st = c[:3]
-            kw = c[3] if len(c) > 3 else {}
-            m.cube(name, o, sz, st, **kw)
-        prev = name
-    return prev
-
-
-# ======================================================================== painting
-class Base(Painter):
-    """Shared styles. A species sets self.p (palette) and can override pattern()/any style."""
-    p = {}
-
-    def hide_color(self, c, f, fx, fy, i, j):
-        p = self.p
-        if f == "up":
-            col = p["dark"]
-        elif f == "down":
-            col = p["belly"]
-        else:
-            col = mix(p["dark"], p["hide"], min(1.0, fy * 2.2))       # darker along the top of each side
-            col = mix(col, p.get("under", p["hide"]), max(0.0, (fy - 0.65) * 2.0))
-        return shade(col, self.scales(i, j) * self.noise(0.07))
-
-    def pattern(self, c, f, fx, fy, i, j, w, h, col):
-        return col, None
-
-    def style_hide(self, c, f, fx, fy, i, j, w, h):
-        col = mark(self.hide_color(c, f, fx, fy, i, j), self.p.get("marks"), c, f, fx, fy, mix)
-        return self.pattern(c, f, fx, fy, i, j, w, h, col)
-
-    def style_belly(self, c, f, fx, fy, i, j, w, h):
-        k = 0.86 if (j % 3 == 0 and f not in ("up", "down")) or (f in ("up", "down") and j % 3 == 0) else 1.0
-        return shade(self.p["belly"], k * self.noise(0.05))
-
-    def style_plate(self, c, f, fx, fy, i, j, w, h):
-        edge = i == 0 or j == 0 or i == w - 1 or j == h - 1
-        col = shade(self.p.get("plate", self.p["dark"]), (1.18 if edge else 1.0) * self.noise(0.06))
-        col = mark(col, self.p.get("marks"), c, f, fx, fy, lambda a, b, t: mix(a, shade(b, 0.9), t * 0.8))
-        return self.pattern(c, f, fx, fy, i, j, w, h, col)
-
-    def style_horn(self, c, f, fx, fy, i, j, w, h):
-        t = fx if c.data.get("along") == "x" else (1 - fy if f not in ("up", "down") else fy)
-        return shade(mix(self.p["horn"], self.p.get("horn_tip", (240, 236, 220)), t * 0.9), self.noise(0.05))
-
-    def style_spine(self, c, f, fx, fy, i, j, w, h):
-        col = mix(self.p.get("spine", self.p["horn"]), self.p.get("spine_tip", self.p.get("horn_tip", (240, 236, 220))),
-                  1 - fy if f not in ("up", "down") else 1.0)
-        g = self.p.get("spine_glow")
-        if g and (f == "up" or fy < 0.4):
-            return col, g
-        return shade(col, self.noise(0.05))
-
-    def style_claw(self, c, f, fx, fy, i, j, w, h):
-        return shade(self.p.get("claw", (60, 56, 52)), self.noise(0.08))
-
-    def style_tooth(self, c, f, fx, fy, i, j, w, h):
-        return shade((232, 226, 208), self.noise(0.04))
-
-    def style_mouth(self, c, f, fx, fy, i, j, w, h):
-        return shade(self.p.get("mouth", (120, 40, 50)), self.noise(0.05))
-
-    def style_wingbone(self, c, f, fx, fy, i, j, w, h):
-        return shade(self.p.get("wingbone", self.p["dark"]), (1.1 if f == "up" else 0.95) * self.noise(0.06))
-
-    def style_eye(self, c, f, fx, fy, i, j, w, h):
-        """Side-facing eye: iris with a slit pupil on the east/west faces. Glows."""
-        if f in ("east", "west", c.data.get("face", "east")):
-            iris = self.p["eye"]
-            if abs(fx - 0.5) < 0.2 and self.p.get("pupil", True):
-                return (16, 14, 18), (30, 26, 30)
-            return shade(iris, 1.15 - 0.3 * fy), iris
-        return shade(self.p["dark"], 0.8)
-
-    def style_dark(self, c, f, fx, fy, i, j, w, h):
-        return shade(self.p["dark"], 0.7 * self.noise(0.05))
-
-    def style_glowline(self, c, f, fx, fy, i, j, w, h):
-        g = self.p["glow"]
-        return shade(g, 0.9), g
-
-    def membrane_edge(self, c, fx):
-        """How far back (0..1 of the cube's depth) the membrane reaches at fx (0 = shoulder side, 1 = wing end)."""
-        fingers = c.data.get("fingers", 3)
-        scallop = abs(math.sin(math.pi * fx * fingers)) ** 0.7
-        if c.data.get("part") == "outer":
-            return max(0.0, (1 - fx) ** 0.9) * (1 - 0.18 * scallop) + 0.02
-        return 1 - 0.16 * scallop
-
-    def style_membrane(self, c, f, fx, fy, i, j, w, h):
-        if f not in ("up", "down"):
-            return (0, 0, 0, 0)
-        ax = 1 - fx if c.data.get("mirrored") else fx
-        if fy > self.membrane_edge(c, ax):
-            return (0, 0, 0, 0)
-        p = self.p
-        col = mix(p["membrane"], p.get("membrane_edge", p["membrane"]), fy)
-        # bones running through the membrane like fingers
-        fingers = c.data.get("fingers", 3)
-        rib = abs(((ax * fingers) % 1.0) - 0.0) < 0.06 or abs(((ax * fingers) % 1.0) - 1.0) < 0.06
-        if rib and fy > 0.08:
-            col = shade(p.get("wingbone", p["dark"]), 1.0)
-        if f == "down":
-            col = shade(col, 1.12)
-        return self.membrane_pattern(c, f, ax, fy, i, j, w, h, shade(col, self.noise(0.04)))
-
-    def membrane_pattern(self, c, f, fx, fy, i, j, w, h, col):
-        return col
-
-    def style_fin(self, c, f, fx, fy, i, j, w, h):
-        """Upright fin (crest, sail): solid on the side faces, cut into a wave along the top."""
-        if f in ("east", "west"):
-            top = 0.15 + 0.25 * abs(math.sin(math.pi * fx * c.data.get("waves", 2)))
-            if fy < top:
-                return (0, 0, 0, 0)
-            col = mix(self.p.get("fin", self.p["membrane"]), self.p.get("fin_edge", self.p["belly"]), 1 - fy)
-            g = self.p.get("fin_glow")
-            if g and abs(((fx * 6) % 1) - 0.5) < 0.12 and fy > 0.4:
-                return col, g
-            return shade(col, self.noise(0.05))
-        if f == "north":
-            return (0, 0, 0, 0)
-        return (0, 0, 0, 0) if f in ("up", "south") else shade(self.p.get("fin", self.p["membrane"]), 0.9)
-
-
-    def style_fin_flat(self, c, f, fx, fy, i, j, w, h):
-        """A flat tail fin seen from above: a swept triangle that glows at its trailing tip."""
-        if f not in ("up", "down"):
-            return (0, 0, 0, 0)
-        ax = 1 - fx if c.data.get("mirrored") else fx
-        if fy > 1 - 0.8 * ax ** 1.5 or (ax > 0.7 and fy < 0.2):
-            return (0, 0, 0, 0)
-        col = mix(self.p.get("fin", self.p["membrane"]), self.p.get("fin_edge", self.p["belly"]), ax)
-        if ax > 0.85 and self.p.get("fin_glow"):
-            return col, self.p["fin_glow"]
-        return col
-
-    def style_crystal(self, c, f, fx, fy, i, j, w, h):
-        """Ice, quartz or lightning: pale and see-through-looking, glowing along its edges and tip."""
-        base = self.p.get("crystal", (180, 230, 255))
-        col = mix(base, (255, 255, 255), (1 - fy) * 0.6 if f not in ("up", "down") else 0.5)
-        edge = i == 0 or i == w - 1 or j == 0
-        g = self.p.get("crystal_glow")
-        if g and (edge or (i + j) % 3 == 0):
-            return shade(col, 1.05), g
-        return shade(col, self.noise(0.05))
-
-    def style_quill(self, c, f, fx, fy, i, j, w, h):
-        """A quill: cream shaft, dark banded middle, red-brown point (the point is the cube's back end, +z)."""
-        t = (j + 0.5) / h if f in ("up", "down") else ((i + 0.5) / w if f == "east" else 1 - (i + 0.5) / w)
-        if f in ("north", "south"):
-            t = 0.0 if f == "north" else 1.0
-        p = self.p
-        col = p["quill"] if t < 0.55 else (p["quill_band"] if t < 0.72 else p["quill_tip"])
-        return shade(col, self.noise(0.05))
-
-
-# ======================================================================== animations
-class Anim:
-    """Builds the seven animations for one species from its bone lists and personality numbers."""
-
-    def __init__(self, m, necks, tails, P):
-        self.m, self.necks, self.tails, self.P = m, necks, tails, P
-        self.legs = [b.name for b in m.bones if b.name.endswith("_leg")]
-
-    def has(self, b):
-        return b in self.m.by_name
-
-    # ---- pieces
-    def folded_wings(self, breathe_len=None):
-        """Wing swung back along the flank, membrane squashed, tip flipped back over it (found with preview_dragons)."""
-        P = self.P
-        fx, fy, fz, tipz = P.get("fold", (-80, 60, 0, 160))
-        sq = [1, 1, P.get("fold_squash", 0.55)]
-        d = {"right_wing": {"rotation": const([fx, -fy, -fz]), "scale": const(sq)},
-             "left_wing": {"rotation": const([fx, fy, fz]), "scale": const(sq)},
-             "right_wing_tip": {"rotation": const([0, 0, tipz])},
-             "left_wing_tip": {"rotation": const([0, 0, -tipz])}}
-        if breathe_len:
-            d["right_wing"]["rotation"] = wave(breathe_len, 2, 2, base=[fx, -fy, -fz])
-            d["left_wing"]["rotation"] = wave(breathe_len, -2, 2, base=[fx, fy, fz])
-        return d
-
-    def tail(self, length, amp, axis=1, growth=None, lag=None, base=None):
-        growth = self.P.get("tail_growth", 1.25) if growth is None else growth
-        lag = self.P.get("tail_lag", 0.12) if lag is None else lag
-        d = {}
-        for k, t in enumerate(self.tails):
-            b = list(base[k]) if base else [0, 0, 0]
-            d[t] = {"rotation": wave(length, amp * growth ** k, axis, phase=lag * (k + 1), base=b)}
-        return d
-
-    def neck(self, length, amp, axis=None, lag=None, base=None):
-        axis = self.P.get("neck_axis", 0) if axis is None else axis
-        lag = self.P.get("neck_lag", 0.1) if lag is None else lag
-        d = {}
-        for k, n in enumerate(self.necks):
-            b = list(base[k]) if base else [0, 0, 0]
-            d[n] = {"rotation": wave(length, amp, axis, phase=lag * k, base=b)}
-        return d
-
-    def leg_pose(self, rot):
-        return {l: {"rotation": const(rot)} for l in self.legs}
-
-    def wing_flap(self, length, up, down, tip_lag=0.1, dihedral=0, sweep=0):
-        """Right wing z = -angle (up), left wing z = +angle. 'up'/'down' are degrees above/below level."""
-        pts_r, pts_l, tip_r, tip_l = [], [], [], []
-        n = 10
-        for i in range(n + 1):
-            t = length * i / n
-            ph = i / n
-            # fast downstroke (first 40%), slower recovery
-            s = math.cos(math.pi * ph / 0.4) if ph < 0.4 else -math.cos(math.pi * (ph - 0.4) / 0.6)
-            ang = dihedral + (down + (up - down) * (s + 1) / 2)
-            pts_r.append((t, [0, -sweep, -ang]))
-            pts_l.append((t, [0, sweep, ang]))
-            ph2 = (ph - tip_lag) % 1
-            s2 = math.cos(math.pi * ph2 / 0.4) if ph2 < 0.4 else -math.cos(math.pi * (ph2 - 0.4) / 0.6)
-            tip = 0.45 * (up - down) * (s2 - s) * 0.5 + (8 if s < 0 else -4)
-            tip_r.append((t, [0, 0, -tip]))
-            tip_l.append((t, [0, 0, tip]))
-        return {"right_wing": {"rotation": kf(*pts_r, easing="linear")},
-                "left_wing": {"rotation": kf(*pts_l, easing="linear")},
-                "right_wing_tip": {"rotation": kf(*tip_r, easing="linear")},
-                "left_wing_tip": {"rotation": kf(*tip_l, easing="linear")}}
-
-    def wings_static(self, up, tip_up=0, sweep=0, tip_sweep=0, ripple=0, length=1.0):
-        r = wave(length, ripple, 2, base=[0, -sweep, -up]) if ripple else const([0, -sweep, -up])
-        l = wave(length, -ripple, 2, base=[0, sweep, up]) if ripple else const([0, sweep, up])
-        return {"right_wing": {"rotation": r}, "left_wing": {"rotation": l},
-                "right_wing_tip": {"rotation": const([0, -tip_sweep, -tip_up])},
-                "left_wing_tip": {"rotation": const([0, tip_sweep, tip_up])}}
-
-    # ---- the seven animations
-    def build(self):
-        P = self.P
-        il = P.get("idle_len", 4.0)
-        idle = merge(
-            {"body": {"scale": kf((0, [1, 1, 1]), (il / 2, [1 + P.get("breath", 0.02), 1 + P.get("breath", 0.02) * 1.4, 1]), (il, [1, 1, 1]))}},
-            self.neck(il, P.get("neck_amp", 3), base=P.get("neck_rest")),
-            {"head": {"rotation": kf((0, [0, 0, 0]), (il * 0.25, [0, P.get("look", 8), P.get("tilt", 0)]),
-                                     (il * 0.5, [-3, 0, 0]), (il * 0.75, [0, -P.get("look", 8), -P.get("tilt", 0)]), (il, [0, 0, 0]))},
-             "jaw": {"rotation": kf((0, [0, 0, 0]), (il * 0.82, [0, 0, 0]), (il * 0.88, [P.get("yawn", -10), 0, 0]), (il * 0.95, [0, 0, 0]), (il, [0, 0, 0]))}},
-            self.tail(il, P.get("tail_amp", 4), base=P.get("tail_rest")),
-            self.folded_wings(il),
-            P.get("idle_extra", lambda a, L: {})(self, il),
-        )
-        wl = P.get("walk_len", 1.0)
-        sw = P.get("stride", 25)
-        walk = merge(
-            {"body": {"position": kf((0, [0, 0, 0]), (wl / 4, [0, P.get("bob", 0.6), 0]), (wl / 2, [0, 0, 0]), (wl * 3 / 4, [0, P.get("bob", 0.6), 0]), (wl, [0, 0, 0])),
-                      "rotation": wave(wl, P.get("waddle", 2), 2)}},
-            self.neck(wl / 2, 2, base=P.get("neck_rest")),
-            self.tail(wl, P.get("tail_amp", 4) * 1.6, base=P.get("tail_rest")),
-            self.folded_wings(),
-            {l: {"rotation": wave(wl, sw, 0, phase=0.5 if ("front_left" in l or "back_right" in l) else 0.0)} for l in self.legs},
-            P.get("walk_extra", lambda a, L: {})(self, wl),
-        )
-        lie = [-80, 0, 0]           # forelegs stretched out in front, sphinx-style
-        sit = merge(
-            {"body": {"position": const([0, -P.get("sit_drop", 7), 0]),
-                      "scale": kf((0, [1, 1, 1]), (2, [1.02, 1.03, 1]), (4, [1, 1, 1]))}},
-            {l: {"rotation": const(lie if "front" in l else [80, 0, 0])} for l in self.legs},
-            self.neck(4.0, 1.5, base=P.get("neck_sit", P.get("neck_rest"))),
-            self.tail(4.0, 2, axis=1, base=P.get("tail_curl", [[0, 18, 0]] * len(self.tails))),
-            self.folded_wings(4.0),
-            {"head": {"rotation": kf((0, [6, 0, 0]), (2, [4, 6, 0]), (4, [6, 0, 0]))}},
-            P.get("sit_extra", lambda a, L: {})(self, 4.0),
-        )
-        tuck = {l: {"rotation": const([45, 0, 0] if "front" in l else [70, 0, 0])} for l in self.legs}  # trailing back
-        fl = P.get("flap_len", 0.7)
-        fly = merge(
-            tuck,
-            self.neck(fl, 1.5, base=P.get("neck_fly")),
-            self.tail(fl, P.get("tail_amp", 4) * 0.6, base=P.get("tail_fly")),
-            self.wing_flap(fl, P.get("flap_up", 50), P.get("flap_down", -40)),
-            {"body": {"position": kf((0, [0, 0.8, 0]), (fl * 0.4, [0, -0.8, 0]), (fl, [0, 0.8, 0]))}},
-            P.get("fly_extra", lambda a, L: {})(self, fl),
-        )
-        gl = 3.0
-        glide = merge(
-            tuck,
-            self.neck(gl, 1.0, base=P.get("neck_fly")),
-            self.tail(gl, P.get("tail_amp", 4) * 0.5, base=P.get("tail_fly")),
-            self.wings_static(P.get("glide_dihedral", 6), tip_up=P.get("glide_tip", 4), ripple=1.5, length=gl),
-            P.get("glide_extra", lambda a, L: {})(self, gl),
-        )
-        dl = 0.5
-        dive = merge(
-            tuck,
-            self.neck(dl, 0.5, base=[[-8, 0, 0]] + [[0, 0, 0]] * (len(self.necks) - 1)),
-            self.tail(dl, 1.5),
-            self.wings_static(12, tip_up=-10, sweep=48, tip_sweep=30, ripple=2, length=dl),
-        )
-        hl = P.get("hover_len", 0.55)
-        hover = merge(
-            self.leg_pose([-20, 0, 0]),
-            self.neck(hl, 2, base=P.get("neck_fly")),
-            self.tail(hl, P.get("tail_amp", 4)),
-            self.wing_flap(hl, 70, -30, sweep=-10),
-            {"body": {"position": kf((0, [0, 1, 0]), (hl * 0.4, [0, -1, 0]), (hl, [0, 1, 0]))}},
-        )
-        anims = {"idle": loop(il, idle), "walk": loop(wl, walk), "sit": loop(4.0, sit), "fly": loop(fl, fly),
-                 "glide": loop(gl, glide), "dive": loop(dl, dive), "hover": loop(hl, hover)}
-        # drop channels for bones this species doesn't have
-        for a in anims.values():
-            a["bones"] = {b: ch for b, ch in a["bones"].items() if self.has(b)}
-        return {"format_version": "1.8.0", "animations": {f"animation.dragon.{k}": v for k, v in anims.items()}}
+def start(sid, y, tex=256):
+    m = Model(sid, tex)
+    m.bone("root", None, [0, 0, 0])
+    m.bone("body", "root", [0, y, 0])
+    return m
 
 
 # ======================================================================== 1. NIGHTGLIDE
 def nightglide():
-    m = Model("nightglide")
-    m.bone("root", None, [0, 0, 0])
-    m.bone("body", "root", [0, 12, 0])
-    m.cube("body", [-4, 8, -8], [8, 7, 17], "hide", stripe=True)
-    m.cube("body", [-3.5, 7.5, -7], [7, 1, 14], "belly")
-    m.cube("body", [-4.5, 9, -9], [9, 6, 5], "hide")                    # chest
-    for z in (-6, -2, 2, 6):                                            # plasma-lit dorsal plates
-        m.cube("body", [-0.5, 15, z], [1, 1, 3], "spine")
-    chain(m, ["neck"], "body", [([0, 13, -8], [([-2.5, 10.5, -14], [5, 5, 7], "hide", {"stripe": True}), ([-0.5, 15.5, -13], [1, 1, 3], "spine")])])
-    m.bone("head", "neck", [0, 13.5, -13])
-    m.cube("head", [-3.5, 11.5, -20], [7, 5, 7], "hide")                # broad, flat skull
-    m.cube("head", [-2.5, 11.5, -24], [5, 3, 4], "hide")                # short rounded snout
-    m.cube("head", [-3, 16.5, -19], [6, 1, 5], "hide")                  # brow
-    m.pair("head", [3.5, 14, -19], [1, 2, 3], "eye")                    # big eyes
-    m.pair("head", [2, 16, -15], [1, 4, 4], "fin", pivot=[2.5, 16, -15], rot=[-25, 0, 20], waves=1)   # ear fins
-    m.pair("head", [3, 13, -14], [1, 3, 3], "fin", pivot=[3.5, 13, -14], rot=[-10, 0, 40], waves=1)   # lower ear fins
-    m.pair("head", [1.5, 12.5, -24.5], [1, 1, 1], "dark")               # nostrils
-    m.bone("jaw", "head", [0, 11.5, -19])
-    m.cube("jaw", [-2.5, 10, -24], [5, 1.5, 6], "belly")
-    m.pair("jaw", [1.5, 11.5, -24], [1, 1, 1], "tooth")
-    chain(m, ["tail1", "tail2", "tail3", "tail4", "tail_end"], "body", [
-        ([0, 12, 9], [([-3, 9.5, 8], [6, 5, 8], "hide", {"stripe": True}), ([-0.5, 14.5, 10], [1, 1, 3], "spine")]),
-        ([0, 12, 16], [([-2, 10, 16], [4, 4, 8], "hide", {"stripe": True}), ([-0.5, 14, 18], [1, 1, 3], "spine")]),
-        ([0, 12, 24], [([-1.5, 10.5, 24], [3, 3, 8], "hide", {"stripe": True})]),
-        ([0, 12, 32], [([-1, 11, 32], [2, 2, 7], "hide")]),
-        ([0, 12, 38], [([-0.5, 11.5, 38], [1, 1, 3], "hide"),
-                       ([0.5, 11.5, 37], [6, 1, 5], "fin_flat", {"side": 1}),
-                       ([-6.5, 11.5, 37], [6, 1, 5], "fin_flat", {"side": -1, "mirrored": True})]),
-    ])
-    legs(m, [3.5, 10, -5], [([2.5, 4, -6.5], [3, 7, 3], "hide"), ([2.5, 0, -7.5], [3, 4, 3], "hide"),
-                            ([2.5, 0, -9], [3, 1, 2], "claw")],
-            [3.5, 11, 5], [([2.5, 5, 3], [4, 8, 5], "hide"), ([2.8, 1, 5], [3, 4, 3], "hide"), ([2.5, 0, 3], [3, 1, 3], "claw")])
-    wings(m, (4, 15, -6), 18, 15, 22, 13)
-    P = dict(idle_len=3.2, breath=0.02, neck_amp=2, look=14, tilt=10, yawn=-14, tail_amp=5,
-             tail_rest=[[0, 0, 0], [0, 0, 0], [0, 0, 0], [-6, 0, 0], [-10, 0, 0]],
-             stride=28, bob=0.5, flap_len=0.7, flap_up=58, flap_down=-42, glide_dihedral=4,
+    m = start("nightglide", 12)
+    loft(m, "body", [(-11, 12.6, 5.4, 6), (-8, 12, 8.6, 8), (-4, 11.8, 9.2, 8.6), (2, 12.2, 7.4, 7), (7, 12.6, 6.4, 6.2), (10, 12.8, 5, 5)], stripe=True)
+    m.pair("body", [3.0, 9.5, -8.5], [2.0, 5, 5], "hide", yr=(8, 16))                                     # shoulder
+    m.pair("body", [2.6, 9.6, 3.6], [1.6, 5, 5.4], "hide", yr=(8, 16))                                    # haunch
+    for k, z in enumerate((-7.5, -4.5, -1.5, 1.5, 4.5, 7.5)):
+        m.cube("body", [-0.5, 15.2 - k * 0.1, z], [1, 1.9 - 0.15 * k, 2.4], "spine", pivot=[0, 15, z], rot=[-14, 0, 0])
+    tube(m, ["neck", "neck2"], "body", [-9, -13.5, -18], [(5.6, 6), (4.8, 5.2), (4.4, 4.6)], 13.2, [[-16, 0, 0], [-8, 0, 0]], stripe=True)
+    m.cube("neck", [-0.5, 15.6, -13], [1, 1.6, 2.4], "spine", pivot=[0, 15.6, -13], rot=[-12, 0, 0])
+    m.cube("neck2", [-0.5, 15.2, -17], [1, 1.4, 2.4], "spine", pivot=[0, 15.2, -17], rot=[-12, 0, 0])
+    m.bone("head", "neck2", [0, 13.2, -17.4], [22, 0, 0])
+    loft(m, "head", [(-29, 12.3, 3.8, 2.2), (-26.5, 12.5, 5.2, 3.2), (-23.5, 13.1, 8.0, 4.8), (-19.5, 13.4, 8.2, 5.4), (-16.5, 13.3, 5, 4.6)], step=2.4)
+    m.pair("head", [2.1, 15.0, -23.4], [2.2, 1.0, 4.6], "plate", pivot=[3, 15.4, -21], rot=[-8, 0, -14])   # brow
+    m.pair("head", [2.9, 11.2, -20.6], [1.4, 2.4, 3.4], "hide", yr=(10, 17))                               # cheek
+    eyes(m, "head", 4.0, 12.9, -23.2, 2.3, 3.0)
+    for (o, sz, r) in (([2.4, 15, -18.6], [0.7, 6.4, 5.2], [-38, 0, 24]), ([3.6, 13.8, -18], [0.7, 4.4, 4.4], [-24, 0, 58]),
+                       ([3.4, 11.4, -17.6], [0.7, 3, 3.2], [-20, 0, 96])):                                  # ear fins, three a side
+        m.pair("head", o, sz, "fin", pivot=[o[0] + 0.3, o[1], o[2]], rot=r, waves=1, taper="back")
+    m.pair("head", [0.9, 13.2, -29.3], [0.8, 0.7, 0.9], "dark")
+    m.bone("jaw", "head", [0, 11.4, -20])
+    loft(m, "jaw", [(-28.4, 10.7, 3.4, 1.2), (-24, 10.6, 5.6, 1.6), (-19.6, 11, 5.4, 2.2)], step=3, yr_=1)
+    m.cube("jaw", [-1.6, 11.2, -27.4], [3.2, 0.5, 6], "tongue")
+    jaw_teeth(m, "head", (1.3, 2.0), 11.4, (-28.2, -26), 0.8, up=False)
+    names = ["tail1", "tail2", "tail3", "tail4", "tail_end"]
+    tube(m, names, "body", [9, 16, 23, 30, 36, 41], [(5, 5), (3.9, 4), (3, 3.1), (2.3, 2.4), (1.7, 1.8), (1.1, 1.2)], 12.6, stripe=True)
+    m.pair("tail2", [1.4, 12.2, 17], [4.6, 1, 6], "fin_flat", inflate=-0.3)
+    m.pair("tail_end", [0.3, 12.2, 34.5], [9, 1, 9.5], "fin_flat", inflate=-0.3)
+    for b, z in (("tail1", 11), ("tail1", 13.6), ("tail2", 18), ("tail3", 25)):
+        m.cube(b, [-0.5, 14.4 - (z - 11) * 0.05, z], [1, 1.3, 2.2], "spine", pivot=[0, 14.4, z], rot=[-14, 0, 0])
+    leg(m, "front", (4.1, 11.2, -6.4), (4.5, 6.8, -4.4), (4.4, 1.7, -6.2), 0, ((3.2, 4.2), (2.3, 2.8), (1.8, 2)), (2.8, 2.8))
+    leg(m, "back", (3.7, 11.6, 6), (4.6, 7.2, 2.6), (4.4, 4.0, 8.2), 0, ((3.4, 6), (2.6, 3.2), (1.7, 1.9)), (2.7, 2.8))
+    w = Wing(m, (3.7, 15.3, -6.5), (9, 14), (12, -16), [(27, 3), (26, 27), (22, 51), (16, 76)], (3.4, 8.5), dip=0.2)
+    tack(m, 16.2, 4.5, -1.2, 7, 7.6, neck=("neck", 13.2, -13, 5.2, 5.8), muzzle=("head", 12, -27.6, 5.4, 4.2))
+    P = dict(idle_len=3.2, breath=0.02, neck_amp=2, look=14, tilt=10, yawn=14, tail_amp=5, blink=3.8, gape=40,
+             tail_rest=[[0, 0, 0], [0, 0, 0], [-4, 0, 0], [-7, 0, 0], [-8, 0, 0]], sit_drop=7.2,
+             stride=26, bob=0.5, flap_len=0.72, flap_up=56, flap_down=-38, glide_dihedral=6, neck_fly=[[10, 0, 0], [8, 0, 0]],
+             tail_curl=[[0, 14, 0], [0, 20, 0], [0, 26, 0], [0, 28, 0], [0, 20, 0]],
              idle_extra=lambda a, L: {
-                 # ear fins twitch and the tail tip flicks: a curious cat
-                 "tail_end": {"rotation": kf((0, [-10, 0, 0]), (L * 0.6, [-10, 0, 0]), (L * 0.65, [-10, 25, 0]), (L * 0.72, [-10, -20, 0]), (L * 0.8, [-10, 0, 0]), (L, [-10, 0, 0]))}})
+                 # the tail tip flicks: a curious cat
+                 "tail_end": {"rotation": kf((0, [-8, 0, 0]), (L * 0.6, [-8, 0, 0]), (L * 0.65, [-8, 25, 0]), (L * 0.72, [-8, -20, 0]), (L * 0.8, [-8, 0, 0]), (L, [-8, 0, 0]))}})
 
     class Paint(Base):
-        p = dict(hide=(28, 34, 58), dark=(12, 15, 30), under=(40, 48, 82), belly=(56, 64, 100), plate=(18, 22, 42),
+        p = dict(hide=(38, 45, 78), dark=(17, 21, 42), under=(50, 60, 102), belly=(70, 80, 124), plate=(24, 29, 54),
                  horn=(70, 80, 120), horn_tip=(180, 196, 255), spine=(40, 60, 120), spine_tip=(150, 180, 255),
-                 spine_glow=(120, 170, 255), membrane=(22, 26, 48), membrane_edge=(46, 56, 98), wingbone=(14, 17, 34),
+                 spine_glow=(120, 170, 255), membrane=(36, 42, 82), membrane_edge=(78, 90, 166), wingbone=(19, 23, 46),
                  eye=(140, 225, 80), fin=(30, 38, 70), fin_edge=(90, 120, 200), fin_glow=(110, 160, 255), claw=(170, 176, 200),
                  glow=(120, 170, 255), mouth=(70, 30, 60))
 
         def pattern(self, c, f, fx, fy, i, j, w, h, col):
-            # a plasma line down the spine, faint star speckles across the hide
-            if f == "up" and c.data.get("stripe") and i == w // 2:
-                return shade(self.p["glow"], 0.8), self.p["glow"]
-            if f != "down" and self.rng.random() < 0.025:
-                return shade((150, 170, 230), 0.8), None
+            if f == "up" and c.data.get("stripe") and c.data.get("core") and i == w // 2:
+                return shade(self.p["glow"], 0.8), self.p["glow"]            # the plasma line
+            if f != "down" and self.rng.random() < 0.02:
+                return mix(col, self.p["glow"], 0.45), None                   # star speckles
             return col, None
 
-    return m, Paint, P, ["neck"], ["tail1", "tail2", "tail3", "tail4", "tail_end"]
+        def web_pattern(self, c, f, x, z, t, ed, i, j, col):
+            return mix(col, self.p["glow"], 0.35) if self.rng.random() < 0.012 else col
+
+    return m, Paint, P, [w], ["neck", "neck2"], names
 
 
 # ======================================================================== 2. CINDERHORN
 def cinderhorn():
-    m = Model("cinderhorn")
-    m.bone("root", None, [0, 0, 0])
-    m.bone("body", "root", [0, 11, 0])
-    m.cube("body", [-6, 6, -9], [12, 9, 18], "hide")
-    m.cube("body", [-5, 5, -8], [10, 1, 16], "belly")
-    m.cube("body", [-6.5, 7, -10], [13, 8, 5], "hide")                 # deep chest
-    for o, sz, r in (([-4, 15, -8], [8, 2, 6], [6, 0, 0]), ([-3, 15, -2], [6, 3, 5], [-4, 0, 0]),
-                     ([-4.5, 15, 3], [9, 2, 6], [5, 0, 0]), ([-2, 16.5, -6], [4, 2, 3], [0, 0, 0]),
-                     ([-2, 16.5, 4], [4, 2, 4], [0, 0, 0])):
+    m = start("cinderhorn", 12)
+    loft(m, "body", [(-12.5, 12.4, 9, 9), (-9, 12.4, 13.4, 12), (-3, 12.4, 14.4, 12.8), (4, 12, 12.6, 11.6), (9, 12, 11, 10), (11.5, 12, 8, 8)], cut=0.2)
+    # overlapping slabs down the back, like a badly laid roof
+    for o, sz, r in (([-5, 18, -11], [10, 2.4, 6], [10, 0, 2]), ([-5.6, 18.4, -6], [11.2, 2.6, 6], [8, 0, -2]), ([-4.6, 18, -1], [9.2, 2.6, 5.6], [8, 0, 3]),
+                     ([-4.8, 17.2, 3.6], [9.6, 2.4, 5.6], [2, 0, -2]), ([-3, 20.4, -9], [6, 2, 3.4], [16, 0, 0]), ([-3.4, 20.8, -4], [6.8, 2.2, 3.6], [14, 0, 0]),
+                     ([-2.6, 20, 1], [5.2, 2, 3.4], [12, 0, 0]), ([-2.6, 19, 5.4], [5.2, 1.8, 3], [6, 0, 0])):
         m.cube("body", o, sz, "rock", pivot=[o[0] + sz[0] / 2, o[1], o[2] + sz[2] / 2], rot=r)
-    m.pair("body", [4.5, 13, -9], [3, 3, 6], "rock", pivot=[5, 13, -6], rot=[0, 0, 20])   # shoulder boulders
-    chain(m, ["neck"], "body", [([0, 12, -9], [([-4, 8.5, -15], [8, 7, 7], "hide"), ([-3, 15, -14], [6, 2, 5], "rock")], [6, 0, 0])])
-    m.bone("head", "neck", [0, 12, -14], [4, 0, 0])
-    m.cube("head", [-5, 7, -22], [10, 7, 8], "hide")                    # a skull like an anvil
-    m.cube("head", [-5.5, 13, -21], [11, 2, 5], "rock")                 # heavy brow
-    m.cube("head", [-3.5, 7, -25], [7, 5, 3], "hide")
-    m.cube("head", [-1, 12, -25], [2, 2, 2], "horn")                    # nose horn
-    m.pair("head", [2, 10.5, -25.5], [1, 1, 1], "glowline")             # smouldering nostrils
-    m.pair("head", [5, 11, -20], [1, 1, 2], "eye")                      # small, angry, under the brow
-    for o, sz in (([5, 11.5, -19], [4, 3, 3]), ([8, 13, -19], [3, 4, 3]), ([8.5, 16.5, -20], [2, 3, 2]), ([8.5, 18.5, -23], [1, 2, 3])):
-        m.pair("head", o, sz, "horn")                                   # great bull horns, out, up, forward
-    m.bone("jaw", "head", [0, 8, -21])
-    m.cube("jaw", [-4.5, 5.5, -25], [9, 2, 7], "hide")
-    m.pair("jaw", [3, 7.5, -25], [1, 3, 1], "tooth")                    # underbite tusks
-    chain(m, ["tail1", "tail2", "tail3", "tail_end"], "body", [
-        ([0, 11, 9], [([-4.5, 7, 8], [9, 7, 7], "hide"), ([-3, 14, 9], [6, 2, 5], "rock")]),
-        ([0, 11, 15], [([-3.5, 7.5, 15], [7, 6, 7], "hide"), ([-2, 13.5, 16], [4, 2, 4], "rock")]),
-        ([0, 11, 22], [([-2.5, 8, 22], [5, 5, 6], "hide")]),
-        ([0, 11, 28], [([-4, 6.5, 28], [8, 8, 7], "rock"), ([4, 9, 30], [2, 2, 2], "horn"), ([-6, 9, 30], [2, 2, 2], "horn"),
-                       ([-1, 14.5, 30], [2, 2, 3], "horn")]),                    # the club
-    ])
-    legs(m, [5, 9, -6], [([3.5, 4, -8.5], [5, 7, 5], "hide"), ([3, 0, -9.5], [6, 4, 6], "hide"), ([3, 0, -10.5], [6, 1, 1], "claw")],
-            [5, 9, 5], [([3.5, 4, 2], [5, 8, 7], "hide"), ([3, 0, 2], [6, 4, 6], "hide"), ([3, 0, 1], [6, 1, 1], "claw")])
-    wings(m, (6, 15, -6), 10, 9, 10, 8)                                 # stubby: it flies on spite
-    P = dict(idle_len=5.0, breath=0.045, neck_amp=1.5, look=6, yawn=-22, tail_amp=2.5, tail_growth=1.1,
-             stride=16, bob=1.0, waddle=5, walk_len=1.3, flap_len=0.42, flap_up=66, flap_down=-46, glide_dihedral=2,
-             sit_drop=5, fold_squash=0.7,
+    for o, sz, rz in (([5.4, 14.4, -10], [3.4, 4, 6], 24), ([5.8, 13.6, -4], [2.8, 3.6, 5], 18), ([5, 13, 2], [2.8, 3.4, 5.6], 16)):
+        m.pair("body", o, sz, "rock", pivot=[o[0], o[1], o[2]], rot=[0, 0, -rz])                             # flank boulders
+    tube(m, ["neck"], "body", [-10.5, -16], [(9.6, 9.6), (8.4, 8.4)], 12.4, [[8, 0, 0]])
+    m.cube("neck", [-3.8, 16.2, -16], [7.6, 2.2, 5.4], "rock", pivot=[0, 16.2, -13], rot=[6, 0, 0])
+    m.bone("head", "neck", [0, 12.4, -15.4], [4, 0, 0])
+    loft(m, "head", [(-27, 10.2, 6.4, 4.2), (-23.5, 10.9, 8.2, 6), (-20.5, 11.9, 11, 8), (-14.5, 12.4, 10, 8)], step=3)     # a skull like an anvil
+    m.cube("head", [-5.8, 15, -22], [11.6, 2.4, 5], "rock", pivot=[0, 15, -20], rot=[-6, 0, 0])
+    m.cube("head", [-3.4, 16.4, -17.6], [6.8, 1.8, 4], "rock")
+    m.cube("head", [-1.3, 12.4, -26.6], [2.6, 2, 2.6], "horn", t=(0, 0.4))
+    m.cube("head", [-0.8, 14, -27.2], [1.6, 2.6, 1.6], "horn", pivot=[0, 14, -26.4], rot=[-14, 0, 0], t=(0.4, 1))
+    m.pair("head", [1.6, 10.4, -27.4], [1.1, 1, 0.8], "glowline")                                         # smouldering nostrils
+    eyes(m, "head", 5.3, 12.4, -21.4, 1.5, 2.2, tilt=10)
+    for o, sz, r, t in (([4.8, 13, -19.4], [4.2, 3.4, 3.6], [0, 0, 8], (0, 0.25)), ([8.4, 13.6, -19.6], [3.2, 4.2, 3.2], [0, 0, -16], (0.2, 0.5)),
+                        ([9.8, 17, -20.4], [2.4, 4, 2.6], [-26, 0, 4], (0.45, 0.8)), ([9.6, 20.2, -23], [1.6, 3.4, 1.8], [-52, 0, 14], (0.75, 1))):
+        m.pair("head", o, sz, "horn", pivot=[o[0], o[1], o[2] + sz[2] / 2], rot=r, t=t)                     # great bull horns: out, up, forward
+    m.bone("jaw", "head", [0, 9, -17.6])
+    loft(m, "jaw", [(-27.6, 7.8, 7.6, 2), (-22, 7.8, 9, 2.6), (-16.4, 8.6, 7.6, 3)], step=3.6)
+    m.pair("jaw", [2.9, 8.4, -27.2], [1.3, 3.6, 1.3], "tooth")                                            # underbite tusks
+    m.pair("jaw", [3.6, 8.4, -24.6], [0.9, 1.8, 0.9], "tooth")
+    m.cube("jaw", [-2.4, 8.8, -26], [4.8, 0.6, 7], "tongue")
+    names = ["tail1", "tail2", "tail3", "tail_end"]
+    tube(m, names, "body", [10.5, 16.5, 22.5, 28, 32], [(8.6, 8.4), (7.2, 6.8), (5.8, 5.4), (4.6, 4.4), (4, 4)], 11.6)
+    for b, z, w0 in (("tail1", 11.4, 6), ("tail2", 17.4, 5), ("tail3", 23.4, 4)):
+        m.cube(b, [-w0 / 2, 14.6 - (z - 11) * 0.12, z], [w0, 2.2, 4.6], "rock", pivot=[0, 14, z], rot=[-6, 0, 0])
+    m.cube("tail_end", [-4.6, 7.4, 30], [9.2, 8.6, 8], "rock")                                            # the club
+    m.cube("tail_end", [-3.6, 6.4, 31], [7.2, 10.6, 6], "rock")
+    m.pair("tail_end", [4.4, 10, 32.4], [3, 2.2, 2.2], "horn", pivot=[4.4, 11, 33], rot=[0, 0, 10], t=(0.3, 1))
+    m.cube("tail_end", [-1.1, 16.6, 32.6], [2.2, 2.6, 2.2], "horn", t=(0.3, 1))
+    m.cube("tail_end", [-1.1, 10.4, 37.6], [2.2, 2.2, 2.6], "horn", t=(0.3, 1), along="z")
+    leg(m, "front", (5.8, 11.4, -6.6), (6.6, 6.4, -5.2), (6.6, 2, -6.2), 0, ((5.6, 6.8), (4.8, 5.2), (4.4, 4.6)), (5.4, 4.6), toe=(1.6, 1.6), claw=1.2, spread=12)
+    leg(m, "back", (5.2, 11, 6), (6, 6.4, 3.8), (6, 2.2, 6.2), 0, ((6, 8.2), (5, 5.6), (4.4, 4.6)), (5.4, 4.6), toe=(1.6, 1.6), claw=1.2, spread=12)
+    w = Wing(m, (6.4, 17.4, -6), (7, 10), (8, -16), [(18, 4), (17, 34), (13, 68)], (5.6, 7.5), bone=2.8, dip=0.13, squash=0.5)   # stubby: it flies on spite
+    tack(m, 21.4, 6.4, -1, 7, 5.8, seat=(6, 6), neck=("neck", 12.4, -15, 9, 9), muzzle=("head", 9.6, -25.4, 8.6, 6.4))
+    P = dict(idle_len=5.0, breath=0.04, neck_amp=1.5, look=6, yawn=22, tail_amp=2.5, tail_growth=1.1, blink=6.2, gape=34,
+             stride=15, lift=22, bob=0.8, waddle=4, walk_len=1.35, run_len=0.8, gallop=3, flap_len=0.44, flap_up=64, flap_down=-42, glide_dihedral=4,
+             sit_drop=5.6, lie_front=(-70, -8, 76), lie_back=(-64, 74, -12), reach=14, whip=0.8,
              idle_extra=lambda a, L: {
                  # a grumpy snort-and-headshake halfway through every idle loop
                  "head": {"rotation": kf((0, [0, 0, 0]), (L * 0.45, [0, 0, 0]), (L * 0.5, [-4, 0, 9]), (L * 0.55, [-4, 0, -9]),
                                          (L * 0.6, [-2, 0, 6]), (L * 0.67, [0, 0, 0]), (L, [0, 0, 0]))}})
 
     class Paint(Base):
-        p = dict(hide=(78, 64, 58), dark=(42, 34, 31), under=(98, 72, 60), belly=(150, 86, 52), plate=(60, 54, 52),
-                 horn=(214, 200, 174), horn_tip=(66, 54, 46), claw=(40, 36, 34), membrane=(90, 54, 42),
-                 membrane_edge=(150, 70, 40), wingbone=(52, 40, 36), eye=(255, 150, 30), glow=(255, 120, 30),
+        p = dict(hide=(82, 66, 58), dark=(44, 35, 31), under=(104, 76, 62), belly=(150, 86, 52), plate=(66, 59, 56),
+                 horn=(214, 200, 174), horn_tip=(66, 54, 46), claw=(40, 36, 34), membrane=(92, 54, 42),
+                 membrane_edge=(164, 76, 42), wingbone=(56, 42, 36), eye=(255, 150, 30), glow=(255, 120, 30),
                  lava=(255, 116, 24), mouth=(255, 110, 40))
         cracks = {}
 
@@ -489,7 +155,7 @@ def cinderhorn():
             key = (id(c), f)
             if key not in self.cracks:
                 pts = set()
-                for _ in range(max(1, (w * h) // 30)):
+                for _ in range(max(1, (w * h) // 34)):
                     x, y = self.rng.randrange(w), self.rng.randrange(h)
                     for _ in range(max(w, h)):
                         pts.add((x, y))
@@ -499,384 +165,725 @@ def cinderhorn():
             return self.cracks[key]
 
         def style_rock(self, c, f, fx, fy, i, j, w, h):
-            base = shade(self.p["plate"], (1.25 if f == "up" else 1.0) * self.noise(0.12))
+            base = shade(self.p["plate"], (1.28 if f == "up" else 1.0) * self.noise(0.12))
             base = mark(base, self.p.get("marks"), c, f, fx, fy, lambda a, b, t: mix(a, shade(b, 0.92 * self.noise(0.1)), t * 0.85))
             if f != "down" and (i, j) in self.crack_set(c, f, w, h):
                 return shade(self.p["lava"], 0.9), self.p["lava"]
             return base
 
         def pattern(self, c, f, fx, fy, i, j, w, h, col):
-            # hairline lava seams on the flanks, darker where they cool
-            if f in ("east", "west") and w * h >= 30 and (i, j) in self.crack_set(c, f, w, h) and self.rng.random() < 0.3:
+            if f in ("east", "west") and w * h >= 20 and not c.data.get("limb") and (i, j) in self.crack_set(c, f, w, h) and self.rng.random() < 0.3:
                 return shade(self.p["lava"], 0.7), shade(self.p["lava"], 0.75)
+            if f == "down" and c.data.get("core") and j == 0:
+                return shade(self.p["lava"], 0.6), shade(self.p["lava"], 0.5)     # heat between the belly scutes
             return col, None
 
-        def style_belly(self, c, f, fx, fy, i, j, w, h):
-            col = super().style_belly(c, f, fx, fy, i, j, w, h)
-            return (col, shade(self.p["lava"], 0.45)) if f == "down" and (i + j) % 5 == 0 else col
-
-        def membrane_pattern(self, c, f, fx, fy, i, j, w, h, col):
-            # the trailing edge smoulders like a cooling ember
-            if fy > self.membrane_edge(c, fx) - 0.14:
-                return col, shade(self.p["lava"], 0.8)
+        def web_pattern(self, c, f, x, z, t, ed, i, j, col):
+            if ed < 1.7:
+                return col, shade(self.p["lava"], 0.8)                              # the trailing edge smoulders
             return col
 
-    return m, Paint, P, ["neck"], ["tail1", "tail2", "tail3", "tail_end"]
+    return m, Paint, P, [w], ["neck"], names
 
 
 # ======================================================================== 3. TIDEWYRM
 def tidewyrm():
-    m = Model("tidewyrm")
-    m.bone("root", None, [0, 0, 0])
-    m.bone("body", "root", [0, 12, 0])
-    m.cube("body", [-3.5, 8, -8], [7, 6, 17], "hide")
-    m.cube("body", [-3, 7.5, -7], [6, 1, 15], "belly")
-    m.cube("body", [-0.5, 14, -7], [1, 6, 16], "fin", waves=3)          # the sail
-    chain(m, ["neck", "neck2", "neck3"], "body", [
-        ([0, 12, -8], [([-2.5, 9.5, -14], [5, 5, 7], "hide"), ([-0.5, 14.5, -13], [1, 3, 6], "fin", {"waves": 1})], [-28, 0, 0]),
-        ([0, 12, -14], [([-2, 10, -20], [4, 4, 7], "hide"), ([-0.5, 14, -19], [1, 3, 6], "fin", {"waves": 1})], [-12, 0, 0]),
-        ([0, 12, -20], [([-2, 10, -25], [4, 4, 6], "hide")], [10, 0, 0]),
-    ])
-    m.bone("head", "neck3", [0, 12, -25], [28, 0, 0])
-    m.cube("head", [-3, 10, -31], [6, 5, 6], "hide")
-    m.cube("head", [-2, 10, -36], [4, 3, 5], "hide")                    # long fine snout
-    m.cube("head", [-0.5, 15, -31], [1, 5, 8], "fin", waves=2)          # head crest
-    m.pair("head", [3, 10, -30], [1, 5, 5], "fin", pivot=[3, 12, -28], rot=[-20, 0, 35], waves=1)   # gill frills
-    m.pair("head", [3, 12.5, -31], [1, 1, 2], "eye")
-    m.bone("jaw", "head", [0, 10, -31])
-    m.cube("jaw", [-2, 8.5, -36], [4, 1.5, 6], "belly")
-    m.pair("jaw", [1, 10, -36], [1, 1, 1], "tooth")
+    m = start("tidewyrm", 12)
+    loft(m, "body", [(-10, 12.2, 5.2, 5.6), (-6, 11.8, 7.6, 7.4), (2, 11.8, 7.2, 7), (9, 12.2, 5.6, 5.6)])
+    for z, hgt, L in ((-8, 6, 6), (-2.4, 7.6, 6), (3.2, 6.4, 6)):
+        m.cube("body", [-0.35, 14.6, z], [0.7, hgt, L], "fin", waves=2, pivot=[0, 14.6, z], rot=[-6, 0, 0])      # the sail
+    necks = ["neck", "neck2", "neck3"]
+    tube(m, necks, "body", [-8.6, -14.6, -20.4, -26], [(5.6, 5.8), (4.7, 5), (4.1, 4.4), (3.7, 4)], 12.2, [[-32, 0, 0], [-16, 0, 0], [14, 0, 0]])
+    for b, z, hgt in (("neck", -14, 4.4), ("neck2", -20, 3.6), ("neck3", -25.4, 2.8)):
+        m.cube(b, [-0.35, 14.0, z], [0.7, hgt, 5.4], "fin", waves=2)
+    m.bone("head", "neck3", [0, 12.2, -25.4], [32, 0, 0])
+    loft(m, "head", [(-39.5, 11.3, 2.2, 1.6), (-35, 11.5, 2.9, 2.3), (-31.5, 12.2, 5, 4), (-27, 12.5, 5.4, 4.8), (-24.6, 12.4, 4, 4)], step=2.6)
+    m.cube("head", [-0.35, 14.4, -32], [0.7, 6, 9], "fin", waves=3, pivot=[0, 14.4, -32], rot=[-10, 0, 0])
+    for o, sz, r in (([2.4, 13, -28], [0.6, 5.6, 5.6], [-30, 0, 30]), ([2.5, 11.8, -27.6], [0.6, 5, 5], [-24, 0, 72]), ([2.2, 10.8, -27], [0.6, 3.8, 4], [-20, 0, 112])):
+        m.pair("head", o, sz, "fin", pivot=[o[0] + 0.3, o[1], o[2]], rot=r, waves=1, taper="back")             # gill frills
+    m.pair("head", [1.2, 14.4, -29.4], [0.9, 0.9, 5], "horn", pivot=[1.6, 14.6, -29.4], rot=[26, 14, 0], along="z")
+    eyes(m, "head", 2.6, 12.4, -31, 1.7, 2.3)
+    m.pair("head", [0.4, 12, -39.8], [0.6, 0.6, 0.8], "dark")
+    m.bone("jaw", "head", [0, 10.8, -29])
+    loft(m, "jaw", [(-39, 10.1, 1.9, 0.9), (-33, 10.1, 3, 1.3), (-28.4, 10.5, 3.8, 1.8)], step=3.4)
+    jaw_teeth(m, "head", (0.7, 0.9, 1.1), 10.6, (-39, -36.8, -34.6), 0.8, up=False)
+    m.pair("jaw", [0.9, 9.4, -34], [0.4, 0.4, 5], "fin", pivot=[1.1, 9.4, -34], rot=[30, 20, 0])
     names = ["tail1", "tail2", "tail3", "tail4", "tail5", "tail_end"]
-    chain(m, names, "body", [
-        ([0, 12, 9], [([-3, 8.5, 9], [6, 5, 7], "hide"), ([-0.5, 13.5, 9], [1, 4, 7], "fin", {"waves": 1})]),
-        ([0, 12, 16], [([-2.5, 9, 16], [5, 4, 7], "hide"), ([-0.5, 13, 16], [1, 3, 7], "fin", {"waves": 1})]),
-        ([0, 12, 23], [([-2, 9.5, 23], [4, 4, 7], "hide")]),
-        ([0, 12, 30], [([-1.5, 10, 30], [3, 3, 7], "hide")]),
-        ([0, 12, 37], [([-1, 10.5, 37], [2, 2, 6], "hide")]),
-        ([0, 12, 43], [([-0.5, 11, 43], [1, 1, 2], "hide"), ([0.5, 11, 42], [7, 1, 7], "fin_flat"),
-                       ([-7.5, 11, 42], [7, 1, 7], "fin_flat", {"mirrored": True})]),      # whale-tail paddle
-    ])
-    legs(m, [3, 10, -5], [([2, 4, -6.5], [3, 7, 3], "hide"), ([1.5, 0, -8], [4, 4, 4], "hide"), ([1.5, 0, -9.5], [4, 1, 2], "dark")],
-            [3, 11, 6], [([2, 5, 4], [4, 7, 5], "hide"), ([2, 0, 5], [4, 5, 3], "hide"), ([1.5, 0, 3.5], [5, 1, 2], "dark")])
-    wings(m, (3.5, 14, -5), 15, 13, 17, 11)
-    for b in ("right_wing", "right_wing_tip", "left_wing", "left_wing_tip"):
-        for c in m.by_name[b].cubes:
-            c.data["fingers"] = 4
-    P = dict(idle_len=5.0, breath=0.02, neck_amp=5, neck_axis=1, neck_lag=0.18, look=10, tilt=6, yawn=-12,
-             tail_amp=5, tail_growth=1.12, tail_lag=0.16, stride=14, bob=0.3, waddle=0, walk_len=1.2,
-             flap_len=0.95, flap_up=55, flap_down=-40, glide_dihedral=6, sit_drop=6,
-             tail_curl=[[0, 25, 0]] * 6,
+    tube(m, names, "body", [8.4, 15, 22, 29, 36, 42, 47], [(5.6, 5.6), (4.8, 4.9), (4, 4.1), (3.2, 3.4), (2.4, 2.6), (1.7, 1.8), (1.1, 1.2)], 12.2)
+    for b, z, hgt in (("tail1", 8.8, 5), ("tail2", 15.4, 4.2), ("tail3", 22.4, 3.4), ("tail4", 29.4, 2.6)):
+        m.cube(b, [-0.35, 14.2 - (z - 8) * 0.04, z], [0.7, hgt, 6.4], "fin", waves=2)
+    m.pair("tail_end", [0.2, 11.7, 41], [9.4, 1, 11], "fin_flat", inflate=-0.3)                              # whale-tail paddle
+    leg(m, "front", (3.4, 10.4, -5.6), (4.6, 6.4, -4), (4.6, 1.7, -5.8), 0, ((2.8, 3.6), (2, 2.4), (1.6, 1.8)), (3.2, 2.6), toe=(1.1, 3), claw=0.9, spread=32)
+    leg(m, "back", (3.2, 10.6, 5.6), (4.6, 6.6, 3), (4.4, 3.6, 7.6), 0, ((3, 4.8), (2.2, 2.8), (1.6, 1.7)), (3.2, 2.6), toe=(1.1, 3), claw=0.9, spread=32)
+    for b, z in (("front_right_foot", -9.8), ("front_left_foot", -9.8), ("back_right_foot", 2.4), ("back_left_foot", 2.4)):
+        s = 1 if "right" in b else -1
+        m.cube(b, [s * 4.6 - 2.5, 0.1, z - 0.6], [5, 0.7, 3.6], "webfoot")
+    w = Wing(m, (3.6, 14.4, -5), (6, 6), (8, -8), [(26, 4), (25.5, 20), (24, 36), (21, 52), (17, 70)], (3.2, 7), bone=1.5, dip=0.07, claw=False, squash=0.34)
+    tack(m, 15.8, 3.7, -1.2, 6.4, 8, seat=(4.4, 5.4), neck=("neck", 12.2, -13.4, 5.2, 5.4), muzzle=("head", 11, -35.6, 3.6, 3.4))
+    P = dict(idle_len=5.0, breath=0.02, neck_amp=4, neck_axis=1, neck_lag=0.18, look=10, tilt=6, yawn=12, blink=5.4, gape=30,
+             tail_amp=5, tail_growth=1.12, tail_lag=0.16, stride=18, lift=28, bob=0.3, waddle=0, walk_len=1.2, neck_fly=[[24, 0, 0], [12, 0, 0], [-8, 0, 0]],
+             flap_len=1.0, flap_up=52, flap_down=-38, glide_dihedral=8, sit_drop=7.6, tail_curl=[[0, 25, 0]] * 6, whip=1.5,
+             sleep_neck=[[30, 40, 0], [16, 40, 0], [-12, 36, 0]], sleep_head=[-22, 10, 4], sleep_tail=[[0, 34, 0]] * 6,
              walk_extra=lambda a, L: {"body": {"rotation": wave(L, 5, 1)}})   # slithers as it walks
 
     class Paint(Base):
-        p = dict(hide=(26, 98, 118), dark=(12, 56, 78), under=(40, 130, 140), belly=(196, 226, 214),
-                 membrane=(34, 132, 150), membrane_edge=(120, 214, 206), wingbone=(14, 64, 84), fin=(40, 150, 160),
+        p = dict(hide=(28, 104, 124), dark=(13, 58, 80), under=(44, 138, 146), belly=(200, 230, 216),
+                 membrane=(34, 132, 150), membrane_edge=(136, 226, 214), wingbone=(16, 70, 90), fin=(40, 150, 160),
                  fin_edge=(150, 235, 220), fin_glow=(100, 255, 230), eye=(255, 214, 90), glow=(90, 255, 225),
                  horn=(200, 230, 220), claw=(30, 60, 70), mouth=(60, 30, 50))
 
+        def style_webfoot(self, c, f, fx, fy, i, j, w, h):
+            return shade(mix(self.p["fin"], self.p["fin_edge"], 1 - fy), self.noise(0.05))
+
         def pattern(self, c, f, fx, fy, i, j, w, h, col):
             # a row of bioluminescent spots along each flank, and darker wave bands above it
-            if f in ("east", "west") and h >= 3 and j == h // 2 and i % 3 == 1:
-                return shade(self.p["glow"], 0.85), self.p["glow"]
-            if f in ("east", "west") and j < h // 2 and (i + j) % 6 == 0:
-                return shade(col, 0.75), None
+            t = self.level(c, f, fx, fy)
+            if f in ("east", "west") and not c.data.get("limb") and c.data.get("yr"):
+                if h >= 2 and 0.42 < t < 0.58 and i == w // 2:
+                    return shade(self.p["glow"], 0.85), self.p["glow"]
+                if t < 0.42 and (i + j) % 5 == 0:
+                    return shade(col, 0.75), None
             return col, None
 
-        def membrane_pattern(self, c, f, fx, fy, i, j, w, h, col):
-            if (i * 7 + j * 13) % 29 == 0 and fy > 0.2:
-                return col, self.p["glow"]
+        def web_pattern(self, c, f, x, z, t, ed, i, j, col):
+            if 1.2 < ed < 2.4 and (i + j) % 3 == 0:
+                return col, self.p["glow"]                                          # lights along the rim, like a jellyfish
             return col
 
-    return m, Paint, P, ["neck", "neck2", "neck3"], names
+    return m, Paint, P, [w], necks, names
 
 
 # ======================================================================== 4. RIMEBACK
 def rimeback():
-    m = Model("rimeback")
-    m.bone("root", None, [0, 0, 0])
-    m.bone("body", "root", [0, 13, 0])
-    m.cube("body", [-4.5, 9, -9], [9, 8, 18], "hide")
-    m.cube("body", [-5, 9, -11], [10, 7, 6], "hide")
-    m.cube("body", [-4, 8.5, -9], [8, 1, 16], "belly")
-    for z, r, hgt in ((-9, 25, 4), (-4, 20, 3), (2, 20, 3), (7, 15, 2)):   # ice mane down the spine
-        m.cube("body", [-0.5, 17, z], [1, hgt, 2], "crystal", pivot=[0, 17, z + 1], rot=[r, 0, 0])
-    for z in (-8, -3):
-        m.pair("body", [2, 16, z], [1, 3, 2], "crystal", pivot=[2.5, 16, z + 1], rot=[15, 0, 30])
-    chain(m, ["neck", "neck2"], "body", [
-        ([0, 15, -10], [([-2.5, 12, -17], [5, 6, 8], "hide"), ([-0.5, 18, -16], [1, 3, 2], "crystal", {"pivot": [0, 18, -15], "rot": [25, 0, 0]}),
-                        ([-0.5, 18, -12], [1, 3, 2], "crystal", {"pivot": [0, 18, -11], "rot": [25, 0, 0]})], [-35, 0, 0]),
-        ([0, 15, -17], [([-2, 12.5, -23], [4, 5, 7], "hide"), ([-0.5, 17.5, -22], [1, 3, 2], "crystal", {"pivot": [0, 17.5, -21], "rot": [25, 0, 0]})], [-10, 0, 0]),
-    ])
-    m.bone("head", "neck2", [0, 15, -23], [40, 0, 0])
-    m.cube("head", [-3, 12, -30], [6, 5, 7], "hide")
-    m.cube("head", [-2, 12, -35], [4, 3, 5], "hide")
-    m.cube("head", [-3.5, 16, -29], [7, 1, 4], "hide")
-    m.pair("head", [3, 13.5, -29], [1, 1, 2], "eye")
-    for o, sz in (([2, 17, -26], [1, 7, 1]), ([2, 19, -29], [1, 1, 3]), ([2, 22, -26], [1, 1, 3]), ([2, 23, -27], [1, 3, 1])):
-        m.pair("head", o, sz, "horn", pivot=[2.5, 17, -25.5], rot=[-30, 0, 22])   # branching antlers
-    m.bone("jaw", "head", [0, 12, -30])
-    m.cube("jaw", [-2, 10.5, -35], [4, 1.5, 6], "belly")
+    m = start("rimeback", 15.5)
+    loft(m, "body", [(-12, 16.2, 6, 7.6), (-8, 15.8, 9.4, 10), (-2, 15.6, 9.2, 9.2), (5, 15.8, 7.8, 8), (10.4, 16.2, 5.6, 6)])
+    for k in range(5):                                                                                        # chest ruff
+        a = (k - 2) * 24
+        m.cube("body", [-2, 10.4, -13.2 + abs(k - 2) * 0.7], [4, 7.4, 3], "fur", pivot=[0, 17.5, -11], rot=[-10, 0, a])
+        m.cube("body", [-1.7, 11.6, -14.8 + abs(k - 2) * 0.7], [3.4, 5.6, 2.4], "fur", pivot=[0, 17.5, -11], rot=[-16, 0, a * 0.8])
+    for z, r, hgt in ((-9, 28, 5.4), (-5.6, 24, 4.4), (-2.4, 24, 3.6), (4.2, 20, 3), (7.4, 18, 2.4)):
+        m.cube("body", [-0.6, 19.6, z], [1.2, hgt, 2], "crystal", pivot=[0, 19.6, z + 1], rot=[r, 0, 0])
+    for z, hgt in ((-9.4, 4.4), (-5.4, 3.4)):
+        m.pair("body", [2, 19, z], [1.1, hgt, 1.6], "crystal", pivot=[2.5, 19, z + 1], rot=[18, 0, -28])
+    necks = ["neck", "neck2", "neck3"]
+    tube(m, necks, "body", [-9.8, -15.6, -21, -25.6], [(6.2, 7.2), (5, 5.8), (4.4, 4.9), (4, 4.4)], 17, [[-46, 0, 0], [-16, 0, 0], [14, 0, 0]])
+    for b, z, hgt in (("neck", -13, 4), ("neck", -15.6, 3.6), ("neck2", -18.4, 3.2), ("neck2", -21, 2.8), ("neck3", -23.8, 2.4)):
+        m.cube(b, [-0.5, 19.2, z], [1, hgt, 1.7], "crystal", pivot=[0, 19.2, z + 1], rot=[26, 0, 0])
+    m.cube("neck", [-2.4, 11.6, -15], [4.8, 3.4, 5], "fur")
+    m.bone("head", "neck3", [0, 17, -25], [48, 0, 0])
+    loft(m, "head", [(-37.4, 15.8, 2.8, 2.2), (-33.4, 16, 3.6, 3), (-30, 16.8, 5.6, 4.6), (-26, 17.2, 5.6, 5), (-24, 17.1, 4, 4)], step=2.6)
+    m.pair("head", [1.3, 18.6, -30.4], [1.9, 0.9, 4], "plate", pivot=[2, 18.6, -29], rot=[-6, 0, -10])
+    eyes(m, "head", 2.8, 17, -30, 1.6, 2.2)
+    m.pair("head", [2.4, 18, -25.6], [0.8, 1.6, 4], "fur", pivot=[2.6, 18.6, -25.6], rot=[14, 34, 0])          # soft ears
+    for o, sz, r, t in (([1.6, 19, -27.2], [1.2, 5.4, 1.2], [-34, 0, 20], (0, 0.35)), ([3.4, 23, -24.6], [1.1, 5.6, 1.1], [-14, 0, 26], (0.35, 0.65)),
+                        ([5.8, 27.8, -23.4], [0.9, 5, 0.9], [18, 0, 8], (0.65, 1)), ([3.2, 22.6, -25.4], [0.8, 4, 0.8], [46, 0, 10], (0.5, 1)),
+                        ([5.4, 27, -23.8], [0.8, 3.6, 0.8], [58, 0, 30], (0.6, 1)), ([5.2, 26.4, -23.6], [0.7, 3.2, 0.7], [-60, 0, 30], (0.6, 1))):
+        m.pair("head", o, sz, "horn", pivot=[o[0] + sz[0] / 2, o[1], o[2] + 0.5], rot=r, t=t)                  # branching antlers
+    m.pair("head", [0.8, 16.4, -37.7], [0.6, 0.6, 0.7], "dark")
+    m.bone("jaw", "head", [0, 15.4, -28])
+    loft(m, "jaw", [(-36.8, 14.5, 2.4, 1), (-32, 14.6, 3.2, 1.4), (-27.4, 15, 4, 1.8)], step=3.2)
+    m.cube("jaw", [-1.2, 10.8, -33.4], [2.4, 3.8, 2.4], "fur")                                             # an old one's beard
+    m.cube("jaw", [-0.9, 11.6, -31], [1.8, 3, 2], "fur")
     names = ["tail1", "tail2", "tail3", "tail4", "tail_end"]
-    chain(m, names, "body", [
-        ([0, 13, 9], [([-3.5, 10, 9], [7, 6, 7], "hide"), ([-0.5, 16, 10], [1, 3, 2], "crystal", {"pivot": [0, 16, 11], "rot": [20, 0, 0]})]),
-        ([0, 13, 16], [([-2.5, 10.5, 16], [5, 5, 7], "hide"), ([-0.5, 15.5, 17], [1, 2, 2], "crystal")]),
-        ([0, 13, 23], [([-2, 11, 23], [4, 4, 7], "hide")]),
-        ([0, 13, 30], [([-1.5, 11.5, 30], [3, 3, 6], "hide")]),
-        ([0, 13, 36], [([-1, 11.5, 36], [2, 2, 5], "crystal"), ([-0.5, 12, 40], [1, 1, 3], "crystal"),
-                       ([1, 12, 36], [2, 1, 3], "crystal", {"pivot": [1, 12, 37], "rot": [0, -35, 0]}),
-                       ([-3, 12, 36], [2, 1, 3], "crystal", {"pivot": [-1, 12, 37], "rot": [0, 35, 0]})]),   # ice-shard tail
-    ])
-    legs(m, [4, 11, -6], [([3, 5, -7.5], [3, 8, 3], "hide"), ([3, 0, -8.5], [3, 5, 3], "hide"), ([3, 0, -10], [3, 1, 2], "claw")],
-            [4, 12, 6], [([3, 6, 4], [4, 9, 5], "hide"), ([3.2, 0, 6], [3, 6, 3], "hide"), ([3, 0, 4.5], [3, 1, 2], "claw")])
-    wings(m, (4.5, 16, -7), 22, 17, 27, 15)                             # the widest wings of any dragon
-    for b in ("right_wing", "right_wing_tip", "left_wing", "left_wing_tip"):
-        for c in m.by_name[b].cubes:
-            c.data["fingers"] = 6
-    P = dict(idle_len=6.5, breath=0.015, neck_amp=1.5, look=6, tilt=4, yawn=-6, tail_amp=2.5, tail_growth=1.2,
-             stride=22, bob=0.4, waddle=1, walk_len=1.4, flap_len=1.15, flap_up=55, flap_down=-45,
-             glide_dihedral=10, glide_tip=6, sit_drop=6, hover_len=0.7,
+    tube(m, names, "body", [9.6, 16, 23, 30, 36, 40], [(5.6, 6), (4.7, 4.9), (3.7, 3.9), (2.9, 3), (2.2, 2.3), (1.6, 1.6)], 16)
+    for b, z, hgt in (("tail1", 11, 2.8), ("tail1", 14, 2.4), ("tail2", 18, 2.2), ("tail3", 25, 1.8)):
+        m.cube(b, [-0.5, 18.4 - (z - 11) * 0.08, z], [1, hgt, 1.6], "crystal", pivot=[0, 18, z + 1], rot=[24, 0, 0])
+    for k, (L, a, wd) in enumerate(((11, 0, 3.4), (12, 16, 3.4), (11, 32, 3.2), (9, 48, 3))):                  # a feather fan for a rudder
+        for s in ((1,) if a == 0 else (1, -1)):
+            m.cube("tail_end", [0, 15.5 + 0.05 * k * s, 37 - wd / 2], [L, 1, wd], "feather", pivot=[0, 16, 37], rot=[0, -90 + a * s, 0], inflate=-0.4,
+                   skip=("north", "south", "east", "west"), i=k)
+    m.cube("tail_end", [-0.6, 16.6, 37], [1.2, 3.6, 1.6], "crystal", pivot=[0, 16.6, 38], rot=[34, 0, 0])
+    leg(m, "front", (4, 14.2, -7), (4.5, 8.6, -5), (4.4, 2, -7), 0, ((3.4, 4.8), (2.4, 2.8), (1.8, 2)), (2.9, 2.8))
+    leg(m, "back", (3.9, 15, 6.6), (4.8, 9.6, 2.6), (4.5, 5.4, 9), 0, ((3.8, 6.6), (2.7, 3.4), (1.7, 1.9)), (2.8, 2.8))
+    for b, x, y, z in (("front_right_shin", 4.4, 2.6, -8.4), ("front_left_shin", -4.4, 2.6, -8.4), ("back_right_shin", 4.6, 5, 6.4), ("back_left_shin", -4.6, 5, 6.4)):
+        m.cube(b, [x - 1.5, y, z], [3, 3.2, 3.2], "fur")                                                      # feathered heels
+    w = Wing(m, (4.1, 19.4, -7.4), (11, 10), (14, -14), [(26, -2), (20, 22), (15, 46)], (3.8, 8), bone=2.0, web=False, claw=False, squash=0.4,
+             drape=0.62, fold=dict(first=6, spread=7),
+             feathers=feather_fan([("f1", 4, (27, 27), (2, 22), 5, 0), ("f2", 3, (25, 23), (30, 46), 5, 0), ("f3", 3, (21, 19), (54, 68), 5, 0),
+                                   ("fore", 6, (18, 16), (74, 86), 4.4, 0), ("arm", 4, (15, 13), (88, 96), 4.6, 0),
+                                   ("f1", 3, (13, 13), (8, 30), 4, 1), ("fore", 5, (9, 8), (72, 84), 4.4, 1), ("arm", 4, (8, 7), (84, 92), 4.4, 1)]))
+    tack(m, 20, 4.6, -1, 7, 11, neck=("neck2", 17, -20, 5, 5.4), muzzle=("head", 15.6, -34.4, 4.2, 4))
+    P = dict(idle_len=6.5, breath=0.015, neck_amp=1.5, look=6, tilt=4, yawn=6, tail_amp=2.5, tail_growth=1.2, blink=7.0, gape=28,
+             stride=22, bob=0.4, waddle=1, walk_len=1.4, flap_len=1.2, flap_up=52, flap_down=-40, whip=1.3,
+             glide_dihedral=8, glide_tip=11, glide_bend=-3, sit_drop=10.4, hover_len=0.75, neck_fly=[[34, 0, 0], [10, 0, 0], [-6, 0, 0]],
+             sleep_neck=[[40, 36, 0], [16, 38, 0], [-12, 36, 0]], sleep_head=[-34, 8, 4], neck_sit=[[6, 0, 0], [4, 0, 0], [0, 0, 0]],
              idle_extra=lambda a, L: {
                  # lifts its head and surveys the horizon, slowly
                  "neck2": {"rotation": kf((0, [0, 0, 0]), (L * 0.3, [-6, 0, 0]), (L * 0.7, [-6, 0, 0]), (L, [0, 0, 0]))}})
 
     class Paint(Base):
-        p = dict(hide=(200, 218, 232), dark=(130, 160, 190), under=(176, 200, 222), belly=(238, 243, 250),
-                 membrane=(214, 230, 244), membrane_edge=(252, 254, 255), wingbone=(150, 178, 204),
-                 horn=(232, 226, 208), horn_tip=(160, 214, 250), crystal=(170, 226, 255), crystal_glow=(150, 225, 255),
-                 eye=(130, 235, 255), pupil=False, claw=(90, 110, 140), glow=(150, 225, 255), mouth=(110, 70, 100))
+        p = dict(hide=(204, 220, 234), dark=(136, 164, 194), under=(182, 204, 226), belly=(240, 245, 251),
+                 membrane=(206, 224, 240), membrane_edge=(250, 253, 255), wingbone=(140, 168, 196), feather_tip=(120, 156, 196),
+                 horn=(214, 200, 172), horn_tip=(170, 222, 252), crystal=(170, 226, 255), crystal_glow=(150, 225, 255),
+                 fur=(248, 250, 254), fur_tip=(196, 214, 232), plate=(150, 178, 206),
+                 eye=(110, 215, 255), claw=(90, 110, 140), glow=(150, 225, 255), mouth=(110, 70, 100))
 
         def hide_color(self, c, f, fx, fy, i, j):
-            col = super().hide_color(c, f, fx, fy, i, j)            # pale hide: soften the scale pattern
-            return mix(col, self.p["hide"] if f != "down" else self.p["belly"], 0.55)
+            col = super().hide_color(c, f, fx, fy, i, j)                              # pale hide: soften the scale pattern
+            return mix(col, self.p["hide"] if f != "down" else self.p["belly"], 0.45)
 
         def pattern(self, c, f, fx, fy, i, j, w, h, col):
             if f != "down" and self.rng.random() < 0.03:
-                return (246, 250, 255), None                        # frost sparkle
+                return mix(col, (255, 255, 255), 0.7), None                           # frost sparkle
             return col, None
 
-        def membrane_edge(self, c, fx):
-            # a feathered trailing edge: each feather tip is its own little point
-            base = super().membrane_edge(c, fx)
-            return base - 0.12 * abs(math.sin(math.pi * fx * 14))
-
-        def membrane_pattern(self, c, f, fx, fy, i, j, w, h, col):
-            if fy > 0.55 and i % 3 == 0:
-                col = shade(col, 0.9)                               # feather vanes
-            if self.rng.random() < 0.015:
+        def feather_pattern(self, c, f, ax, fy, i, j, w, h, col):
+            if self.rng.random() < 0.01:
                 return col, self.p["crystal_glow"]
             return col
 
-    return m, Paint, P, ["neck", "neck2"], names
+    return m, Paint, P, [w], necks, names
 
 
 # ======================================================================== 5. TWINSTORM
 def twinstorm():
-    m = Model("twinstorm")
-    m.bone("root", None, [0, 0, 0])
-    m.bone("body", "root", [0, 12, 0])
-    m.cube("body", [-4, 8, -8], [8, 7, 16], "hide")
-    m.cube("body", [-4.5, 8.5, -10], [9, 6, 4], "hide")
-    m.cube("body", [-3.5, 7.5, -7], [7, 1, 14], "belly")
-    for k, z in enumerate((-7, -3, 1, 5)):
-        m.cube("body", [-0.5, 15, z], [1, 3, 2], "spine", pivot=[0, 15, z + 1], rot=[25 if k % 2 else -15, 0, 0])
-    m.bone("neck", "body", [2, 13, -9], [-20, -32, 0])
-    m.cube("neck", [0, 10.5, -17], [4, 4, 8], "hide")
-    m.cube("neck", [1.5, 14.5, -15], [1, 2, 2], "spine")
-    m.bone("head", "neck", [2, 13, -16], [20, 0, 0])
-    m.cube("head", [-0.5, 10.5, -22], [5, 5, 6], "hide")
-    m.cube("head", [0.5, 10.5, -26], [3, 3, 4], "hide")
-    m.cube("head", [1.5, 15, -21], [1, 3, 2], "spine", pivot=[2, 15, -20], rot=[-20, 0, 0])
-    m.cube("head", [1.5, 15, -19], [1, 2, 2], "spine", pivot=[2, 15, -18], rot=[20, 0, 0])
-    m.cube("head", [3.5, 14, -18], [1, 1, 5], "horn")
-    m.cube("head", [-0.5, 14, -18], [1, 1, 5], "horn")
-    m.cube("head", [4.5, 12.5, -21], [1, 1, 2], "eye")
-    m.cube("head", [-1.5, 12.5, -21], [1, 1, 2], "eye")
-    m.bone("jaw", "head", [2, 10.5, -22])
-    m.cube("jaw", [0.5, 9, -26], [3, 1.5, 5], "belly")
-    m.cube("jaw", [0.5, 10.5, -26], [1, 1, 1], "tooth")
-    m.mirror_bone("neck", "neck2", "body")
-    m.mirror_bone("head", "head2", "neck2")
-    m.mirror_bone("jaw", "jaw2", "head2")
+    m = start("twinstorm", 12)
+    loft(m, "body", [(-10.4, 12.8, 9, 6.6), (-6, 12.2, 10, 8.4), (0, 12, 8.6, 7.8), (8, 12.4, 5.8, 5.8)])
+    for k, z in enumerate((-8, -4.8, -1.6, 1.6, 4.8)):
+        m.cube("body", [-0.5, 15.4 - 0.2 * k, z], [1, 3.8 - 0.3 * k, 1.8], "spine", pivot=[0, 15.4, z + 1], rot=[30 if k % 2 else -12, 0, 0])
+        if k < 3:
+            m.pair("body", [2.6, 14.6, z + 0.6], [0.8, 2.6, 1.4], "spine", pivot=[3, 14.6, z + 1], rot=[24, 0, -34])
+    m.bone("neck", "body", [2.4, 13.4, -8.6], [-24, -26, 0])
+    loft(m, "neck", [(-19.4, 13.4, 3.8, 4.2), (-14, 13.4, 4.4, 4.8), (-7.6, 13.4, 5.2, 5.6)], cx=2.4)
+    for z in (-18, -15, -12):
+        m.cube("neck", [1.9, 15.4, z], [1, 2.4, 1.5], "spine", pivot=[2.4, 15.4, z + 1], rot=[26, 0, 0])
+    m.bone("head", "neck", [2.4, 13.4, -18.8], [28, 6, 0])
+    loft(m, "head", [(-30, 12.2, 2.8, 2.2), (-26.4, 12.5, 3.8, 3.2), (-23.4, 13.4, 5.6, 5), (-18.6, 13.6, 5.2, 5)], step=2.6, cx=2.4)
+    m.cube("head", [1.9, 15.6, -24], [1, 3.6, 1.6], "spine", pivot=[2.4, 15.6, -23], rot=[-22, 0, 0])
+    m.cube("head", [1.9, 15.6, -21.8], [1, 4.4, 1.6], "spine", pivot=[2.4, 15.6, -21], rot=[14, 0, 0])
+    m.cube("head", [1.9, 15.4, -19.6], [1, 3, 1.6], "spine", pivot=[2.4, 15.4, -19], rot=[38, 0, 0])
+    for x, s in ((4.4, 1), (0.4, -1)):
+        m.cube("head", [x - 0.6, 14.6, -21], [1.2, 1.2, 4], "horn", pivot=[x, 15, -21], rot=[22, 18 * s, 0], along="z", t=(0, 0.5))
+        m.cube("head", [x - 0.4 + 1.2 * s, 16.2, -17.6], [0.9, 0.9, 4], "horn", pivot=[x + 1.2 * s, 16.6, -17.6], rot=[46, 6 * s, 0], along="z", t=(0.5, 1))
+        m.cube("head", [x + (0.55 if s > 0 else -1.35), 13.4, -23], [0.8, 1.6, 2.3], "eye")
+    m.bone("lids", "head", [2.4, 15.3, -23])
+    for x in (4.95 - 0.1, -0.95 - 0.1):
+        m.cube("lids", [x, 13.2, -23.2], [1.0, 2.1, 2.7], "lid")
+    m.bone("jaw", "head", [2.4, 11.6, -21])
+    loft(m, "jaw", [(-29.4, 10.7, 2.4, 1), (-25, 10.8, 3.4, 1.4), (-20.6, 11.2, 4, 1.8)], step=3, cx=2.4)
+    for x in (1.2, 3):
+        m.cube("head", [x, 10.4, -29.6], [0.6, 1.1, 0.6], "tooth")
+        m.cube("jaw", [x + 0.1, 11.2, -27.6], [0.6, 1.1, 0.6], "tooth")
+    for a, b, par in (("neck", "neck2", "body"), ("head", "head2", "neck2"), ("lids", "lids2", "head2"), ("jaw", "jaw2", "head2")):
+        m.mirror_bone(a, b, par)
     for c in m.by_name["head2"].cubes:
         c.data["alt"] = True
-    names = ["tail1", "tail2", "tail3", "tail_end"]
-    chain(m, names, "body", [
-        ([0, 12, 8], [([-3, 8.5, 8], [6, 5, 7], "hide"), ([-0.5, 13.5, 9], [1, 2, 2], "spine")]),
-        ([0, 12, 15], [([-2, 9, 15], [4, 4, 7], "hide")]),
-        ([0, 12, 22], [([-1.5, 9.5, 22], [3, 3, 7], "hide")]),
-        ([0, 12, 29], [([-0.5, 9.5, 29], [1, 4, 3], "crystal", {"pivot": [0, 11, 29], "rot": [35, 0, 0]}),
-                       ([-0.5, 10, 31], [1, 4, 3], "crystal", {"pivot": [0, 12, 32], "rot": [-35, 0, 0]}),
-                       ([-0.5, 10, 34], [1, 3, 4], "crystal", {"pivot": [0, 11.5, 34], "rot": [35, 0, 0]})]),   # a lightning-bolt tail
-    ])
-    legs(m, [3.5, 10, -5], [([2.5, 4, -6.5], [3, 7, 3], "hide"), ([2.5, 0, -7.5], [3, 4, 3], "hide"), ([2.5, 0, -9], [3, 1, 2], "claw")],
-            [3.5, 11, 5], [([2.5, 5, 3], [4, 8, 5], "hide"), ([2.8, 1, 5], [3, 4, 3], "hide"), ([2.5, 0, 3], [3, 1, 3], "claw")])
-    wings(m, (4, 15, -6), 16, 14, 19, 12)
-    for b in ("right_wing", "right_wing_tip", "left_wing", "left_wing_tip"):
-        for c in m.by_name[b].cubes:
-            c.data["fingers"] = 5
+    names = ["tail1", "tail2", "tail3", "tail4", "tail_end"]
+    tube(m, names, "body", [7.4, 13.4, 19.4, 25.4, 30.4, 33], [(5.8, 5.8), (4.6, 4.7), (3.5, 3.7), (2.6, 2.8), (2, 2.1), (1.6, 1.6)], 12.2)
+    for b, z in (("tail1", 8.6), ("tail1", 11.4), ("tail2", 15), ("tail3", 21)):
+        m.cube(b, [-0.5, 14.2 - (z - 8) * 0.08, z], [1, 2.6 - (z - 8) * 0.08, 1.6], "spine", pivot=[0, 14, z + 1], rot=[28, 0, 0])
+    for o, sz, r in (([-0.6, 9.8, 31], [1.2, 6, 3], [38, 0, 0]), ([-0.6, 10.4, 34], [1.2, 5.4, 2.8], [-40, 0, 0]), ([-0.5, 10.4, 37], [1, 5, 2.4], [38, 0, 0]),
+                     ([-0.4, 11.4, 40], [0.8, 3.4, 1.8], [-34, 0, 0])):
+        m.cube("tail_end", o, sz, "crystal", pivot=[0, o[1] + sz[1] / 2, o[2] + 1], rot=r)                        # a lightning-bolt tail
+    leg(m, "front", (4.2, 11.2, -6), (4.6, 6.8, -4), (4.5, 1.7, -6), 0, ((3, 4.2), (2.2, 2.6), (1.7, 1.9)), (2.7, 2.6), claw=2)
+    leg(m, "back", (3.8, 11.6, 5), (4.9, 7.2, 1.8), (4.6, 4.2, 7.4), 0, ((4, 6.8), (2.9, 3.6), (1.8, 2)), (2.9, 2.9), claw=2)
+    w = Wing(m, (4, 15.6, -6), (8.5, 16), (11, -22), [(24, -4), (25, 20), (20, 46), (15, 72)], (3.5, 7.2), dip=0.27)
+    tack(m, 16, 4.6, -0.6, 6.4, 8, neck=("tail1", 12.2, 9, 5.6, 5.6), muzzle=None)
+    for b, x in (("head", 2.4), ("head2", -2.4)):
+        m.cube(b, [x - 2.3, 9.6, -27.4], [4.6, 5, 1.1], "rope")
 
     def bicker(a, L):
         # the heads never agree: one looks around while the other dozes, then they snap at each other
         return {
-            "head": {"rotation": kf((0, [0, 10, 0]), (L * 0.2, [-6, 25, 8]), (L * 0.45, [0, 5, 0]), (L * 0.55, [4, -25, 0]),
-                                    (L * 0.62, [4, -12, 0]), (L, [0, 10, 0]))},
-            "head2": {"rotation": kf((0, [6, 0, 0]), (L * 0.3, [10, -6, -10]), (L * 0.5, [6, 0, 0]), (L * 0.55, [2, 28, 0]),
-                                     (L * 0.65, [4, 14, 0]), (L * 0.8, [-8, -18, 6]), (L, [6, 0, 0]))},
-            "jaw": {"rotation": kf((0, [0, 0, 0]), (L * 0.52, [0, 0, 0]), (L * 0.56, [-30, 0, 0]), (L * 0.6, [0, 0, 0]), (L, [0, 0, 0]))},
-            "jaw2": {"rotation": kf((0, [0, 0, 0]), (L * 0.54, [0, 0, 0]), (L * 0.58, [-28, 0, 0]), (L * 0.63, [0, 0, 0]),
-                                    (L * 0.85, [0, 0, 0]), (L * 0.9, [-12, 0, 0]), (L, [0, 0, 0]))},
+            "head": {"rotation": kf((0, [0, 10, 0]), (L * 0.2, [-6, 25, 8]), (L * 0.45, [0, 5, 0]), (L * 0.55, [4, -25, 0]), (L * 0.62, [4, -12, 0]), (L, [0, 10, 0]))},
+            "head2": {"rotation": kf((0, [6, 0, 0]), (L * 0.3, [10, -6, -10]), (L * 0.5, [6, 0, 0]), (L * 0.55, [2, 28, 0]), (L * 0.65, [4, 14, 0]), (L * 0.8, [-8, -18, 6]), (L, [6, 0, 0]))},
+            "jaw": {"rotation": kf((0, [0, 0, 0]), (L * 0.52, [0, 0, 0]), (L * 0.56, [30, 0, 0]), (L * 0.6, [0, 0, 0]), (L, [0, 0, 0]))},
+            "jaw2": {"rotation": kf((0, [0, 0, 0]), (L * 0.54, [0, 0, 0]), (L * 0.58, [28, 0, 0]), (L * 0.63, [0, 0, 0]), (L * 0.85, [0, 0, 0]), (L * 0.9, [12, 0, 0]), (L, [0, 0, 0]))},
             "body": {"rotation": kf((0, [0, 0, 0]), (L * 0.55, [0, 0, 0]), (L * 0.58, [0, 0, 3]), (L * 0.62, [0, 0, -2]), (L * 0.7, [0, 0, 0]), (L, [0, 0, 0]))}}
 
-    P = dict(idle_len=3.2, breath=0.025, neck_amp=4, neck_lag=0.37, look=0, yawn=0, tail_amp=6, tail_growth=1.3,
-             stride=26, bob=0.6, waddle=3, walk_len=0.9, flap_len=0.6, flap_up=60, flap_down=-45, glide_dihedral=5,
+    P = dict(idle_len=3.2, breath=0.025, neck_amp=4, neck_lag=0.37, look=0, yawn=0, tail_amp=6, tail_growth=1.25, two_heads=True, blink=3.4, gape=40,
+             stride=26, bob=0.6, waddle=3, walk_len=0.9, flap_len=0.6, flap_up=60, flap_down=-42, glide_dihedral=6, sit_drop=7.4,
+             neck_fly=[[14, 8, 0], [14, -8, 0]], sleep_neck=[[34, 16, 0], [38, 26, 0]], sleep_head=[-10, 6, 0], tail_curl=[[0, 22, 0]] * 5,
              idle_extra=bicker,
-             fly_extra=lambda a, L: {"head2": {"rotation": wave(L * 3, 10, 1)}, "head": {"rotation": wave(L * 3, -8, 1, phase=0.3)}})
+             fly_extra=lambda a, L: {"head2": {"rotation": wave(L, 6, 1)}, "head": {"rotation": wave(L, -5, 1, phase=0.3)}})
 
     class Paint(Base):
-        p = dict(hide=(78, 70, 104), dark=(38, 34, 58), under=(100, 92, 130), belly=(168, 158, 190),
-                 membrane=(70, 62, 100), membrane_edge=(130, 120, 180), wingbone=(36, 32, 54),
+        p = dict(hide=(82, 74, 110), dark=(40, 36, 62), under=(104, 96, 136), belly=(172, 162, 194),
+                 membrane=(68, 60, 98), membrane_edge=(140, 126, 190), wingbone=(38, 34, 56),
                  spine=(220, 200, 100), spine_tip=(255, 250, 200), spine_glow=(255, 230, 90),
                  horn=(60, 56, 80), horn_tip=(230, 220, 120), crystal=(255, 240, 120), crystal_glow=(255, 235, 90),
                  eye=(255, 230, 80), eye2=(120, 230, 255), glow=(255, 235, 90), claw=(200, 190, 120), mouth=(90, 40, 70))
 
         def style_eye(self, c, f, fx, fy, i, j, w, h):
+            saved = self.p
             if c.data.get("alt"):
-                saved = self.p["eye"]
                 self.p = dict(self.p, eye=self.p["eye2"])
-                out = super().style_eye(c, f, fx, fy, i, j, w, h)
-                self.p = dict(self.p, eye=saved)
-                return out
-            return super().style_eye(c, f, fx, fy, i, j, w, h)
+            out = super().style_eye(c, f, fx, fy, i, j, w, h)
+            self.p = saved
+            return out
 
         def pattern(self, c, f, fx, fy, i, j, w, h, col):
-            # zig-zag lightning seams along the flanks
-            if f in ("east", "west") and w >= 6 and h >= 4:
-                zig = 0.5 + 0.28 * (abs(((fx * 3) % 1.0) * 2 - 1) * 2 - 1)
-                if abs(fy - zig) < 0.6 / h:
+            # one jagged seam of lightning runs the length of each flank, across every slice
+            if f in ("east", "west") and c.data.get("yr") and not c.data.get("limb"):
+                x, y, z = cube_pos(c, f, fx, fy)
+                t = self.level(c, f, fx, fy)
+                zig = 0.46 + 0.2 * (abs(((z * 0.16) % 1.0) * 2 - 1) * 2 - 1)
+                if abs(t - zig) < 0.09:
                     return shade(self.p["glow"], 0.85), self.p["glow"]
             return col, None
 
-        def membrane_pattern(self, c, f, fx, fy, i, j, w, h, col):
+        def web_pattern(self, c, f, x, z, t, ed, i, j, col):
             # tattered: torn holes and a ragged trailing edge
-            n = (i * 73856093 ^ j * 19349663) % 97
-            if fy > 0.35 and n < 4:
-                return (0, 0, 0, 0)
-            if fy > self.membrane_edge(c, fx) - 0.1 and n % 3 == 0:
-                return (0, 0, 0, 0)
+            n = (i // 2 * 73856093 ^ j // 2 * 19349663) % 97
+            if (t > 0.45 and n < 4) or (ed < 2.2 and n % 3 == 0):
+                return None
             return col
 
-    return m, Paint, P, ["neck", "neck2"], names
+    return m, Paint, P, [w], ["neck", "neck2"], names
 
 
 # ======================================================================== 6. THORNQUILL
 def thornquill():
-    m = Model("thornquill")
-    m.bone("root", None, [0, 0, 0])
-    m.bone("body", "root", [0, 10, 0])
-    m.cube("body", [-4.5, 6, -6], [9, 8, 12], "hide")
-    m.cube("body", [-5, 7, -4], [10, 6, 8], "hide")                     # round and stocky
-    m.cube("body", [-4, 5.5, -5], [8, 1, 10], "belly")
-    rng = __import__("random").Random(7)
-    for z in (-5, -2, 1, 4):
-        for x in (-3.5, -1.5, 0.5, 2.5):
-            ln = rng.choice((5, 6, 7))
-            splay = (x + 0.5) * 9
-            m.cube("body", [x, 13, z], [1, 1, ln], "quill", pivot=[x + 0.5, 13.5, z], rot=[38 + rng.uniform(-6, 6), 0, splay])
-    for z in (-3, 1):
-        m.pair("body", [4.5, 11, z], [1, 1, 5], "quill", pivot=[5, 11.5, z], rot=[30, 0, 50])
-    chain(m, ["neck"], "body", [([0, 11, -6], [([-2.5, 8.5, -9], [5, 5, 4], "hide")])])
-    m.bone("head", "neck", [0, 11, -8])
-    m.cube("head", [-4.5, 8, -16], [9, 8, 8], "hide")                   # a big head, for a little dragon
-    m.cube("head", [-3, 8, -19], [6, 4, 3], "hide")
-    m.cube("head", [-1, 11, -19.5], [2, 1, 1], "dark")
-    m.pair("head", [4.5, 11, -15], [1, 3, 3], "eye")                    # big round eyes
-    m.pair("head", [2.5, 16, -12], [2, 2, 2], "horn", pivot=[3.5, 16, -11], rot=[-20, 0, 15])
-    m.cube("head", [-0.5, 15.5, -13], [1, 1, 5], "quill", pivot=[0, 16, -13], rot=[35, 0, 0])
-    m.pair("head", [1.5, 15.5, -12], [1, 1, 4], "quill", pivot=[2, 16, -12], rot=[35, 0, 20])
-    m.bone("jaw", "head", [0, 8.5, -15])
-    m.cube("jaw", [-2.5, 7, -19], [5, 1.5, 5], "belly")
-    m.pair("jaw", [1.5, 8.5, -19], [1, 1, 1], "tooth")                  # two tiny fangs
+    m = start("thornquill", 10)
+    loft(m, "body", [(-7.8, 10.4, 7, 7), (-4.6, 9.9, 10.6, 9.6), (1.6, 9.9, 11.4, 10.2), (6.4, 10, 8, 8)], cut=0.28)
+    rng = random.Random(7)
+    for r, z in enumerate((-6, -3.8, -1.6, 0.6, 2.8, 5)):
+        n = 6 if r % 2 else 5
+        for k in range(n):
+            a = (k - (n - 1) / 2) * (27 if n == 6 else 30)
+            ln = rng.choice((5, 6, 7)) + (1.4 if abs(a) < 30 else 0)
+            x, y = 5.0 * math.sin(math.radians(a)), 10 + 4.7 * math.cos(math.radians(a))
+            m.cube("body", [x - 0.5, y - 0.5, z], [0.9, 0.9, ln], "quill", pivot=[x, y, z], rot=[34 + rng.uniform(-7, 7), 0, a * 0.95])
+    tube(m, ["neck"], "body", [-6.8, -9.8], [(6.4, 6.6), (6, 6.4)], 11)
+    m.bone("head", "neck", [0, 11.2, -9.2])
+    loft(m, "head", [(-21.6, 10, 3.6, 3), (-19.4, 10.4, 5.6, 4.6), (-17.6, 11.8, 9.6, 8), (-12, 12.2, 10.2, 9.2), (-8.8, 11.8, 6.6, 7)], step=2.6, cut=0.28)
+    m.cube("head", [-1.1, 11.4, -22.1], [2.2, 1.2, 1], "dark")                                              # button nose
+    eyes(m, "head", 5.0, 11.6, -17, 3.2, 3.6)
+    m.pair("head", [2.6, 15.8, -13.4], [2.4, 3.4, 1.4], "ear", pivot=[3.6, 15.8, -12.8], rot=[-14, 0, -24])
+    for x, L, r in ((-0.45, 6, 36), (1.4, 5.4, 34), (-2.3, 5.4, 34)):
+        m.cube("head", [x, 16.2, -14.6], [0.9, 0.9, L], "quill", pivot=[x + 0.45, 16.6, -14.6], rot=[r, 0, x * 8])
+        m.cube("head", [x, 16, -11.6], [0.9, 0.9, L], "quill", pivot=[x + 0.45, 16.4, -11.6], rot=[r - 6, 0, x * 9])
+    m.bone("jaw", "head", [0, 9, -16.4])
+    loft(m, "jaw", [(-20.8, 8.4, 3.4, 1.3), (-15.8, 8.6, 5.6, 1.8)], step=2.6)
+    m.cube("jaw", [-1.1, 9, -20], [2.2, 0.5, 4], "tongue")
+    m.pair("head", [1.2, 7.9, -20.6], [0.7, 1.1, 0.7], "tooth")                                            # two tiny fangs
     names = ["tail1", "tail2", "tail_end"]
-    chain(m, names, "body", [
-        ([0, 10, 6], [([-2.5, 7, 6], [5, 5, 5], "hide"), ([-0.5, 12, 6], [1, 1, 4], "quill", {"pivot": [0, 12.5, 6], "rot": [30, 0, 0]})]),
-        ([0, 10, 11], [([-1.5, 7.5, 11], [3, 4, 5], "hide")]),
-        ([0, 10, 16], [([-2.5, 7, 16], [5, 5, 5], "plate")] +
-         [([-0.5, 9, 18.5], [1, 1, 6], "quill", {"pivot": [0, 9.5, 18.5], "rot": r})
-          for r in ([0, 0, 0], [45, 0, 0], [-45, 0, 0], [0, 60, 0], [0, -60, 0], [40, 50, 0], [40, -50, 0], [-40, 55, 0], [-40, -55, 0])]),
-    ])                                                                  # the quill-mace
-    legs(m, [3.5, 8, -3.5], [([2.5, 3, -5], [3, 6, 3], "hide"), ([2.5, 0, -5.5], [3, 3, 3], "hide"), ([2.5, 0, -6.5], [3, 1, 1], "claw")],
-            [3.5, 8, 3.5], [([2.5, 3, 2], [3, 6, 4], "hide"), ([2.5, 0, 2.5], [3, 3, 3], "hide"), ([2.5, 0, 1.5], [3, 1, 1], "claw")])
-    wings(m, (4.5, 13, -3), 8, 7, 9, 6)
-    P = dict(idle_len=1.8, breath=0.05, neck_amp=4, look=18, tilt=20, yawn=-20, tail_amp=12, tail_growth=1.3,
-             stride=32, bob=1.6, waddle=4, walk_len=0.55, flap_len=0.28, flap_up=70, flap_down=-50, glide_dihedral=8,
-             sit_drop=4, fold_squash=0.75, hover_len=0.3,
+    tube(m, names, "body", [5.6, 10, 14.6, 17], [(6, 6), (4.4, 4.6), (3.2, 3.4), (3, 3)], 10)
+    m.cube("tail1", [-0.45, 12.4, 6.6], [0.9, 0.9, 5], "quill", pivot=[0, 12.8, 6.6], rot=[32, 0, 0])
+    m.pair("tail1", [1.2, 12, 6.8], [0.9, 0.9, 4.4], "quill", pivot=[1.6, 12.4, 6.8], rot=[30, 0, -30])
+    m.cube("tail2", [-0.45, 11.6, 11], [0.9, 0.9, 4.4], "quill", pivot=[0, 12, 11], rot=[32, 0, 0])
+    m.cube("tail_end", [-2.6, 7.4, 15.4], [5.2, 5.2, 5.2], "plate")
+    for r in ([0, 0, 0], [42, 0, 0], [-42, 0, 0], [0, 52, 0], [0, -52, 0], [38, 46, 0], [38, -46, 0], [-38, 46, 0], [-38, -46, 0], [84, 0, 0], [-84, 0, 0], [0, 88, 0], [0, -88, 0]):
+        m.cube("tail_end", [-0.45, 9.55, 19], [0.9, 0.9, 5.6], "quill", pivot=[0, 10, 18], rot=r)                # the quill-mace
+    leg(m, "front", (4, 8.2, -4), (4.6, 5, -2.8), (4.5, 1.6, -4), 0, ((3, 3.8), (2.6, 2.8), (2.4, 2.4)), (3, 2.6), toe=(1.1, 1.2), claw=1)
+    leg(m, "back", (4, 8.2, 3.6), (4.8, 5, 1.8), (4.6, 1.8, 3.8), 0, ((3.6, 5), (2.8, 3.2), (2.4, 2.4)), (3.2, 3), toe=(1.1, 1.2), claw=1)
+    w = Wing(m, (4.6, 13.6, -3.4), (4, 8), (5, -14), [(12, 2), (12, 34), (9, 70)], (4.2, 4.6), bone=1.3, dip=0.12, claw=False, squash=0.5)
+    tack(m, 15.2, 5.6, -0.4, 6, 4.8, seat=(4.6, 5), neck=("neck", 11, -9, 6.4, 6.8), muzzle=("head", 9.6, -20.4, 5.6, 5))
+    P = dict(idle_len=1.8, breath=0.05, neck_amp=4, look=18, tilt=20, yawn=20, tail_amp=12, tail_growth=1.3, blink=2.9, gape=36,
+             stride=30, bob=1.3, waddle=4, walk_len=0.55, run_len=0.38, flap_len=0.28, flap_up=66, flap_down=-46, glide_dihedral=10,
+             sit_drop=4.4, hover_len=0.3, whip=0.6, lie_front=(-66, -10, 76), lie_back=(-60, 70, -12), reach=16,
+             sleep_neck=[[16, 20, 0]], sleep_head=[12, 16, 10], roar_len=1.4,
              idle_extra=lambda a, L: {
                  # can't keep still: little hops and a wagging tail
-                 "body": {"position": kf((0, [0, 0, 0]), (L * 0.2, [0, 1.4, 0]), (L * 0.4, [0, 0, 0]), (L * 0.55, [0, 0.7, 0]),
-                                         (L * 0.7, [0, 0, 0]), (L, [0, 0, 0]))}})
+                 "body": {"position": kf((0, [0, 0, 0]), (L * 0.2, [0, 1.2, 0]), (L * 0.4, [0, 0, 0]), (L * 0.55, [0, 0.6, 0]), (L * 0.7, [0, 0, 0]), (L, [0, 0, 0]))}})
 
     class Paint(Base):
-        p = dict(hide=(98, 150, 64), dark=(56, 90, 38), under=(120, 170, 80), belly=(226, 206, 150),
-                 plate=(86, 120, 56), membrane=(130, 170, 80), membrane_edge=(200, 220, 120), wingbone=(60, 90, 40),
+        p = dict(hide=(104, 158, 68), dark=(60, 98, 42), under=(128, 178, 84), belly=(232, 212, 156),
+                 plate=(86, 120, 56), membrane=(130, 170, 80), membrane_edge=(210, 228, 128), wingbone=(60, 90, 40),
                  horn=(230, 214, 170), horn_tip=(120, 80, 50), claw=(80, 60, 40), eye=(255, 190, 60),
-                 quill=(236, 224, 190), quill_band=(60, 50, 40), quill_tip=(170, 60, 50), glow=(255, 200, 80),
-                 mouth=(160, 60, 70))
+                 quill=(240, 228, 196), quill_band=(70, 56, 44), quill_tip=(180, 64, 52), glow=(255, 200, 80), mouth=(190, 80, 90))
 
         def style_eye(self, c, f, fx, fy, i, j, w, h):
             # big, round, shiny: an amber ring, a huge dark pupil and a sparkle
             if f not in ("east", "west"):
                 return shade(self.p["dark"], 0.8)
-            if i == 0 and j == 0 or (i == w - 1 and j == 0):
+            if (i in (0, w - 1)) and j in (0, h - 1):
                 return shade(self.p["hide"], 0.9)
-            if (i, j) == (w // 2, 0):
+            if (i, j) == (1, 0) or (i, j) == (1, 1) and h > 3:
                 return (255, 255, 255), (255, 255, 255)
             if j == h - 1 or i in (0, w - 1):
                 return self.p["eye"], self.p["eye"]
             return (22, 18, 16)
 
+        def style_ear(self, c, f, fx, fy, i, j, w, h):
+            if f == "north" and 0 < i < w - 1 and j > 0:
+                return shade(mix(self.p["mouth"], self.p["belly"], 0.6), self.noise(0.04))
+            return shade(self.p["hide"], 0.9 * self.noise(0.05))
+
         def pattern(self, c, f, fx, fy, i, j, w, h, col):
-            if f != "down" and self.rng.random() < 0.06:
-                return mix(col, self.p["belly"], 0.5), None          # freckles
+            if f != "down" and self.rng.random() < 0.05:
+                return mix(col, self.p["belly"], 0.5), None                          # freckles
             return col, None
 
-    return m, Paint, P, ["neck"], names
+    return m, Paint, P, [w], ["neck"], names
 
 
-SPECIES = [nightglide, cinderhorn, tidewyrm, rimeback, twinstorm, thornquill]
+# ======================================================================== 7. DUNESKATE
+def duneskate():
+    m = start("duneskate", 7)
+    loft(m, "body", [(-13, 6.9, 9, 3.6), (-9.5, 7, 15, 5.2), (-3, 7.2, 18, 6.6), (4, 7, 14, 5.6), (10, 6.9, 7, 4)], cut=0.34, step=2.8)
+    for k, z in enumerate((-10, -6.6, -3.2, 0.2, 3.6, 7)):                                                    # a keel of wind-worn plates
+        wd = (3, 4, 4.4, 4, 3.2, 2.4)[k]
+        m.cube("body", [-wd / 2, 9.4 - abs(k - 2) * 0.35, z], [wd, 1.6, 4], "plate", pivot=[0, 9.4, z], rot=[-9, 0, 0])
+    m.pair("body", [4.4, 9.2, -7], [2.6, 0.9, 8], "plate", pivot=[5, 9.4, -4], rot=[0, -10, -10])
+    tube(m, ["neck"], "body", [-11.5, -14.5], [(10, 4.2), (10.6, 4)], 7)
+    m.bone("head", "neck", [0, 7, -14])
+    loft(m, "head", [(-21, 6.9, 7, 2.2), (-18.6, 7, 10.4, 3.2), (-15.6, 7.1, 11.6, 4), (-13, 7.1, 9.6, 4)], step=2, cut=0.3)
+    for o, sz, r in (([3.6, 5.8, -23.4], [2.2, 2.4, 5.6], [0, 10, 0]), ([3.8, 5.4, -26.4], [1.8, 1.9, 4], [22, 18, 0])):
+        m.pair("head", o, sz, "horn_fin", pivot=[o[0] + 1, o[1] + 1, o[2] + sz[2]], rot=r)                      # the two scoops either side of the mouth
+    eyes(m, "head", 5.7, 7.2, -18, 1.5, 2.6)
+    m.pair("head", [4.6, 8.6, -18.6], [1.8, 0.9, 4], "plate", pivot=[5.4, 8.6, -17], rot=[0, 0, -12])
+    m.pair("head", [1.2, 8.3, -20], [0.7, 0.6, 1.2], "dark")
+    m.bone("jaw", "head", [0, 5.8, -15])
+    loft(m, "jaw", [(-20.6, 5.3, 6.4, 1), (-15, 5.4, 9, 1.4)], step=3)
+    names = ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6", "tail_end"]
+    tube(m, names, "body", [9.4, 15, 21.6, 28.2, 34.8, 41.4, 48, 53], [(5.6, 3.6), (3.6, 3), (2.6, 2.4), (2, 1.9), (1.5, 1.5), (1.2, 1.2), (0.9, 0.9), (0.7, 0.7)], 7)
+    m.cube("tail1", [-0.35, 8.4, 10.6], [0.7, 4.2, 5], "fin", waves=1, taper="back")
+    m.cube("tail2", [-0.35, 8.2, 16.4], [0.7, 3, 4], "fin", waves=1, taper="back")
+    m.cube("tail_end", [-0.5, 6.5, 51], [1, 1, 5], "horn", along="z")
+    m.pair("tail_end", [0.2, 6.6, 50.6], [0.8, 0.8, 3.4], "horn", pivot=[0.4, 7, 50.6], rot=[0, -34, 0], along="z")
+    leg(m, "front", (6.2, 6.2, -6), (8, 4.4, -5), (8.6, 1.6, -6.2), 0, ((3, 3.4), (2.3, 2.5), (1.9, 1.9)), (2.8, 2.4), claw=1.8, spread=26)
+    leg(m, "back", (5, 6.2, 5.4), (6.8, 4.4, 4), (7.2, 1.6, 5.6), 0, ((3, 3.8), (2.3, 2.6), (1.9, 1.9)), (2.8, 2.4), claw=1.8, spread=26)
+    w = Wing(m, (7.6, 8.2, -7), (11, -6), (12, 6), [(12, 20), (17, 52), (17, 82)], (5.4, 9), bone=1.8, dip=0.04, claw=False, squash=0.6, drape=0.9, drape2=0.85,
+             fold=dict(arm=-6, fore=22, first=30, spread=12, lean=74, flare=46), membrane="skate")
+    tack(m, 10.8, 6.6, -1, 6.4, 3.8, seat=(4.8, 5.4), neck=("neck", 7, -13.6, 11, 4.6), muzzle=("head", 6.6, -18.6, 10.8, 4.4))
+    P = dict(idle_len=4.2, breath=0.03, neck_amp=1.5, neck_axis=1, look=10, yawn=8, tail_amp=7, tail_growth=1.12, tail_lag=0.1, blink=5, gape=24,
+             stride=24, lift=22, bob=0.25, waddle=3, walk_len=0.8, flap_len=1.05, flap_up=34, flap_down=-30, whip=2.2, glide_dihedral=2, glide_bend=2, glide_tip=5,
+             sit_drop=3.6, lie_front=(-40, 10, 30), lie_back=(-30, 30, 0), dive_close=0.7, reach=10, flare_up=20,
+             tail_curl=[[0, 20, 0]] * 7, sleep_neck=[[4, 6, 0]], sleep_head=[4, 0, 0], sleep_tail=[[0, 26, 0]] * 7, tuck_front=(50, 10, 40), tuck_back=(64, 10, 30),
+             walk_extra=lambda a, L: {"body": {"rotation": wave(L, 6, 1)}},
+             # flat out just under the sand: nothing to see but its eyes and the ridge of its back, breathing
+             own_poses=lambda a: {"buried": (5.0, merge(
+                 {"body": {"position": kf((0, [0, -11.3, 0]), (2.5, [0, -10.9, 0]), (5, [0, -11.3, 0])), "rotation": const([-12, 0, 0])}},
+                 a.legs_pose((-40, 10, 30), (-30, 30, 0)), a.nod((0, [4, 0, 0]), (3.4, [4, 0, 0]), (3.8, [4, 14, 0]), (4.5, [4, -10, 0]), (5, [4, 0, 0])),
+                 a.tail(5.0, 1.5, base=[[-1, 6, 0]] * 7), mirrored(merge(*[w.static(up=-6, bend=-2, curl=-3) for w in a.wings]))))})
+
+    class Paint(Base):
+        p = dict(hide=(206, 168, 108), dark=(150, 108, 66), under=(222, 192, 138), belly=(248, 236, 206), plate=(176, 128, 78),
+                 horn=(96, 66, 48), horn_tip=(238, 220, 180), membrane=(196, 152, 94), membrane_edge=(238, 208, 150), wingbone=(150, 106, 64),
+                 fin=(180, 128, 78), fin_edge=(240, 200, 130), eye=(90, 220, 220), claw=(92, 66, 48), glow=(90, 230, 225), mouth=(170, 80, 70))
+
+        def style_horn_fin(self, c, f, fx, fy, i, j, w, h):
+            t = fy if f in ("up", "down") else 0.5
+            return shade(mix(self.p["dark"], self.p["hide"], t), self.noise(0.05))
+
+        def dunes(self, x, z):
+            """Wind ripples that run on across body and wings."""
+            return math.sin(z * 0.9 + math.sin(x * 0.32) * 2.2 + abs(x) * 0.3)
+
+        def pattern(self, c, f, fx, fy, i, j, w, h, col):
+            if f == "up" and c.data.get("yr") and not c.data.get("limb"):
+                x, y, z = cube_pos(c, f, fx, fy)
+                if self.dunes(x, z) > 0.55:
+                    col = mix(col, self.p["dark"], 0.35)
+            return col, None
+
+        def style_skate(self, c, f, fx, fy, i, j, w, h):
+            out = self.style_web(c, f, fx, fy, i, j, w, h)
+            if out is None:
+                return None
+            x, _, z = cube_pos(c, f, fx, fy)
+            col = out
+            if f == "down":
+                return mix(self.p["belly"], col, 0.25)
+            if self.dunes(x, z) > 0.45:
+                col = mix(col, self.p["dark"], 0.3)
+            # a ring of oasis blue on each wing: two false eyes for anything looking down from above
+            if c.data.get("k") == 4:
+                hx, hz = c.data["hub"]
+                r = math.hypot(abs(x) - hx - 5, z - hz - 8)
+                if r < 1.3:
+                    return (24, 40, 48)
+                if r < 2.9:
+                    return self.p["glow"], shade(self.p["glow"], 0.8)
+                if r < 3.8:
+                    return shade(self.p["dark"], 0.8)
+            return col
+
+    return m, Paint, P, [w], ["neck"], names
+
+
+# ======================================================================== 8. MIREHOOD
+def mirehood():
+    m = start("mirehood", 9)
+    loft(m, "body", [(-10.6, 9.6, 8, 7), (-6, 9, 11.4, 8.4), (2, 8.8, 11, 8), (9.6, 9.2, 7.6, 6.2)], cut=0.26)
+    for k, z in enumerate((-8, -4.6, -1.2, 2.2, 5.6)):                                                        # crocodile keels
+        m.pair("body", [1.5, 12.4 - 0.2 * k, z], [1.5, 1.8, 2.6], "plate", pivot=[2.2, 12.4, z], rot=[-10, 0, -10])
+        m.pair("body", [4.0, 11.4 - 0.2 * k, z + 0.8], [1.3, 1.4, 2.4], "plate", pivot=[4.6, 11.4, z], rot=[-10, 0, -30])
+    # the garden that grew while it was waiting
+    for x, z, wd, dp in ((-3.6, -6.4, 4, 5), (0.6, -1.6, 4.4, 5.4), (-4.4, 3, 4.6, 4.4)):
+        m.cube("body", [x, 12.6, z], [wd, 1, dp], "moss")
+    for x, z, hgt, cap in ((-2.6, -4.8, 2.4, 2.6), (-1, -5.6, 1.4, 1.8), (2.8, 0.4, 3, 3), (1.2, 2.2, 1.6, 2), (-3.2, 4.6, 2.2, 2.4)):
+        m.cube("body", [x - 0.4, 13.4, z - 0.4], [0.8, hgt, 0.8], "stalk")
+        m.cube("body", [x - cap / 2, 13.4 + hgt, z - cap / 2], [cap, 1.1, cap], "cap")
+    for x, z, a in ((3.6, -3, 12), (4.2, -2, -8), (-4, 0.4, -10)):
+        m.cube("body", [x, 12.8, z], [0.5, 6, 0.5], "reed", pivot=[x, 12.8, z], rot=[a, 0, -a])
+    necks = ["neck", "neck2", "neck3"]
+    tube(m, necks, "body", [-9.4, -15, -20.6, -25.6], [(6.8, 6.4), (5.2, 5), (4.6, 4.4), (4.6, 4.2)], 10, [[-54, 0, 0], [-22, 0, 0], [26, 0, 0]])
+    for h, b, z in (("hood1", "neck", -12), ("hood2", "neck2", -17), ("hood3", "neck3", -22)):                     # the hood, which it can fold away
+        m.bone(h, b, [0, 10, z])
+    for b, z0, wd, sq in (("hood2", -20.4, 7.6, 0), ("hood3", -25.4, 6.6, 1)):
+        m.pair(b, [1.6, 9.6, z0 - 0.4], [wd, 1, 6.4], "hood", inflate=-0.28, end=sq, skip=("north", "south", "east", "west"))
+    m.pair("hood1", [2, 9.6, -15.2], [4.6, 1, 5.6], "hood", inflate=-0.28, end=2, skip=("north", "south", "east", "west"))
+    m.bone("head", "neck3", [0, 10, -25], [52, 0, 0])
+    loft(m, "head", [(-37.6, 9.5, 5.2, 2.2), (-33.4, 9.6, 5.8, 2.8), (-30, 10.3, 7.6, 4.2), (-26, 10.6, 7.6, 4.6), (-23.8, 10.4, 5.6, 4.2)], step=2.6)
+    m.pair("head", [1.7, 11.8, -30.4], [2.6, 1.9, 3.4], "hide", yr=(8, 13.6))                                     # eyes on turrets, to see over the water
+    eyes(m, "head", 4.2, 11.9, -30, 1.6, 2.6)
+    m.pair("head", [1.2, 10.5, -37.4], [1, 1, 1.4], "hide")
+    m.pair("head", [3.4, 8.8, -31], [0.6, 0.6, 7], "reed", pivot=[3.6, 9, -31], rot=[34, -30, 0])                  # barbels
+    m.pair("head", [2.6, 8.6, -36], [0.5, 0.5, 5], "reed", pivot=[2.8, 8.8, -36], rot=[44, -22, 0])
+    jaw_teeth(m, "head", (2.2, 2.4, 2.5, 2.7), 8.5, (-37.2, -35.4, -33.6, -31.8), 1.0, up=False)
+    m.bone("jaw", "head", [0, 9, -27])
+    loft(m, "jaw", [(-37, 7.8, 4.6, 1.2), (-31, 7.8, 5.6, 1.6), (-26.4, 8.4, 6, 2.2)], step=3.2)
+    m.cube("jaw", [-2.3, 5.6, -33], [4.6, 2.6, 6], "lamp")                                                   # the glowing throat
+    m.cube("jaw", [-1.7, 4.8, -32], [3.4, 1.4, 4], "lamp")
+    m.cube("jaw", [-0.7, 8.6, -36], [1.4, 0.4, 7], "tongue")
+    jaw_teeth(m, "jaw", (2, 2.2), 8.4, (-36.4, -34.4), 1.0)
+    names = ["tail1", "tail2", "tail3", "tail4", "tail5", "tail_end"]
+    tube(m, names, "body", [8.8, 15.4, 22, 28.6, 35, 41, 46], [(7.4, 6), (6.2, 5.4), (5, 4.7), (3.9, 4), (2.9, 3.2), (1.9, 2.4), (1, 1.6)], 9.2)
+    for k, (b, z) in enumerate((("tail1", 9.6), ("tail1", 12.8), ("tail2", 16.2), ("tail2", 19.4), ("tail3", 23), ("tail3", 26), ("tail4", 30), ("tail5", 36))):
+        m.pair(b, [0.8, 11.8 - k * 0.2, z], [1.1, 2 - 0.1 * k, 2.4], "plate", pivot=[1.3, 11.6, z], rot=[-14, 0, -14])
+    m.cube("tail_end", [-0.35, 7, 38], [0.7, 5.6, 10], "fin", waves=2, taper="both")
+    leg(m, "front", (5.4, 8.4, -6), (7.6, 5.6, -4.4), (8, 1.7, -6.2), 0, ((3.4, 4.4), (2.8, 3), (2.3, 2.4)), (3.4, 2.8), toe=(1.1, 2.8), claw=1.4, spread=30)
+    leg(m, "back", (5, 8.4, 5.4), (7.6, 5.6, 3.2), (7.8, 2, 6), 0, ((3.6, 5.6), (3, 3.4), (2.3, 2.4)), (3.4, 3), toe=(1.1, 2.8), claw=1.4, spread=30)
+    w = Wing(m, (5, 12.4, -5.4), (7, 12), (9, -14), [(20, 2), (21, 26), (18, 50), (13, 74)], (4.6, 7.6), bone=1.9, dip=0.12, squash=0.4)
+    tack(m, 13.2, 5.8, -0.6, 6.6, 4.8, neck=("neck", 10, -14.4, 6, 5.8), muzzle=("head", 9.2, -34.6, 6.6, 4.4))
+    P = dict(idle_len=5.6, breath=0.025, neck_amp=4, neck_axis=1, neck_lag=0.14, look=8, tilt=6, yawn=10, tail_amp=6, tail_growth=1.12, tail_lag=0.14,
+             blink=6.6, gape=36, stride=20, lift=26, bob=0.3, waddle=5, walk_len=1.3, flap_len=0.85, flap_up=54, flap_down=-40, glide_dihedral=5, sit_drop=4.6,
+             lie_front=(-50, -4, 54), lie_back=(-42, 50, -8), tail_curl=[[0, 24, 0]] * 6, neck_fly=[[44, 0, 0], [18, 0, 0], [-18, 0, 0]],
+             neck_sit=[[10, 0, 0], [6, 0, 0], [-4, 0, 0]], sleep_neck=[[50, 20, 0], [20, 30, 0], [-22, 30, 0]], sleep_head=[-48, 6, 0], sleep_tail=[[0, 30, 0]] * 6,
+             walk_extra=lambda a, L: {"body": {"rotation": wave(L, 6, 1)}},
+             own_poses=lambda a: {"hood_up": (2.4, {h: {"scale": kf((0, [1, 1, 1]), (1.2, [1.07, 1, 1]), (2.4, [1, 1, 1]))} for h in ("hood1", "hood2", "hood3")}),
+                             "hood_down": (2.4, {h: {"scale": const([s, 1, 0.94])} for h, s in (("hood1", 0.5), ("hood2", 0.36), ("hood3", 0.4))})})
+
+    class Paint(Base):
+        p = dict(hide=(86, 98, 58), dark=(46, 56, 36), under=(112, 118, 72), belly=(196, 184, 128), plate=(66, 72, 44),
+                 horn=(150, 140, 100), horn_tip=(220, 210, 160), membrane=(92, 92, 50), membrane_edge=(170, 146, 78), wingbone=(56, 58, 36),
+                 fin=(92, 96, 54), fin_edge=(190, 160, 80), eye=(255, 196, 60), claw=(60, 54, 40), glow=(190, 255, 110), mouth=(120, 60, 80),
+                 hood=(120, 66, 84), hood_edge=(226, 150, 90), moss=(98, 140, 54), cap=(196, 90, 70), reed=(150, 150, 80))
+
+        def style_moss(self, c, f, fx, fy, i, j, w, h):
+            return shade(self.p["moss"], (0.85 if (i * 3 + j * 5) % 4 == 0 else 1.05) * self.noise(0.1))
+
+        def style_stalk(self, c, f, fx, fy, i, j, w, h):
+            return shade((226, 214, 186), self.noise(0.05))
+
+        def style_cap(self, c, f, fx, fy, i, j, w, h):
+            if f == "down":
+                return shade(self.p["glow"], 0.8), self.p["glow"]                        # light spills from under the caps
+            if (i * 5 + j * 3) % 7 == 0:
+                return (250, 240, 220)
+            return shade(self.p["cap"], self.noise(0.07))
+
+        def style_reed(self, c, f, fx, fy, i, j, w, h):
+            return shade(self.p["reed"], self.noise(0.08))
+
+        def style_lamp(self, c, f, fx, fy, i, j, w, h):
+            g = self.p["glow"]
+            k = 0.95 if (i + j) % 3 else 0.7
+            return shade(g, k), shade(g, k)
+
+        def style_hood(self, c, f, fx, fy, i, j, w, h):
+            """Spread skin with ribs, and on the throat side a pattern that looks like a much larger face."""
+            if f not in ("up", "down"):
+                return None
+            ax = 1 - fx if c.data.get("mirrored") else fx
+            end = c.data["end"]
+            reach = {0: 1.0, 1: 0.35 + 0.65 * fy ** 0.6, 2: 1.0 - 0.85 * fy}[end]
+            if ax > reach:
+                return None
+            col = mix(self.p["hood"], self.p["hood_edge"], (ax / max(0.2, reach)) ** 2)
+            if j % 3 == 0:
+                col = shade(col, 0.72)
+            if ax > reach - 0.16:
+                col = self.p["hood_edge"]
+            if f == "down" and end == 0:
+                r = math.hypot((ax - 0.52) * 7, (fy - 0.45) * 6)
+                if r < 1.0:
+                    return (20, 18, 16)
+                if r < 2.1:
+                    return self.p["glow"], self.p["glow"]
+            return shade(col, self.noise(0.05))
+
+        def pattern(self, c, f, fx, fy, i, j, w, h, col):
+            if self.rng.random() < 0.05 and f != "down":
+                return mix(col, self.p["moss"], 0.6), None
+            return col, None
+
+        def web_pattern(self, c, f, x, z, t, ed, i, j, col):
+            # like a leaf that has been in the water a while
+            n = (i * 73856093 ^ j * 19349663) % 101
+            if ed < 1.4 and n % 4 == 0:
+                return None
+            if n < 5:
+                return mix(col, self.p["dark"], 0.5)
+            return col
+
+    return m, Paint, P, [w], necks, names
+
+
+# ======================================================================== 9. LUMENMOTH
+def lumenmoth():
+    m = start("lumenmoth", 12)
+    loft(m, "body", [(-7, 12.4, 6, 6), (-3.6, 12.2, 8.4, 8.4), (1.6, 12.2, 8, 8), (5.4, 12.2, 5.8, 6)], "fuzz", cut=0.28)
+    for ring, (z, n, L, wd) in enumerate(((-7.6, 9, 5.4, 3), (-5.8, 8, 4.6, 3.2))):                                # a collar any baron would envy
+        for k in range(n):
+            a = 360 * k / n + ring * 20
+            m.cube("body", [-wd / 2, 12.2 + 1.4, z], [wd, L, 2.2], "ruff", pivot=[0, 12.2, z], rot=[-22 + ring * 10, 0, a])
+    tube(m, ["neck"], "body", [-6, -9.4], [(5, 5), (4.6, 4.6)], 13, [[-14, 0, 0]], style="fuzz")
+    m.bone("head", "neck", [0, 13.4, -9], [14, 0, 0])
+    loft(m, "head", [(-17.6, 12.8, 2.6, 2.4), (-15.4, 13.2, 4.6, 3.8), (-13.4, 14, 6.4, 5.4), (-9.6, 14.2, 5.8, 5.6)], "fuzz", step=2, cut=0.3)
+    eyes(m, "head", 3.1, 13.2, -14, 3.2, 3.4)
+    for o, sz, r in (([1.2, 16.4, -12], [0.8, 10, 4], [-26, 0, -26]),):
+        m.pair("head", o, sz, "antenna", pivot=[1.6, 16.4, -10.6], rot=r)
+    m.cube("head", [-1, 12.4, -17.9], [2, 0.9, 0.8], "dark")
+    m.pair("head", [2, 15.8, -10.6], [1.6, 2.2, 1.4], "ruff", pivot=[2.6, 16, -10], rot=[10, 0, -30])
+    m.bone("jaw", "head", [0, 12, -13])
+    loft(m, "jaw", [(-17, 11.4, 2.2, 0.9), (-12.6, 11.6, 4, 1.4)], "fuzz", step=2.4)
+    names = ["tail1", "tail2", "tail3", "tail4", "tail_end"]
+    tube(m, names, "body", [4.6, 9, 13.4, 17.8, 22, 25], [(5.8, 6), (6.8, 6.8), (6.2, 6.2), (5, 5), (3.6, 3.6), (2.2, 2.2)], 12, [[4, 0, 0]] * 5, style="lantern", step=2.2, cut=0.28)
+    m.pair("tail_end", [0.6, 11.6, 23], [2.4, 0.9, 12], "streamer", pivot=[1.6, 12, 23], rot=[0, -16, 0], inflate=-0.25, skip=("north", "south", "east", "west"))
+    leg(m, "front", (3.4, 10.4, -4), (4.6, 6.8, -2.8), (4.4, 1.6, -4.6), 0, ((2.4, 2.8), (1.7, 1.9), (1.3, 1.4)), (2.2, 2), toe=(0.9, 1.6), claw=0.8, style="fuzz")
+    leg(m, "back", (3.2, 10.4, 3), (4.8, 7.2, 1), (4.4, 3.8, 5), 0, ((2.6, 3.8), (1.9, 2.3), (1.3, 1.4)), (2.2, 2), toe=(0.9, 1.6), claw=0.8, style="fuzz")
+    for b, x, y, z in (("front_right_shin", 4.5, 2.6, -5.4), ("front_left_shin", -4.5, 2.6, -5.4), ("back_right_shin", 4.6, 3.8, 3), ("back_left_shin", -4.6, 3.8, 3)):
+        m.cube(b, [x - 1.4, y, z], [2.8, 3, 2.8], "ruff")
+    kw = dict(bone=0.9, dip=0.05, claw=False, membrane="moth", squash=0.85, drape=1.0, drape2=1.0)
+    fore = Wing(m, (3.2, 15.4, -3), (5, -16), (6, -18), [(21, -14), (22, 8), (18, 34)], (2.8, 1), fold=dict(arm=0, fore=0, first=-8, spread=15, lean=52, flare=16), **kw)
+    hind = Wing(m, (3.2, 14.6, 0.6), (4, 28), (5, 34), [(15, 30), (20, 56), (14, 82)], (2.8, 5), prefix="right_hindwing",
+                fold=dict(arm=6, fore=6, first=0, spread=15, lean=40, flare=10), **kw)
+    tack(m, 16.2, 4.4, 0.2, 5.4, 8, seat=(4, 4.6), neck=("neck", 13, -9, 5, 5), muzzle=("head", 12.6, -16.4, 4.4, 3.8))
+    P = dict(idle_len=3.6, breath=0.04, neck_amp=3, look=12, tilt=14, yawn=6, tail_amp=3, tail_growth=1.1, blink=3.2, gape=26,
+             stride=24, bob=0.6, waddle=2, walk_len=0.75, flap_len=0.46, flap_up=64, flap_down=-34, whip=0.7, glide_dihedral=14, glide_bend=0, glide_tip=4,
+             sit_drop=6.6, hover_len=0.34, reach=20, dive_close=0.5, tail_curl=[[6, 10, 0]] * 5, sleep_neck=[[24, 10, 0]], sleep_head=[14, 8, 6],
+             sleep_tail=[[2, 18, 0]] * 5, flare_up=40)
+
+    class Paint(Base):
+        p = dict(hide=(250, 230, 188), dark=(206, 160, 126), under=(255, 240, 210), belly=(255, 248, 230), plate=(200, 170, 146),
+                 horn=(210, 190, 160), horn_tip=(255, 240, 210), membrane=(150, 196, 170), membrane_edge=(222, 244, 206), wingbone=(104, 92, 104),
+                 fur=(255, 250, 238), fur_tip=(222, 200, 176), fin=(180, 220, 190), fin_edge=(250, 250, 220), eye=(255, 170, 90), claw=(120, 96, 90),
+                 glow=(255, 226, 130), mouth=(200, 120, 130), band=(188, 108, 120), spot=(255, 206, 110), spot2=(76, 52, 92))
+
+        def style_fuzz(self, c, f, fx, fy, i, j, w, h):
+            t = self.level(c, f, fx, fy)
+            col = mix(self.p["dark"], self.p["hide"], min(1, 0.45 + t * 1.6)) if not c.data.get("limb") else self.p["hide"]
+            if f == "down":
+                col = self.p["belly"]
+            col = shade(col, (0.93 if (i + j) % 2 else 1.03) * self.noise(0.07))                  # short plush, no scales
+            return mark(col, self.p.get("marks"), c, f, fx, fy, mix)
+
+        def style_ruff(self, c, f, fx, fy, i, j, w, h):
+            if f not in ("up", "down") and fy < 0.24 and (i + int(fx * 7)) % 2 == 0:
+                return None
+            return shade(mix(self.p["fur"], self.p["fur_tip"], min(1, fy * 1.2)), (0.92 if i % 2 else 1.04) * self.noise(0.04))
+
+        def style_antenna(self, c, f, fx, fy, i, j, w, h):
+            """A feather standing up: a bright stem with a comb of soft barbs."""
+            if f not in ("east", "west"):
+                return None
+            mid = abs(fx - 0.5) * 2
+            wid = math.sin(math.pi * min(1, 0.12 + fy * 0.8)) ** 0.7
+            if mid > wid or (mid > 0.3 and j % 2 == 0):
+                return None
+            if fy < 0.12:
+                return self.p["glow"], self.p["glow"]
+            return shade(mix(self.p["fur_tip"], self.p["band"], 1 - fy), self.noise(0.05))
+
+        def style_lantern(self, c, f, fx, fy, i, j, w, h):
+            """The abdomen: plush rings, and between them the light comes through."""
+            k = c.data.get("slice", 0) + c.data.get("seg", 0)
+            t = self.level(c, f, fx, fy)
+            if c.data.get("core") and (c.data["slice"] % 2 == 1 or t > 0.72):
+                g = self.p["glow"]
+                a = 0.75 + 0.25 * t
+                return shade(g, a), shade(g, a)
+            return self.style_fuzz(c, f, fx, fy, i, j, w, h)
+
+        def style_streamer(self, c, f, fx, fy, i, j, w, h):
+            if fy > 0.7 and abs(fx - 0.5) * 2 > 1.7 * (1.6 - fy) - 0.4:
+                return None
+            col = mix(self.p["membrane"], self.p["glow"], fy)
+            return (col, self.p["glow"]) if fy > 0.86 else shade(col, self.noise(0.05))
+
+        def style_moth(self, c, f, fx, fy, i, j, w, h):
+            """Powdered scales in bands, a dark margin, and an eye that watches whatever is watching it."""
+            if f not in ("up", "down"):
+                return None
+            x, _, z = cube_pos(c, f, fx, fy)
+            x = -x if c.data.get("mirrored") else x
+            if not inside(c.data["poly"], x, z):
+                return None
+            (hx, hz), R = c.data["hub"], c.data["reach"]
+            r, ed = math.hypot(x - hx, z - hz), edge_distance(c.data["edge"], x, z)
+            t = min(1, r / R)
+            p = self.p
+            col = mix(p["membrane"], p["membrane_edge"], t)
+            wob = math.sin(math.atan2(z - hz, x - hx) * 14) * 0.02
+            if ed < 1.2:
+                col = p["spot2"]
+            elif ed < 2.4:
+                col = p["band"]
+            elif 0.42 < t + wob < 0.48:
+                col = mix(p["band"], col, 0.3)
+            if c.data.get("k") == 0:
+                poly = c.data["edge"]
+                mx, mz = poly[len(poly) // 2]
+                d = math.hypot(x - (hx + (mx - hx) * 0.66), z - (hz + (mz - hz) * 0.66))
+                s = R / 24
+                if d < 1.0 * s:
+                    return (255, 255, 255), (255, 255, 255)
+                if d < 2.0 * s:
+                    return p["spot2"]
+                if d < 3.1 * s:
+                    return p["spot"], shade(p["spot"], 0.9)
+                if d < 3.9 * s:
+                    return p["spot2"]
+            return shade(col, self.noise(0.06) * (0.96 if f == "down" else 1.0))
+
+        def style_eye(self, c, f, fx, fy, i, j, w, h):
+            if f not in ("east", "west"):
+                return shade(self.p["spot2"], 0.6)
+            if (i in (0, w - 1)) and j in (0, h - 1):
+                return shade(self.p["hide"], 0.95)
+            if (i, j) in ((1, 0), (1, 1)):
+                return (255, 255, 255), (255, 255, 255)
+            if j == h - 1:
+                return self.p["eye"], self.p["eye"]
+            return mix((30, 20, 40), self.p["eye"], 0.12 + 0.3 * fy)
+
+    return m, Paint, P, [fore, hind], ["neck"], names
+
+
+from dragonkit import edge_distance, inside  # noqa: E402  (used by the moth's wings)
+
+SPECIES = [nightglide, cinderhorn, tidewyrm, rimeback, twinstorm, thornquill, duneskate, mirehood, lumenmoth]
 
 
 def build(fn):
-    m, PaintCls, P, necks, tails = fn()
+    m, PaintCls, P, wings, necks, tails = fn()
     used = m.layout()
     write_json(os.path.join(ROOT, "geckolib", "models", "entity", f"dragon_{m.sid}.geo.json"), m.geo_json())
-    write_json(os.path.join(ROOT, "geckolib", "animations", "entity", f"dragon_{m.sid}.animation.json"), Anim(m, necks, tails, P).build())
+    write_json(os.path.join(ROOT, "geckolib", "animations", "entity", f"dragon_{m.sid}.animation.json"), Anim(m, wings, necks, tails, P).build())
+    folder = os.path.join(ROOT, "textures", "entity")
     # coat 0 keeps the plain name; the others are dragon_<species>_<coat>.png
+    skin = None
     for n, (coat, changes) in enumerate(COATS[m.sid]):
         painter = PaintCls(m, seed=sum(map(ord, m.sid)))
         painter.p = dict(PaintCls.p, **changes)
         if hasattr(PaintCls, "cracks"):
             painter.cracks = {}
         painter.paint()
-        PAINTED.setdefault(m.sid, painter.px)
-        painter.write(os.path.join(ROOT, "textures", "entity"), f"dragon_{m.sid}" + (f"_{coat}" if n else ""))
-    starlight(m)
+        skin = skin or painter.px
+        painter.write(folder, f"dragon_{m.sid}" + (f"_{coat}" if n else ""))
+        if n == 0:
+            for name, styles in (("tack", ("leather",)), ("cloth", ("cloth",)), ("bags", ("bag",)), ("ropes", ("rope",))):
+                painter.overlay(folder, f"dragon_{m.sid}_{name}", styles)
+    starlight(m, skin)
     cubes = sum(len(b.cubes) for b in m.bones)
-    print(f"{m.sid}: {len(m.bones)} bones, {cubes} cubes, {len(COATS[m.sid])} coats, texture rows {used}/{m.tex}")
+    return f"{m.sid}: {len(m.bones)} bones, {cubes} cubes, {len(COATS[m.sid])} coats, texture rows {used}/{m.tex}"
 
 
-def starlight(m):
+def starlight(m, skin):
     """dragon_<species>_stars.png: the constellations that light up on a dragon that has eaten a fallen star."""
-    import random
     n = m.tex
     px = [[(0, 0, 0, 0)] * n for _ in range(n)]
     rng = random.Random(m.sid + "stars")
+    wings = ("web", "skate", "moth", "feather")
     for b in m.bones:
         for c in b.cubes:
-            if c.style in ("eye", "claw", "tooth", "mouth", "membrane", "horn", "quill", "crystal", "fin", "fin_flat", "dark"):
-                if c.style != "membrane":
-                    continue
+            if c.style not in wings + ("hide", "fuzz", "rock", "plate", "lantern"):
+                continue
             for f, (u, v, w, h) in c.uv.items():
-                if f == "down" or w * h < 9 or (c.style == "membrane" and f != "up"):
+                if f == "down" or w * h < 9:
                     continue
                 # a few stars per face, each joined to the next by a faint thread
                 k = max(1, w * h // 34)
@@ -889,8 +896,7 @@ def starlight(m):
                 for x, y in pts:
                     big = rng.random() < 0.3
                     px[v + y][u + x] = (255, 250, 226, 255) if big else (206, 222, 255, 220)
-    # membranes are cut out of the skin: don't put stars where there is no wing
-    skin = PAINTED[m.sid]
+    # wings are cut out of the skin: don't put stars where there is no wing
     for y in range(n):
         for x in range(n):
             if skin[y][x][3] == 0:
@@ -898,11 +904,9 @@ def starlight(m):
     write_png(os.path.join(ROOT, "textures", "entity", f"dragon_{m.sid}_stars.png"), px, n, n)
 
 
-PAINTED = {}
-
-
 if __name__ == "__main__":
-    only = sys.argv[1:]
-    for fn in SPECIES:
-        if not only or fn.__name__ in only:
-            build(fn)
+    from concurrent.futures import ProcessPoolExecutor
+    todo = [fn for fn in SPECIES if len(sys.argv) < 2 or fn.__name__ in sys.argv[1:]]
+    with ProcessPoolExecutor(max_workers=5) as pool:
+        for line in pool.map(build, todo):
+            print(line)

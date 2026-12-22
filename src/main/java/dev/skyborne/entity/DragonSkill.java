@@ -19,7 +19,13 @@ public enum DragonSkill {
     /** Twinstorm: becomes lightning for a heartbeat and strikes where it lands. */
     STORM_BLINK("storm_blink", 12 * 20),
     /** Thornquill: shakes out every quill at once, a ring of spines in all directions. */
-    QUILL_NOVA("quill_nova", 15 * 20);
+    QUILL_NOVA("quill_nova", 15 * 20),
+    /** Duneskate: spins a whirlwind out of nothing. It carries you straight up and throws everything else about. */
+    DUST_DEVIL("dust_devil", 18 * 20),
+    /** Mirehood: breathes out the whole swamp. Whatever is hunting you wanders about in it, coughing. */
+    MIRE_FOG("mire_fog", 28 * 20),
+    /** Lumenmoth: hums something its mother hummed. Everything that wanted to hurt you sits down instead. */
+    LULLABY("lullaby", 28 * 20);
 
     /** Trust needed before a dragon will use its skill for you. */
     public static final int TRUST = 80;
@@ -48,6 +54,9 @@ public enum DragonSkill {
             case RIMEBACK -> WINTERS_WAKE;
             case TWINSTORM -> STORM_BLINK;
             case THORNQUILL -> QUILL_NOVA;
+            case DUNESKATE -> DUST_DEVIL;
+            case MIREHOOD -> MIRE_FOG;
+            case LUMENMOTH -> LULLABY;
         };
     }
 }

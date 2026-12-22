@@ -45,6 +45,27 @@
           "type": "minecraft:model",
           "model": "skyborne:block/dragon_egg_thornquill_0"
         }
+      },
+      {
+        "when": "6",
+        "model": {
+          "type": "minecraft:model",
+          "model": "skyborne:block/dragon_egg_duneskate_0"
+        }
+      },
+      {
+        "when": "7",
+        "model": {
+          "type": "minecraft:model",
+          "model": "skyborne:block/dragon_egg_mirehood_0"
+        }
+      },
+      {
+        "when": "8",
+        "model": {
+          "type": "minecraft:model",
+          "model": "skyborne:block/dragon_egg_lumenmoth_0"
+        }
       }
     ],
     "fallback": {

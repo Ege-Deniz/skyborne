@@ -267,10 +267,13 @@ COATS = {
     "rimeback": ["Snowfall", "Stormcloud", "Fawn", "Glacier", "Aurora"],
     "twinstorm": ["Thunderhead", "Verdigris", "Dustdevil", "Nightstorm", "Sunstorm"],
     "thornquill": ["Meadow", "Autumn", "Berry", "Cactus", "Blossom"],
+    "duneskate": ["Dune", "Redrock", "Saltpan", "Oasis", "Mirage"],
+    "mirehood": ["Bog", "Peat", "Lily", "Blackwater", "Wisp"],
+    "lumenmoth": ["Luna", "Rosy", "Bark", "Bluebell", "Midnight Sun"],
 }
 for sp, coats in COATS.items():
     for c in coats:
-        lang[f"coat.skyborne.{sp}.{c.lower()}"] = c
+        lang[f"coat.skyborne.{sp}.{c.lower().replace(' ', '_')}"] = c
 STORY = {
     "met": "%s. It took food from your hand, and this time it stayed.",
     "met_flying": "%s. It left its own flock to follow you down.",

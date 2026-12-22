@@ -49,6 +49,12 @@ public class SkyborneClient {
         event.registerEntityRenderer(ModEntities.DRAGON.get(), DragonRenderer::new);
         event.registerEntityRenderer(ModEntities.FALLING_STAR.get(), context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 4.0F, true));
         event.registerEntityRenderer(ModEntities.ELDER.get(), dev.skyborne.client.ElderRenderer::new);
+        event.registerEntityRenderer(ModEntities.NET.get(), context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 2.4F, false));
+        event.registerEntityRenderer(ModEntities.TRAPPER.get(), context -> new dev.skyborne.client.PersonRenderer<>(context,
+                t -> t.getLook() >= dev.skyborne.entity.TrapperEntity.CAPTAIN ? "trapper_captain" : "trapper_" + t.getLook()));
+        event.registerEntityRenderer(ModEntities.HAVEN_FOLK.get(), context -> new dev.skyborne.client.PersonRenderer<>(context, f -> "folk_" + f.who().id));
+        event.registerEntityRenderer(ModEntities.SKY_GATE.get(), dev.skyborne.client.SkyGateRenderer::new);
+        event.registerEntityRenderer(ModEntities.TYRANT.get(), dev.skyborne.client.TyrantRenderer::new);
         event.registerEntityRenderer(ModEntities.DRAGON_BLAST.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
     }
 

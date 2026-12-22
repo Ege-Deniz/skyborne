@@ -14,7 +14,7 @@
 
 <p align="center">
 Skyborne is a Minecraft mod about finding a wild dragon, earning its trust,<br>
-raising it from an egg, and learning to fly together.
+raising it from an egg, and learning to fly together. Then somebody starts taking them.
 </p>
 
 ---
@@ -43,7 +43,11 @@ There are a lot of dragon mods. Players keep telling the same three stories abou
 
 ## Field guide
 
-Six species, all in the game. Each has its own body, size, speed, handling, breath and home biomes, and moves the way its personality says it should.
+Nine species, all in the game. Each has its own body, size, speed, handling, breath and home biomes, and moves the way its personality says it should.
+
+<p align="center">
+  <img src="docs/art/dragons.png" alt="Nine very different dragons, each over a sky in its own colours: Nightglide, Cinderhorn, Tidewyrm, Rimeback, Twinstorm, Thornquill, Duneskate, Mirehood and Lumenmoth" width="100%">
+</p>
 
 | Species | Looks | Moves like |
 |---|---|---|
@@ -53,17 +57,16 @@ Six species, all in the game. Each has its own body, size, speed, handling, brea
 | **Rimeback** | the widest feathered wings, antlers, an ice-crystal mane and an ice-shard tail | an old king: slow, calm, head held high, long gliding wingbeats |
 | **Twinstorm** | two heads, jagged glowing crests, tattered wings, lightning seams and a bolt-shaped tail | an argument: the heads look different ways, then snap at each other |
 | **Thornquill** | small and round, a big head with big shiny eyes, a back full of quills, a quill-mace tail | a puppy: little hops, a wagging tail, a buzzing flutter in the air |
+| **Duneskate** | wide and flat, sand-ripple skin, a whip tail, a false blue eye on each wing | a shadow over the dunes; at rest it's just two eyes in the sand |
+| **Mirehood** | a swamp crocodile with a cobra's hood, a glowing throat, and a small garden growing on its back | slow and swaying; the hood goes up when it's cross, when it's pleased, and when it rains |
+| **Lumenmoth** | four painted moth wings, a fur collar, feathery antennae, a lantern for a tail | weightless: it turns on the spot and hangs in the air |
 
-Eyes, lava, spots, crystals and lightning glow in the dark.
+Eyes, lava, spots, crystals, throats and lightning glow in the dark.
 
 Every species comes in five coats: four you'll meet in the wild, and a rare one (the right-hand column) you'll mostly have to breed or hunt for.
 
 <p align="center">
-  <img src="docs/art/coats.png" alt="Thirty dragons in a grid: six species, each in five different coats" width="100%">
-</p>
-
-<p align="center">
-  <img src="docs/art/field-guide.png" alt="Six collectible species cards: Nightglide, Cinderhorn, Tidewyrm, Rimeback, Twinstorm, Thornquill" width="100%">
+  <img src="docs/art/coats.png" alt="Forty-five dragons in a grid: nine species, each in five different coats" width="100%">
 </p>
 
 | No. | Species | Flies | Breath (in game) | Shots | Skill (R, once it trusts you) | Found in |
@@ -73,7 +76,10 @@ Every species comes in five coats: four you'll meet in the wild, and a rare one 
 | 03 | **Tidewyrm** | balanced | scalding steam: a hard shove, and it puts out fires | 6 | **Tidal Roar:** a wave that throws enemies back, douses fires and heals your side | beaches, rivers |
 | 04 | **Rimeback** | steady glider | frost: slows and freezes enemies, ices over water for a moment | 5 | **Winter's Wake:** 10 s of free boosting; water freezes under it, enemies slow | snowy biomes |
 | 05 | **Twinstorm** | fast | lightning that arcs to up to four enemies | 5 | **Storm Blink:** flashes forward as lightning and strikes where it lands | mountains, windswept hills |
-| 06 | **Thornquill** | small, quick | a fan of five spines | 8 | **Quill Nova:** a ring of spines in every direction | plains, flower forests |
+| 06 | **Thornquill** | small, quick | a fan of five spines | 8 | **Quill Nova:** a ring of spines in every direction | plains, open hills |
+| 07 | **Duneskate** | fast, nimble | a blast of sand that blinds and shoves | 5 | **Dust Devil:** a whirlwind that carries the two of you up and throws everything else about | deserts |
+| 08 | **Mirehood** | slow, tough (58 hp) | a cloud of spores: poisons and slows | 5 | **Mire Fog:** breathes out the whole swamp, and whatever is hunting you gets lost in it | swamps, jungles |
+| 09 | **Lumenmoth** | turns the quickest, fragile (34 hp) | too much light: enemies glow and forget who they were after | 6 | **Lullaby:** hums, and everything that wanted to hurt you sits down instead | cherry groves, flower forests, meadows, birch woods |
 
 Carry a **Dragon Codex** (book + gold ingot + feather) and every species you get near is written into it. Right-click to read it: each page you've found shows the dragon turning in 3D, with its breath, home, skill and stats. The pages you haven't found give a hint where to look.
 
@@ -92,11 +98,47 @@ Carry a **Dragon Codex** (book + gold ingot + feather) and every species you get
 | ◆ | **04 Breath** | Fire blasts with limited shots and flock volleys (done); charged breath and dogfights next |
 | ■ | **05 Life cycle** | Eggs that hatch near warmth, babies that grow a little every day, coats passed down from both parents |
 | □ | **06 Real art** | Hand-made Blockbench model and animations |
-| ■ | **07 Species** | All six species with their own bodies, breath and a signature skill each, plus a Dragon Codex that fills in |
-| ◆ | **08 World** | Wild dragons by biome, the Haven village, wild flocks you can fly with, wild nests with guarding mothers, buried treasure, sky isles, starfall nights, the Elder, an advancement journey (done); a riders' academy next |
+| ■ | **07 Species** | All nine species with their own bodies, breath and a signature skill each, plus a Dragon Codex that fills in |
+| ◆ | **08 World** | Wild dragons by biome, the Haven village, wild flocks you can fly with, wild nests with guarding mothers, buried treasure, sky isles, starfall nights, the Elder, trappers and their ships, the Hollow and what sleeps there, an advancement journey (done); a riders' academy next |
 | ◆ | **09 Ace + polish** | A voice for every species and music above the clouds (done); advanced flight next |
 
 ## What works today
+
+**It starts with a noise.** A few minutes into a new world, something cries out, not far away. It doesn't sound like it's hunting. It sounds like it's stuck. Go and look: there's a dragon staked down under a net, and nobody else is coming.
+
+Cut it loose with shears, a sword, an axe, or your bare hands if that's all you have. It could do anything it likes to you then. Mostly it looks at you for a moment and goes. Some of them come back.
+
+**An open hand.** You can win a wild dragon over with fish. Or you can crouch down with nothing in your hand, look at something else, and wait. It thinks about that. It comes a step closer. Stare and it backs off. Stay put, and in the end there's a nose against your palm.
+
+**The trappers.** Somebody is setting those snares. They have camps with cages, and ships with patched red sails that hang in the sky with dragons penned on deck. They throw nets: if one catches your wings, roll it off with a double-tap of A or D. Ride in and they'll see you from miles off. Go in on foot, crouched, and they're as good as blind. You never have to kill anyone, because a trapper who's had enough drops everything and runs. Their nets work on them, too.
+
+<p align="center">
+  <img src="docs/art/trappers.png" alt="A snare, a trappers' camp with cages, and an airship with a patched red envelope and two dragon pens on deck" width="100%">
+</p>
+
+**Where they went.** Free a dragon, then go up and fly beside the Elder. It has somewhere to show you.
+
+<p align="center">
+  <img src="docs/art/hollow.png" alt="A vast cavern: a pillar of glowing crystal over a dark lake, waterfalls, hanging lights, floating ledges and giant teal mushrooms" width="100%">
+</p>
+
+<details>
+<summary><b>What's in there (spoilers)</b></summary>
+<br>
+
+The Hollow is one enormous cavern, with a lake, a crystal as tall as a hill and a single hole in the roof where daylight comes in. It's where dragons go when they've had enough of people. Hardly any live there now, because of what's asleep on the shore.
+
+<p align="center">
+  <img src="docs/art/bound.png" alt="The Bound One: a huge black dragon with tattered red wings, a broken horn, a chained collar and light showing through cracks in its armour" width="100%">
+</p>
+
+The Bound One is a dragon somebody chained when it was small. It grew, and the collar didn't. You fight it from the saddle, around the crystal, by reading it: it breathes in, and that's when its throat is lit and thin; it charges, and it can't turn the way you can. If you've freed dragons along the way, they turn up when it counts. And the end of it isn't a kill.
+
+Afterwards the Hollow is lighter, the dragons move back in, and you get a horn that opens the way there whenever you like.
+
+</details>
+
+**A home with people in it.** Five people live in the Haven (see below). Maren runs the place, Tobb makes saddles, Isla keeps watch and can tell you where she's seen something tied down, Oren fishes, and Pip is nine and knows everybody's dragon better than they do. They visit the dragons and wave when you fly over. Nobody hands out quests; what they say depends on what you've done.
 
 **The pet.** Spawn egg in the *Skyborne Dragons* tab. Tame it with fish (about one try in three). Empty-hand right-click to sit or stand. Breed two tamed dragons and the baby is already yours. It defends you, leaves your other pets alone, and ignores your misclicks unless you sneak.
 
@@ -126,6 +168,9 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 - **Twinstorm** flies faster in rain and fastest in a thunderstorm, when it crackles, gets its breath and skill back fast, and now and then calls the lightning down on itself.
 - **Rimeback** frosts the water it walks on and flies stronger in cold places. Its rider never freezes.
 - **Thornquill** bounces off the ground like a ball.
+- **Duneskate** is faster over hot country. With nothing to do it shuffles down into the sand until only its eyes are out. Walk into a wild one and you'll both get a fright; crouch, and it comes up to look at you. Yours does it when you tell it to sit.
+- **Mirehood** lets its rider breathe underwater, and poison stops bothering you.
+- **Lumenmoth** is faster at night, and you can see in the dark while you ride it.
 
 **The sky is alive.** Now and then a wild flock of one species circles in the distance in a loose V before it moves on. Fly up and join them: their slipstream carries you and refills your stamina. Stay with them long enough and one breaks away and follows you home. Land, offer it a fish, and it's yours, already trusting you enough to ride. Climb through the cloud deck and the mist rolls past you.
 
@@ -155,7 +200,9 @@ While you ride, a small heart beside the stamina bar glows warmer as the bond gr
 
 **Buried treasure.** A dragon that's grown fond of you will sometimes stop, dig, and nose something up for you: bones and nuggets mostly, now and then an emerald, a diamond, a name tag, even a dragon egg. Greedy dragons dig twice as often.
 
-**A journey to remember.** Open the advancements screen (L) and you'll find a Skyborne tab that grows with your story: your first tame, your first flight, breaking through the clouds, breaching out of the sea on a Tidewyrm, skimming lava on a Cinderhorn, riding a Twinstorm through thunder, flying with a wild flock, giving a dragon the roost it deserves, jumping off and being caught. Twenty-seven moments, some of them hard to find.
+**A journey to remember.** Open the advancements screen (L) and you'll find a Skyborne tab that grows with your story: your first tame, your first flight, breaking through the clouds, breaching out of the sea on a Tidewyrm, skimming lava on a Cinderhorn, riding a Twinstorm through thunder, flying with a wild flock, giving a dragon the roost it deserves, jumping off and being caught. Thirty-two moments, some of them hard to find.
+
+**Going further.** Hang **Saddlebags** (leather, string and chests) over a saddled dragon and it carries 27 stacks for you: sneak-right-click behind the saddle to open them. Rub any dye into the saddle cloth to change its colour.
 
 **The flight.** Put a **Dragon Saddle** on a grown dragon, then right-click to climb on.
 
@@ -191,7 +238,8 @@ It's built for feel, not realism. The nose follows your view on a spring that ne
 
 **The Haven.** Run `/skyborne haven` (or sneak-right-click with a **Haven Charter** in creative) and a whole dragon village rises around you. It levels a square 69 blocks wide, so pick open ground. You get:
 
-- six stables, one per species, each with a top-tier roost under open sky, hay, warm campfires, a gold hoard and full troughs, and a tamed, saddled, fully bonded dragon already living in it: Umbra, Kettle, Brine, Hush, Static and Bramble
+- nine stables, one per species, each with a top-tier roost under open sky, hay, warm campfires, a gold hoard and full troughs, and a tamed, saddled, fully bonded dragon already living in it: Umbra, Kettle, Brine, Hush, Static, Bramble, Sirocco, Fen and Wick
+- Maren, Tobb, Isla, Oren and Pip, who live there
 - a great hall with feast tables, a long hearth, a throne, supply chests and a hatchery of eggs warming by the fire
 - a plaza with a bonfire updraft that throws you into the sky, and perch pillars
 - an arena with targets and straw dummies to practise your breath on
@@ -207,6 +255,8 @@ It's built for feel, not realism. The nose follows your view on a spring that ne
 | `/skyborne isle` | tells you where the nearest sky isle is; click the message, then press Enter to go |
 | `/skyborne starfall` | makes the stars fall for a while |
 | `/skyborne elder` | brings the Elder by |
+| `/skyborne snare`, `camp` or `ship` | puts one of the trappers' works in front of you |
+| `/skyborne hollow` | takes you to the Hollow |
 
 ## Run it
 
@@ -226,24 +276,31 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@25
 
 `./gradlew build` puts the mod jar in `build/libs/`. It needs [GeckoLib](https://modrinth.com/mod/geckolib) 5.5.7 or newer next to it in your `mods` folder.
 
+Because the mod adds a dimension of its own, Minecraft may say a new world uses "experimental settings". That's its standard notice for any added dimension.
+
 ## How it's made
 
 ```
 src/main/java/dev/skyborne/
-  entity/      DragonEntity: AI, taming, breeding, animation states; DragonSpecies; the breath projectile
+  entity/      DragonEntity: AI, taming, breeding, animation states; DragonSpecies; the breath; trappers, Haven folk, the giants
   haven/       HavenBuilder: the village generator behind /skyborne haven
-  world/       nests, sky isles, starfall, the Elder's visits
+  progress/    how far your own story has come, and who remembers you
+  world/       nests, sky isles, starfall, the Elder's visits, the trappers' works, the Hollow
   client/      renderers, rider controls, the codex and the story page
   registry/    entities, items, creative tab, tags
   config/      server-synced settings (griefing is off by default)
 src/main/resources/assets/skyborne/
   geckolib/    model and animations
 tools/
-  gen_dragons.py              writes all six dragons: body, skin, glowmask and personality animations
-  dragonkit.py                the model, texture-layout and animation helpers behind it
+  gen_dragons.py              writes all nine dragons: body, skin, glowmask and personality animations
+  dragonkit.py, rig.py        the model, texture-layout, wing and animation helpers behind it
   preview_dragons.py          renders the dragons to images, to check them without starting the game
   coats.py                    paints the five coats of every species
-  gen_elder.py                writes the Elder
+  gen_giants.py               writes the Elder, the Bound One and the way through
+  gen_people.py               paints the Haven folk and the trappers
+  gen_hollow_assets.py        writes the Hollow, the trappers' data, the new items and what everybody says
+  preview_giants.py, preview_hollow.py, preview_trappings.py, preview_coats.py
+                              draw the rest without starting the game
   gen_sounds.py               makes every sound from scratch: no recordings, no samples (needs Blender to write the files)
   gen_sky_assets.py           writes the sky isles' blocks, loot, journals and most of the mod's text
   preview_isles.py            draws the sky isles without starting the game
@@ -258,7 +315,7 @@ docs/
 
 ### The art is code
 
-Every image here comes out of a script: no stock art and no AI images. The dragons, the isles and the Elder are renders of the mod's own models and terrain, made by the preview tools above. The rest is drawn by [`tools/art/make_art.py`](tools/art/make_art.py). A dragon silhouette is built from curves, sliced into Minecraft-style block pixels and set against a sky of halftone dots. The idea in one line: **the dragon is made of blocks, the sky is made of light.**
+Every image here comes out of a script: no stock art and no AI images. The dragons, the isles, the Elder, the ships and the Hollow are renders of the mod's own models and terrain, made by the preview tools above and [`tools/art/make_portraits.py`](tools/art/make_portraits.py). The rest is drawn by [`tools/art/make_art.py`](tools/art/make_art.py). A dragon silhouette is built from curves, sliced into Minecraft-style block pixels and set against a sky of halftone dots. The idea in one line: **the dragon is made of blocks, the sky is made of light.**
 
 ```bash
 python3 tools/art/make_art.py --fonts <folder with the fonts>

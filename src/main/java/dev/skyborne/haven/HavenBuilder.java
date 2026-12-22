@@ -8,6 +8,7 @@ import dev.skyborne.block.RoostBlockEntity;
 import dev.skyborne.block.UpdraftVentBlock;
 import dev.skyborne.entity.DragonEntity;
 import dev.skyborne.entity.DragonSpecies;
+import dev.skyborne.entity.HavenFolkEntity;
 import dev.skyborne.registry.ModBlocks;
 import dev.skyborne.registry.ModEntities;
 import dev.skyborne.registry.ModItems;
@@ -50,8 +51,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <pre>
  *            N   great hall (feast tables, long hearth, hatchery, throne, supply chests)
- *    W stables ┃ plaza (updraft vent bonfire, perch pillars)   E stables
- *   watchtower ┃ arena (training dummies, targets)            fish pond + traps
+ *    W stables ┃ plaza (updraft vent bonfire, perch pillars)   E stables     (five on the west side, four on the east)
+ *              ┃ watchtower, arena (training dummies, targets)  fish pond + traps
  *            S   palisade wall with four gates; a gale-ring course circles the sky outside it
  * </pre>
  *
@@ -62,8 +63,8 @@ public final class HavenBuilder {
     private static final int CLEAR_HEIGHT = 36;
 
     private static final DyeColor[] SPECIES_DYE = {
-            DyeColor.BLUE, DyeColor.ORANGE, DyeColor.CYAN, DyeColor.LIGHT_BLUE, DyeColor.YELLOW, DyeColor.LIME};
-    private static final String[] DRAGON_NAMES = {"Umbra", "Kettle", "Brine", "Hush", "Static", "Bramble"};
+            DyeColor.BLUE, DyeColor.ORANGE, DyeColor.CYAN, DyeColor.LIGHT_BLUE, DyeColor.YELLOW, DyeColor.LIME, DyeColor.RED, DyeColor.GREEN, DyeColor.PINK};
+    private static final String[] DRAGON_NAMES = {"Umbra", "Kettle", "Brine", "Hush", "Static", "Bramble", "Sirocco", "Fen", "Wick"};
 
     private final ServerLevel level;
     private final BlockPos origin;
@@ -87,8 +88,9 @@ public final class HavenBuilder {
         b.smithy();
         DragonSpecies[] all = DragonSpecies.values();
         for (int i = 0; i < all.length; i++) {
-            int side = i < 3 ? -1 : 1;
-            int zc = (i % 3 - 1) * 12;
+            // the first six face each other across the plaza; the next two take the north corners and the last one the southwest
+            int side = i < 3 || i == 6 || i == 8 ? -1 : 1;
+            int zc = i < 6 ? (i % 3 - 1) * 12 : i < 8 ? -24 : 24;
             b.stable(side, zc, all[i]);
         }
         b.arena();
@@ -101,9 +103,9 @@ public final class HavenBuilder {
         level.playSound(null, center, dev.skyborne.registry.ModSounds.ROARS.get(DragonSpecies.CINDERHORN).get(), SoundSource.NEUTRAL, 2.0F, 1.1F);
         level.playSound(null, center, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
         owner.sendSystemMessage(Component.literal("✦ A Haven rises. ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal("Six dragons have moved into their stables and they are yours: ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal("Nine dragons have moved into their stables and they are yours: ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(String.join(", ", DRAGON_NAMES)).withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(". Ride the plaza updraft, fly the ring course, and check the great hall's hatchery.").withStyle(ChatFormatting.GRAY)));
+                .append(Component.literal(". Ride the plaza updraft, fly the ring course, and talk to people: they know things.").withStyle(ChatFormatting.GRAY)));
     }
 
     // ================================================================ helpers
@@ -323,10 +325,10 @@ public final class HavenBuilder {
         this.set(1, 0, -30, Blocks.GOLD_BLOCK);
         this.set(-1, 1, -30, Blocks.LANTERN);
         this.set(1, 1, -30, Blocks.LANTERN);
-        // banners of the six species behind the throne, as wool stripes
-        for (int i = 0; i < 6; i++) {
-            int x = -6 + i * 2 + (i >= 3 ? 2 : 0);
-            for (int y = 1; y <= 3; y++) this.set(x, y, zn + 1, Blocks.WOOL.pick(SPECIES_DYE[i]));
+        // the colours of all nine behind the throne: four stripes each side, and one hung high in the middle
+        for (int i = 0; i < SPECIES_DYE.length; i++) {
+            int x = i == 8 ? 0 : i < 4 ? -7 + i : i, y1 = i == 8 ? 3 : 1;
+            for (int y = y1; y <= y1 + 2; y++) this.set(x, y, zn + 1, Blocks.WOOL.pick(SPECIES_DYE[i]));
         }
         // supplies
         ChestBlockEntity c1 = this.chest(-6, 0, -29, Direction.SOUTH);
@@ -490,7 +492,7 @@ public final class HavenBuilder {
 
     /** A lookout with a ladder inside, and a bonfire-and-vent on top to throw you into the sky. */
     private void watchtower() {
-        int xa = -29, xb = -25, za = 22, zb = 26, top = 16;
+        int xa = -16, xb = -12, za = 22, zb = 26, top = 16;
         for (int x = xa; x <= xb; x++) {
             for (int z = za; z <= zb; z++) {
                 boolean wall = x == xa || x == xb || z == za || z == zb;
@@ -501,12 +503,12 @@ public final class HavenBuilder {
                 }
             }
         }
-        this.fill(-27, 0, zb, -27, 1, zb, Blocks.AIR); // doorway facing the plaza side
-        for (int y = 0; y < top; y++) this.set(-27, y, za + 1, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH));
+        this.fill(-14, 0, zb, -14, 1, zb, Blocks.AIR); // doorway facing the plaza side
+        for (int y = 0; y < top; y++) this.set(-14, y, za + 1, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH));
         // platform with overhang and railing
         for (int x = xa - 1; x <= xb + 1; x++) {
             for (int z = za - 1; z <= zb + 1; z++) {
-                if (x == -27 && z == za + 1) continue; // ladder hole
+                if (x == -14 && z == za + 1) continue; // ladder hole
                 this.set(x, top, z, Blocks.SPRUCE_PLANKS);
                 boolean edge = x == xa - 1 || x == xb + 1 || z == za - 1 || z == zb + 1;
                 if (edge) this.set(x, top + 1, z, Blocks.SPRUCE_FENCE);
@@ -515,8 +517,8 @@ public final class HavenBuilder {
         for (int[] c : new int[][] {{xa - 1, za - 1}, {xb + 1, za - 1}, {xa - 1, zb + 1}, {xb + 1, zb + 1}}) {
             this.set(c[0], top + 2, c[1], Blocks.LANTERN);
         }
-        this.set(-27, top + 1, 25, Blocks.CAMPFIRE);
-        this.set(-27, top + 2, 25, ModBlocks.UPDRAFT_VENT.get().defaultBlockState().setValue(UpdraftVentBlock.LIT, true));
+        this.set(-14, top + 1, 25, Blocks.CAMPFIRE);
+        this.set(-14, top + 2, 25, ModBlocks.UPDRAFT_VENT.get().defaultBlockState().setValue(UpdraftVentBlock.LIT, true));
     }
 
     // ================================================================ fish pond
@@ -593,7 +595,7 @@ public final class HavenBuilder {
     }
 
     private void villagers() {
-        for (int[] p : new int[][] {{-6, -22}, {6, -22}, {0, -15}, {13, -5}}) {
+        for (int[] p : new int[][] {{-6, -22}, {6, -22}}) {
             Villager v = EntityTypes.VILLAGER.create(this.level, EntitySpawnReason.STRUCTURE);
             if (v == null) continue;
             BlockPos pos = this.at(p[0], 0, p[1]);
@@ -601,5 +603,20 @@ public final class HavenBuilder {
             v.setPersistenceRequired();
             this.level.addFreshEntity(v);
         }
+        this.settle(HavenFolkEntity.Who.MAREN, 3, -10, 14);
+        this.settle(HavenFolkEntity.Who.TOBB, 13, -6, 5);
+        this.settle(HavenFolkEntity.Who.ISLA, -14, 29, 7);
+        this.settle(HavenFolkEntity.Who.OREN, 17, 24, 7);
+        this.settle(HavenFolkEntity.Who.PIP, 5, 6, 24);
+    }
+
+    private void settle(HavenFolkEntity.Who who, int x, int z, int roam) {
+        HavenFolkEntity f = ModEntities.HAVEN_FOLK.get().create(this.level, EntitySpawnReason.STRUCTURE);
+        if (f == null) return;
+        BlockPos pos = this.at(x, 0, z);
+        f.setWho(who);
+        f.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0F, 0F);
+        f.setHomeTo(pos, roam);
+        this.level.addFreshEntity(f);
     }
 }

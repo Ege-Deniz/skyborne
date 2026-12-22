@@ -33,9 +33,37 @@ public final class ModEntities {
             "elder", dev.skyborne.entity.ElderEntity::new, MobCategory.MISC,
             builder -> builder.sized(8.0F, 6.0F).clientTrackingRange(32).updateInterval(1).noSave().fireImmune());
 
+    /** A trapper's net on its way to somebody. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.NetEntity>> NET = ENTITIES.registerEntityType(
+            "net", dev.skyborne.entity.NetEntity::new, MobCategory.MISC,
+            builder -> builder.sized(1.1F, 0.5F).clientTrackingRange(6).updateInterval(2));
+
+    /** Catches dragons for a living. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.TrapperEntity>> TRAPPER = ENTITIES.registerEntityType(
+            "trapper", dev.skyborne.entity.TrapperEntity::new, MobCategory.MISC,
+            builder -> builder.sized(0.6F, 1.85F).eyeHeight(1.65F).clientTrackingRange(8));
+
+    /** Maren, Tobb, Isla, Oren and Pip. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.HavenFolkEntity>> HAVEN_FOLK = ENTITIES.registerEntityType(
+            "haven_folk", dev.skyborne.entity.HavenFolkEntity::new, MobCategory.MISC,
+            builder -> builder.sized(0.6F, 1.8F).eyeHeight(1.6F).clientTrackingRange(8));
+
+    /** The way between here and the Hollow. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.SkyGateEntity>> SKY_GATE = ENTITIES.registerEntityType(
+            "sky_gate", dev.skyborne.entity.SkyGateEntity::new, MobCategory.MISC,
+            builder -> builder.sized(2.0F, 2.0F).clientTrackingRange(16).updateInterval(20).noSave().fireImmune());
+
+    /** What is lying at the foot of the crystal. */
+    public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.TyrantEntity>> TYRANT = ENTITIES.registerEntityType(
+            "tyrant", dev.skyborne.entity.TyrantEntity::new, MobCategory.MISC,
+            builder -> builder.sized(10.0F, 8.0F).eyeHeight(6F).clientTrackingRange(20).updateInterval(1).fireImmune());
+
     @SubscribeEvent
     static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(DRAGON.get(), DragonEntity.createAttributes().build());
+        event.put(TRAPPER.get(), dev.skyborne.entity.TrapperEntity.createAttributes().build());
+        event.put(HAVEN_FOLK.get(), dev.skyborne.entity.HavenFolkEntity.createAttributes().build());
+        event.put(TYRANT.get(), dev.skyborne.entity.TyrantEntity.createAttributes().build());
     }
 
     @SubscribeEvent

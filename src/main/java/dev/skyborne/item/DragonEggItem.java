@@ -6,7 +6,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
-/** One item for all six eggs; the species rides along in the block-state component. */
+/** One item for all nine eggs; the species rides along in the block-state component. */
 public class DragonEggItem extends BlockItem {
     public DragonEggItem(Block block, Properties properties) {
         super(block, properties);

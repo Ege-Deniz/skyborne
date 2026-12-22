@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:elder",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "skyborne:hollow_crystal"
+    },
+    "title": {
+      "translate": "advancements.skyborne.the_hollow.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.the_hollow.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}
