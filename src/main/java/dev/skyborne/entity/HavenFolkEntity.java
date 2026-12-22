@@ -248,8 +248,8 @@ public class HavenFolkEntity extends PathfinderMob {
                 }
                 // what they're all living on, and then what it was like to see it
                 if (HavenSite.isHere(level, this.blockPosition())) {
-                    if (Journey.did(p, "seen_her") && Journey.once(p, "hill_maren_after")) return Component.translatable(me + "hill.after");
                     if (Journey.once(p, "hill_maren")) return Component.translatable(me + "hill");
+                    if (Journey.did(p, "seen_her") && Journey.once(p, "hill_maren_after")) return Component.translatable(me + "hill.after");
                 }
                 if (stage >= 1 && !level.getEntitiesOfClass(DragonEntity.class, this.getBoundingBox().inflate(60), d -> d.getKeeper() != null).isEmpty()
                         && Journey.once(p, "maren_stable")) return Component.translatable(me + "stable");

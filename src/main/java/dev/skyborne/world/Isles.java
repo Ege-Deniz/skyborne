@@ -272,6 +272,24 @@ public final class Isles {
         }
     }
 
+    /** The top of the land, given the top of everything: not of an island that happens to hang over it, or the water coming off one. */
+    public static int landUnder(net.minecraft.world.level.BlockGetter level, int x, int z, int surface) {
+        if (surface < 184) return surface;
+        var m = new net.minecraft.core.BlockPos.MutableBlockPos(x, surface, z);
+        int land = surface, open = 0;
+        for (int y = surface - 1; y > 40; y--) {
+            var s = level.getBlockState(m.setY(y));
+            if (s.isAir() || !s.getFluidState().isEmpty() && !s.getFluidState().isSource()) {
+                if (open++ == 0 && y < 130) break; // only a cave
+                continue;
+            }
+            if (open >= 24) land = y + 1;
+            if (y < 130) break;
+            open = 0;
+        }
+        return land;
+    }
+
     private static void line(double x0, double y0, double z0, double x1, double y1, double z1, double r0, double r1, Mat m, Sink out) {
         int n = (int) Math.ceil(Math.max(Math.abs(x1 - x0), Math.max(Math.abs(y1 - y0), Math.abs(z1 - z0))) * 1.5) + 1;
         for (int i = 0; i <= n; i++) {

@@ -12,6 +12,7 @@ import dev.skyborne.entity.Personality;
 import dev.skyborne.registry.ModBlocks;
 import dev.skyborne.registry.ModEntities;
 import dev.skyborne.registry.ModItems;
+import dev.skyborne.world.Isles;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -43,6 +44,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.CrossCollisionBlock;
@@ -162,6 +164,10 @@ public final class HavenBuilder {
                 if (n < 40 || n % 16 == 0) b.lift();
             });
         }
+        for (int x = -far; x <= far; x += 12) {
+            int a = x;
+            todo.add(() -> b.plug(a, Math.min(a + 12, far + 1), far));
+        }
         todo.add(b::joinUp);
         todo.add(b::lift);
         todo.add(b::chests);
@@ -231,10 +237,15 @@ public final class HavenBuilder {
         this.level.setBlock(pos, state, nobodys ? QUIET | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS : QUIET);
     }
 
+    /** Just over whatever is highest here, and still part of the land. */
+    private int surface(BlockPos p) {
+        return Isles.landUnder(this.level, p.getX(), p.getZ(), this.level.getHeight(Heightmap.Types.WORLD_SURFACE, p.getX(), p.getZ()));
+    }
+
     /** How high the land is here, from ours: not the water on it, nor anything growing there. */
     private int land(int x, int z) {
         BlockPos.MutableBlockPos m = this.at(x, 0, z).mutable();
-        m.setY(this.level.getHeight(Heightmap.Types.WORLD_SURFACE, m.getX(), m.getZ()));
+        m.setY(this.surface(m));
         for (int i = 0; i < 90; i++, m.move(0, -1, 0)) {
             BlockState s = this.level.getBlockState(m);
             if (s.isSolid() && !grown(s)) break;
@@ -252,12 +263,13 @@ public final class HavenBuilder {
         if (this.plan.kind[i] == HavenPlan.SKIRT && was > this.plan.ground[i]) {
             this.settled[i] = Math.min(was, 2);
             this.ease(x, z, was, this.settled[i], true);
+            this.fill(x, z, this.settled[i]);
             return;
         }
         this.settled[i] = this.plan.ground[i];
         BlockPos.MutableBlockPos m = this.at(x, 0, z).mutable();
         BlockState air = Blocks.AIR.defaultBlockState();
-        for (int y = this.level.getHeight(Heightmap.Types.WORLD_SURFACE, m.getX(), m.getZ()); y > this.origin.getY() + this.plan.high; y--) this.put(m.setY(y), air);
+        for (int y = this.surface(m); y > this.origin.getY() + this.plan.high; y--) this.put(m.setY(y), air);
         int lowest = this.hang(x, z);
         // and down to something that will hold it up
         for (int n = 1; n < 48; n++) {
@@ -290,29 +302,73 @@ public final class HavenBuilder {
         int near = this.plan.nearest(x, z);
         if (near < 0) return;
         int was = this.land(x, z);
-        if (was < -26) return; // over a cliff, and that's all right
+        if (was < -56) return; // over a cliff, and that's all right
+        if (was < 0 && this.settled[near] < 3 && !this.isSea(x, z)) {
+            this.bank(x, z, was, this.settled[near]);
+            return;
+        }
         double t = Mth.clamp((this.plan.howFar(x, z) + (Math.floorMod(x * 7349 + z * 9151, 100) / 100.0 - 0.5)) / this.plan.edge, 0, 1);
-        int from = this.settled[near], now = (int) Math.round(Mth.lerp(t * t * (3 - 2 * t), from, was));
+        int from = this.settled[near], now = (int) Math.round(Mth.lerp(t * t * (3 - 2 * t), from, Math.max(was, -26)));
         this.ease(x, z, was, now, t < 0.35);
+    }
+
+    /** Whether there's open water here, as high as ours. */
+    private boolean isSea(int x, int z) {
+        return this.level.getFluidState(this.at(x, -1, z)).isSource();
+    }
+
+    /** Where the land falls away from the water: up to a path along the top, all the way round, and down the other side. */
+    private void bank(int x, int z, int was, int from) {
+        double d = this.plan.howFar(x, z), t = Mth.clamp((d - 6.5) / (this.plan.edge - 6.5), 0, 1);
+        int now = (int) Math.round(d < 3 ? Mth.lerp(d / 3, from, 1) : Mth.lerp(t * t * (3 - 2 * t), 1, Math.max(was, -26)));
+        this.ease(x, z, was, now, true);
+        if (d < 3) this.fill(x, z, now);
+    }
+
+    private void fill(int x, int z, int from) {
+        BlockPos.MutableBlockPos m = this.at(x, 0, z).mutable();
+        for (int y = from; y < 0; y++) this.put(m.setY(this.origin.getY() + y), Blocks.WATER.defaultBlockState());
     }
 
     /** Takes the land from one height to another, with the same thing on top of it. */
     private void ease(int x, int z, int was, int now, boolean bare) {
         BlockPos.MutableBlockPos m = this.at(x, 0, z).mutable();
         int y0 = this.origin.getY();
+        boolean sea = this.isSea(x, z), wet = sea || !this.level.getFluidState(m.setY(y0 + was)).isEmpty(), shore = y0 == this.level.getSeaLevel();
         BlockState air = Blocks.AIR.defaultBlockState(), water = Blocks.WATER.defaultBlockState(), top = this.level.getBlockState(m.setY(y0 + was - 1));
         if (now != was || bare) {
-            for (int y = this.level.getHeight(Heightmap.Types.WORLD_SURFACE, m.getX(), m.getZ()); y >= y0 + Math.max(was, now); y--) {
+            for (int y = this.surface(m); y >= y0 + Math.max(was, now); y--) {
                 BlockState s = this.level.getBlockState(m.setY(y));
-                if (!s.isAir() && s.getFluidState().isEmpty()) this.put(m, y < y0 ? water : air);
+                if (!s.isAir() && s.getFluidState().isEmpty()) this.put(m, sea && y < y0 ? water : air);
             }
         }
         if (now == was) return;
         for (int y = was - 1; y >= now; y--) this.put(m.setY(y0 + y), y < 0 ? water : air);
         for (int y = was; y < now - 1; y++) this.put(m.setY(y0 + y), (y < now - 3 ? Blocks.STONE : Blocks.DIRT).defaultBlockState());
         boolean soil = top.is(BlockTags.DIRT) || top.is(Blocks.GRASS_BLOCK) || top.is(BlockTags.SAND);
-        this.put(m.setY(y0 + now - 1), now <= 0 ? Blocks.GRAVEL.defaultBlockState() : now == 1 ? Blocks.SAND.defaultBlockState() : soil && !top.is(BlockTags.SAND) ? top : Blocks.GRASS_BLOCK.defaultBlockState());
-        if (now == 1 && this.level.getBlockState(m.setY(y0 - 1)).isAir()) this.put(m, Blocks.SANDSTONE.defaultBlockState());
+        this.put(m.setY(y0 + now - 1), now <= 0 && (wet || shore) ? Blocks.GRAVEL.defaultBlockState() : now == 1 && shore ? Blocks.SAND.defaultBlockState() : soil && !top.is(BlockTags.SAND) ? top : Blocks.GRASS_BLOCK.defaultBlockState());
+        if (now == 1 && shore && this.level.getBlockState(m.setY(y0 - 1)).isAir()) this.put(m, Blocks.SANDSTONE.defaultBlockState());
+    }
+
+    /** Every way out of the harbour, stopped up: caves that were there before, the backs of its own where there's no sea, and leaves, which won't stay. */
+    private void plug(int from, int to, int far) {
+        BlockPos.MutableBlockPos by = new BlockPos.MutableBlockPos();
+        for (int x = from; x < to; x++) {
+            for (int z = -far; z <= far; z++) {
+                for (int y = this.plan.low; y < 0; y++) {
+                    BlockPos pos = this.at(x, y, z);
+                    if (!this.level.getFluidState(pos).isSource()) continue;
+                    for (Direction d : Direction.values()) {
+                        if (d == Direction.UP) continue;
+                        BlockState s = this.level.getBlockState(by.setWithOffset(pos, d));
+                        // what's under gravel matters too: without it, that's a hole in a moment
+                        if (d == Direction.DOWN && s.getBlock() instanceof FallingBlock) s = this.level.getBlockState(by.move(d));
+                        if (s.getFluidState().isSource() || !s.isAir() && !s.canBeReplaced() && !s.is(BlockTags.LEAVES)) continue;
+                        this.put(by.immutable(), (this.kind(x, z) == HavenPlan.OVER ? Blocks.MOSSY_COBBLESTONE : y < -4 ? Blocks.STONE : Blocks.DIRT).defaultBlockState());
+                    }
+                }
+            }
+        }
     }
 
     private void joinUp() {
@@ -335,7 +391,7 @@ public final class HavenBuilder {
                 e.discard();
                 continue;
             }
-            int top = this.level.getHeight(Heightmap.Types.MOTION_BLOCKING, in.getX(), in.getZ());
+            int top = Isles.landUnder(this.level, in.getX(), in.getZ(), this.level.getHeight(Heightmap.Types.MOTION_BLOCKING, in.getX(), in.getZ()));
             e.teleportTo(e.getX(), top, e.getZ());
         }
     }

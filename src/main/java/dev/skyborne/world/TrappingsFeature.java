@@ -64,8 +64,8 @@ public record TrappingsFeature(String what) implements Feature {
 
     /** The first real ground going down: not leaves, not trunks. */
     public static int ground(WorldGenLevel level, int x, int z) {
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x,
-                level.getHeight(level instanceof net.minecraft.server.level.ServerLevel ? Heightmap.Types.WORLD_SURFACE : Heightmap.Types.WORLD_SURFACE_WG, x, z), z);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, level instanceof net.minecraft.server.level.ServerLevel
+                ? Isles.landUnder(level, x, z, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z)) : level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z), z);
         for (int i = 0; i < 40; i++, m.move(0, -1, 0)) {
             BlockState s = level.getBlockState(m);
             if (s.isSolid() && !s.is(net.minecraft.tags.BlockTags.LEAVES) && !s.is(net.minecraft.tags.BlockTags.LOGS) || !s.getFluidState().isEmpty()) return m.getY() + 1;
