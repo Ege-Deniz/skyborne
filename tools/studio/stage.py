@@ -432,6 +432,7 @@ class Flock:
             f = os.path.join(TEX, f"dragon_{kind}{coat}")
             self.obs[kind, coat] = quads(f"flock_{kind}{coat}", self.corners(kind, birds, 0), np.tile(U, (n, 1, 1)), thin=np.tile((flags & 2) / 2.0, n),
                                          mat=skin(f"flock_{kind}{coat}", pixels(f + ".png"), pixels(f + "_glowmask.png"), shine, through))
+            self.obs[kind, coat].active_material.cycles.emission_sampling = "NONE"  # their markings glow, but from up there they light nothing
         self.fly(20)
 
     @classmethod
