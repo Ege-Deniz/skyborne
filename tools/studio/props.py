@@ -181,3 +181,94 @@ def basket(team="gold", at=(0, 0, 0), size=1.0):
                     U.append([(u0, 1 - v1), (u1, 1 - v1), (u1, 1 - v0), (u0, 1 - v0)])
         if V:
             quads("basket", (np.array(V) - np.array([8, -8, 0])) / 16 * size + np.array(at), np.array(U), mat=skin("basket" + key + team, pic))
+
+
+def ball(at=(0, 0, 0), turn=(20, 30, 10), size=0.42):
+    """The woolly ball, from the model the game uses."""
+    from mathutils import Euler, Matrix, Vector
+    j = json.load(open(os.path.join(P.ROOT, "models", "item", "woolly_ball.json")))
+    side, V, U = {"east": 0, "west": 1, "south": 3, "north": 2, "up": 4, "down": 5}, [], []
+    for e in j["elements"]:
+        a, b = e["from"], e["to"]
+        f6 = boxes([(a[0], -b[2], a[1])], [(b[0], -a[2], b[1])])
+        for f, d in e["faces"].items():
+            u0, v0, u1, v1 = (v / 16 for v in d["uv"])
+            V.append(f6[side[f]])
+            U.append([(u0, 1 - v1), (u1, 1 - v1), (u1, 1 - v0), (u0, 1 - v0)])
+    ob = quads("ball", (np.array(V) - np.array([8, -8, 8])) / 10 * size, np.array(U), mat=skin("ball", pixels(os.path.join(P.ROOT, "textures", "item", "woolly_ball.png"))))
+    ob.matrix_world = Matrix.Translation(Vector(at)) @ Euler([math.radians(v) for v in turn]).to_matrix().to_4x4()
+    return ob
+
+
+PAPER = ("#ffb347", "#ffb347", "#ffc46b", "#ff9a4d", "#ffd98a", "#ff8c6b", "#f7a8c4", "#9fd8ff")
+
+
+def lanterns(where, seed=1, size=1.0, bright=5.0):
+    """where: [(x, y, z, how far it has been knocked over in degrees, towards where, which paper)]. The shape SkyLanternRenderer draws, all in one mesh."""
+    from mathutils import Euler, Vector
+    r, rings = np.random.default_rng(seed), ((0, 0.27), (0.78, 0.41), (1.0, 0.30))
+    V, U, C = [], [], []
+    for x, y, z, tilt, way, paper in where:
+        turn = Euler((math.radians(tilt), 0, math.radians(way))).to_matrix() @ Euler((0, 0, r.uniform(0, 6.28))).to_matrix()
+        put = lambda q: [tuple(np.array(turn @ Vector(p)) * size + np.array([x, y, z])) for p in q]
+        for sx, sy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            ax, ay = -sy, sx
+            for (h0, w0), (h1, w1) in zip(rings, rings[1:]):
+                V.append(put([(sx * w0 - ax * w0, sy * w0 - ay * w0, h0), (sx * w0 + ax * w0, sy * w0 + ay * w0, h0), (sx * w1 + ax * w1, sy * w1 + ay * w1, h1), (sx * w1 - ax * w1, sy * w1 - ay * w1, h1)]))
+                U.append([(0, h0), (0.5, h0), (0.5, h1), (0, h1)])
+        w = rings[2][1]
+        V.append(put([(-w, -w, 1), (w, -w, 1), (w, w, 1), (-w, w, 1)]))
+        U.append([(0.5, 0.5), (1, 0.5), (1, 1), (0.5, 1)])
+        C += [rgb(PAPER[paper % len(PAPER)])] * 9
+    m = bpy.data.materials.new("paper")
+    m.use_nodes = True
+    nt, L = m.node_tree, m.node_tree.links.new
+    nt.nodes.clear()
+    out, em = node(nt, "ShaderNodeOutputMaterial"), node(nt, "ShaderNodeEmission")
+    t = node(nt, "ShaderNodeTexImage", interpolation="Closest", image=picture("paper", pixels(os.path.join(P.ROOT, "textures", "entity", "sky_lantern.png"))))
+    c, mul = node(nt, "ShaderNodeAttribute", attribute_name="col"), node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    mul.inputs[0].default_value = 1
+    L(t.outputs["Color"], mul.inputs[6]); L(c.outputs["Color"], mul.inputs[7]); L(mul.outputs[2], em.inputs["Color"]); L(em.outputs[0], out.inputs["Surface"])
+    em.inputs["Strength"].default_value = bright
+    return quads("lanterns", np.array(V), np.array(U), col=np.array(C), mat=m)
+
+
+def rain(n, box, keep, seed=3, fall=0.7, width=0.012, bright=0.5, color="#a9c4ff", look=(0, 1, 0)):
+    """Strings of rain in a box ((x0, y0, z0), (x1, y1, z1)). keep(x, y, z) is False wherever something is in the way."""
+    r = np.random.default_rng(seed)
+    lo, hi = np.array(box[0], float), np.array(box[1], float)
+    p = lo + r.random((n, 3)) * (hi - lo)
+    p = p[[bool(keep(*q)) for q in p]]
+    ln, across = fall * r.uniform(0.5, 1.3, len(p)), np.cross(np.array(look, float), (0, 0, 1)) * width / 2
+    slant = np.array([0.05, 0.0, 1.0])
+    V = np.stack([p - across, p + across, p + across + slant * ln[:, None], p - across + slant * ln[:, None]], 1)
+    m = bpy.data.materials.new("rain")
+    m.use_nodes = True
+    nt, L = m.node_tree, m.node_tree.links.new
+    nt.nodes.clear()
+    out, em, clear, mix = node(nt, "ShaderNodeOutputMaterial"), node(nt, "ShaderNodeEmission"), node(nt, "ShaderNodeBsdfTransparent"), node(nt, "ShaderNodeMixShader")
+    em.inputs["Color"].default_value, em.inputs["Strength"].default_value, mix.inputs[0].default_value = (*rgb(color), 1), bright, 0.45
+    L(clear.outputs[0], mix.inputs[1]); L(em.outputs[0], mix.inputs[2]); L(mix.outputs[0], out.inputs["Surface"])
+    ob = quads("rain", V, mat=m)
+    ob.visible_diffuse = ob.visible_shadow = False
+    return ob
+
+
+def campfire(at=(0, 0, 0), seed=2, cell=1 / 16):
+    """Four logs and something to look at."""
+    r, b = np.random.default_rng(seed), Blocks()
+    bark = ("#5a4028", "#6b4c30", "#4a331f")
+    for i in range(-8, 8):
+        for w in range(4):
+            for h in range(4):
+                for k in (-7, 3):
+                    b.put(i, k + w, h, bark[(i + w) % 3])
+                    b.put(k + w, i, 3 + h, bark[(i + h) % 3])
+    for x in range(-5, 5):
+        for y in range(-5, 5):
+            b.put(x, y, 1, "#ff6a1c" if r.random() < 0.6 else "#3a2a20", 0.7 if r.random() < 0.6 else 0)
+            top = 15 - 2.1 * math.hypot(x + 0.5, y + 0.5) + r.uniform(-4, 3)
+            for z in range(7, int(7 + top)):
+                k = (z - 7) / 15
+                b.put(x, y, z, "#fff0b0" if k < 0.25 else "#ffc04a" if k < 0.55 else "#ff7a26", 1.6 - k)
+    return b.build(at=at, cell=cell, grain=0.05)

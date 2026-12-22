@@ -206,14 +206,45 @@ def model(name):
     return _geo[name]
 
 
+CAST = []                                                # everybody in the picture, in the order they came on, so a film can move them
+
+
+def reshape(ob, V):
+    """The same model, held differently."""
+    ob.data.vertices.foreach_set("co", np.asarray(V, np.float32).reshape(-1))
+    ob.data.update()
+
+
+def act(c, layers=None, tweak=None, at=None, turn=None, turns=None, lean=None):
+    """Moves somebody who is already on stage. Only what is named changes."""
+    if c["kind"] == "person":
+        c["turns"], c["lean"] = {**c["turns"], **(turns or {})}, c["lean"] if lean is None else lean
+        reshape(c["mesh"], person_shape(c["who"], c["turns"], c["size"], c["lean"], c["hips"])[0])
+        return
+    if layers is not None or tweak is not None:
+        c["layers"], c["tweak"] = layers or c["layers"], {**(c["tweak"] or {}), **(tweak or {})}
+        a = pose(model(c["name"])[1], c["layers"], c["tweak"])
+        reshape(c["mesh"], shape(c["name"], a, c["k"], c["hide"])[0])
+        c["root"]["anim"] = json.dumps(a)
+    if at is not None or turn is not None:
+        c["at"], c["turn"] = c["at"] if at is None else tuple(at), c["turn"] if turn is None else tuple(turn)
+        place(c["root"], c["at"], c["turn"])
+
+
 def pose(anims, layers, tweak=None):
-    """One still frame out of several animations laid over each other: [(name, seconds, how much)], plus turns by hand."""
+    """
+    One still frame out of several animations laid over each other: [(name, seconds, how much)], plus turns by hand: bone ->
+    (x, y, z) or (x, y, z, size). A name that starts with "=" takes over the bones it moves instead of adding to them.
+    """
     out = {}
-    names = {b for n, _, _ in layers for b in anims[n]["bones"]} | set(tweak or {})
+    mine = {b for n, _, _ in layers if n[0] == "=" for b in anims[n[1:]]["bones"]}
+    names = {b for n, _, _ in layers for b in anims[n.lstrip("=")]["bones"]} | set(tweak or {})
     for b in names:
         rot, pos, sc = np.zeros(3), np.zeros(3), np.ones(3)
         for n, t, k in layers:
-            a = anims[n]
+            if b in mine and n[0] != "=":
+                continue
+            a = anims[n.lstrip("=")]
             ln = a.get("animation_length", 1)
             ch = a["bones"].get(b, {})
             at = t % ln if a.get("loop", True) is True else min(t, ln)
@@ -223,7 +254,8 @@ def pose(anims, layers, tweak=None):
             if ch.get("scale") is not None:
                 sc = sc * (1 + (np.array(P.sample(ch["scale"], at, ln), float) - 1) * k)
         if tweak and b in tweak:
-            rot += np.array(tweak[b], float)
+            rot += np.array(tweak[b][:3], float)
+            sc = sc * (tweak[b][3] if len(tweak[b]) > 3 else 1)
         out[b] = {k: {"0": {"vector": [float(x) for x in v]}} for k, v in (("rotation", rot), ("position", pos), ("scale", sc))}
     return {"loop": True, "animation_length": 1, "bones": out}
 
@@ -268,8 +300,16 @@ def over(base, top, color=None):
     return out
 
 
-def dragon(sid, layers, at=(0, 0, 0), turn=(0, 0, 0), coat=None, wear=("tack", "cloth"), cloth="#d8452e", tweak=None, size=1.0, shine=4.0, through=0.65, hide=("lids",)):
-    """turn: heading, climb, bank in degrees. Heading 0 looks along +y. Gives back an empty that everything hangs from."""
+def dragon(sid, layers, at=(0, 0, 0), turn=(0, 0, 0), coat=None, wear=("tack", "cloth"), cloth="#d8452e", tweak=None, size=1.0, shine=4.0, through=0.65, hide=("lids",), young=None):
+    """
+    turn: heading, climb, bank in degrees. Heading 0 looks along +y. Gives back an empty that everything hangs from.
+    young: 0 just hatched, 1 nearly grown; small, and mostly head, by the same rule as in the game.
+    """
+    if young is not None:
+        size, tweak = size * (0.32 + 0.6 * young), dict(tweak or {})
+        for b in ("head", "head2"):
+            if any(x["name"] == b for x in model("dragon_" + sid)[0]["bones"]):
+                tweak[b] = (*tweak.get(b, (0, 0, 0))[:3], 1.5 - 0.45 * young)
     root = bpy.data.objects.new(sid, None)
     bpy.context.scene.collection.objects.link(root)
     k = PX * SPECIES[sid][0] * size
@@ -280,19 +320,20 @@ def dragon(sid, layers, at=(0, 0, 0), turn=(0, 0, 0), coat=None, wear=("tack", "
     for w in wear:
         tint = [int(cloth[i:i + 2], 16) / 255 for i in (1, 3, 5)] if w == "cloth" else None
         tex = over(tex, pixels(os.path.join(TEX, f"dragon_{sid}_{w}.png")), tint)
-    quads(sid, V, U, thin=T, parent=root, mat=skin(f"{sid}{c}", tex, pixels(os.path.join(TEX, f"dragon_{sid}{c}_glowmask.png")), shine, through))
+    body = quads(sid, V, U, thin=T, parent=root, mat=skin(f"{sid}{c}", tex, pixels(os.path.join(TEX, f"dragon_{sid}{c}_glowmask.png")), shine, through))
     place(root, at, turn)
     root["k"], root["seat_y"], root["seat_z"] = k, SPECIES[sid][1], SPECIES[sid][2]
     root["anim"], root["model"] = json.dumps(pose(anims, layers, tweak)), "dragon_" + sid
+    CAST.append(dict(kind="dragon", name="dragon_" + sid, root=root, mesh=body, layers=layers, tweak=tweak, k=k, hide=hide, at=tuple(at), turn=tuple(turn)))
     return root
 
 
-def spot(d, bone):
-    """Where a part of a posed dragon is, to point a camera at."""
+def spot(d, bone, off=(0, 0, 0)):
+    """Where a part of a posed dragon is, to point a camera at. off: this many model pixels further, the way that part is turned (-z is ahead)."""
     from mathutils import Vector
     geo, _ = model(d["model"])
     b = next(b for b in geo["bones"] if b["name"] == bone)
-    p = P.bone_matrices(geo, json.loads(d["anim"]), 0)[bone] @ np.array([-b["pivot"][0], b["pivot"][1], b["pivot"][2], 1.0])
+    p = P.bone_matrices(geo, json.loads(d["anim"]), 0)[bone] @ np.array([-b["pivot"][0] + off[0], b["pivot"][1] + off[1], b["pivot"][2] + off[2], 1.0])
     return np.array(d.matrix_world @ Vector(to_b(p[:3]) * d["k"]))
 
 
@@ -310,8 +351,9 @@ def giant(name, layers, scale, at=(0, 0, 0), turn=(0, 0, 0), tweak=None, shine=4
     if cracks:
         lit = pixels(os.path.join(TEX, f"{name}_cracks{cracks}.png"))
         tex, glow = over(tex, lit), over(glow, lit)
-    quads(name, V, U, thin=T, parent=root, mat=skin(name, tex, glow, shine, through))
+    body = quads(name, V, U, thin=T, parent=root, mat=skin(name, tex, glow, shine, through))
     place(root, at, turn)
+    CAST.append(dict(kind="giant", name=name, root=root, mesh=body, layers=layers, tweak=tweak, k=scale / 16, hide=hide, at=tuple(at), turn=tuple(turn)))
     return root
 
 
@@ -321,9 +363,7 @@ OFF = {"head": (-4, 0, -4), "body": (-4, -12, -2), "arm_r": (-3, -10, -2), "arm_
 SIT = {"leg_r": (-81, 18, 5), "leg_l": (-81, -18, -5), "arm_r": (-46, -10, 0), "arm_l": (-46, 10, 0)}
 
 
-def person(who, turns, at=(0, 0, 0), heading=0, size=1.0, parent=None, lean=0, hips=False):
-    """A player-shaped person. turns: part -> (x, y, z) degrees; x swings it forward when negative, as in the game."""
-    tex = pixels(os.path.join(TEX, "person", who + ".png"))
+def person_shape(who, turns, size=1.0, lean=0, hips=False):
     V, U = [], []
     for part, (inner, outer, w, h, d, pivot) in PARTS.items():
         rx, ry, rz = (math.radians(v) for v in turns.get(part, (0, 0, 0)))
@@ -344,7 +384,14 @@ def person(who, turns, at=(0, 0, 0), heading=0, size=1.0, parent=None, lean=0, h
         V = V - np.array([0, 12, 0])
     if lean:
         V = (P.rot_zyx(math.radians(-lean), 0, 0) @ V.reshape(-1, 3).T).T.reshape(-1, 4, 3)
-    ob = quads(who, to_b(V) * 0.0586 * size, U, mat=skin(who, tex), parent=parent)
+    return to_b(V) * 0.0586 * size, U
+
+
+def person(who, turns, at=(0, 0, 0), heading=0, size=1.0, parent=None, lean=0, hips=False):
+    """A player-shaped person. turns: part -> (x, y, z) degrees; x swings it forward when negative, as in the game."""
+    V, U = person_shape(who, turns, size, lean, hips)
+    ob = quads(who, V, U, mat=skin(who, pixels(os.path.join(TEX, "person", who + ".png"))), parent=parent)
+    CAST.append(dict(kind="person", who=who, root=ob, mesh=ob, turns=dict(turns), size=size, lean=lean, hips=hips))
     from mathutils import Matrix, Vector
     m = Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(heading), 4, "Z")
     if parent:
@@ -462,6 +509,7 @@ def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _px.clear()
     _block.clear()
+    CAST.clear()
 
 
 def sun_dir(az, el):
@@ -559,7 +607,7 @@ def camera(at, look, lens=35, roll=0, focus=None, fstop=2.8):
     return ob
 
 
-def shoot(path, w, h, samples=96, bloom=0.5, haze=None, clear=False, exposure=0.0, look="Medium High Contrast", steps=6, view="AgX"):
+def shoot(path, w, h, samples=96, bloom=0.5, haze=None, clear=False, exposure=0.0, look="Medium High Contrast", steps=6, view="AgX", go=True):
     """haze: (colour, starts, ends, how much) for the air in between."""
     sc = bpy.context.scene
     r = sc.render
@@ -612,4 +660,5 @@ def shoot(path, w, h, samples=96, bloom=0.5, haze=None, clear=False, exposure=0.
         last = g.outputs[0]
     L(last, out.inputs[0])
     r.filepath = os.path.abspath(path)
-    bpy.ops.render.render(write_still=True)
+    if go:
+        bpy.ops.render.render(write_still=True)

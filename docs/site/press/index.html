@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skyborne Dragons press kit</title>
+<meta name="description" content="Facts, pictures, logos and rules for using them, for anyone writing about or filming Skyborne Dragons.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1b2360">
+<link rel="icon" href="../img/icon-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap">
+<link rel="stylesheet" href="../style.css">
+<style>
+  body { background: #1b2360; }
+  .kit { max-width: 1160px; margin: auto; padding: 30px var(--pad) 90px; }
+  .kit > a.mark { display: inline-block; margin-bottom: clamp(50px, 8vw, 110px); }
+  .kit h1 { font-size: clamp(44px, 6vw, 92px); margin-bottom: .35em; }
+  .kit h2 { font-size: clamp(30px, 3vw, 46px); margin: 1.9em 0 .6em; }
+  .kit p { max-width: 38em; }
+  .kit table { max-width: none; } .kit tbody tr + tr > * { border-top: 2px solid rgb(255 255 255 / .16); } .kit tbody th { width: min(12em, 27vw); }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px; list-style: none; padding: 0; margin: 0; }
+  .shots li { padding: 0; } .shots li::before { content: none; } .shots img { width: 100%; height: auto; margin-bottom: 8px; } .shots a { text-decoration: none; } .shots a:hover { text-decoration: underline; }
+  .logos img { height: 170px; object-fit: contain; background: #4a4483; padding: 24px; } .logos .pale img { background: #fff4ea; }
+</style>
+</head>
+<body>
+<main class="kit">
+  <a class="mark" href="../../">Skyborne</a>
+  <h1>Press kit</h1>
+  <p class="lead">For anyone writing about the mod, or filming it. You don't need to ask before you make a video, stream it or earn money from either.</p>
+
+  <h2>In one breath</h2>
+  <p>Skyborne Dragons is a free Minecraft mod about finding a wild dragon, earning its trust and learning to fly together. There are nine species, each with its own body, flight and temper, and a village full of people who already live with them.</p>
+
+  <h2>The facts</h2>
+  <table><tbody>
+    <tr><th>Name</th><td>Skyborne Dragons (Skyborne for short)</td></tr>
+    <tr><th>Made by</th><td>Ege Deniz, working with Claude, an AI model made by Anthropic</td></tr>
+    <tr><th>Runs on</th><td>Minecraft Java 26.3 with NeoForge and GeckoLib</td></tr>
+    <tr><th>Price</th><td>Free</td></tr>
+    <tr><th>State</th><td>0.1.0, a beta</td></tr>
+    <tr><th>Dragons</th><td>Nightglide, Cinderhorn, Tidewyrm, Rimeback, Twinstorm, Thornquill, Duneskate, Mirehood, Lumenmoth</td></tr>
+    <tr><th>Contact</th><td><a href="https://github.com/Ege-Deniz/skyborne/issues">Open an issue on GitHub</a></td></tr>
+  </tbody></table>
+
+  <h2>Things that film well</h2>
+  <p>With cheats on, <code>/skyborne haven</code> builds the village and <code>/skyborne dragon nightglide</code> gives you a tame dragon.</p>
+  <p>Jump off something tall and press nothing: your dragon comes for you. Sit down beside it in the rain. Throw a woolly ball off a cliff. Put a hatchling on your head and jump. Run <code>/skyborne lanterns</code> in the village at nightfall, take off and press H; the camera lets go and circles the two of you with everything else off the screen.</p>
+
+  <h2>Pictures</h2>
+  <p>These are 3D renders of the mod's own models. They aren't screenshots, so please don't caption them as gameplay.</p>
+  <br>
+  <ul class="shots" id="shots"></ul>
+
+  <h2>Logos and banners</h2>
+  <ul class="shots logos">
+    <li><a href="wordmark.png"><img src="wordmark.png" alt="Skyborne Dragons wordmark, light, on two lines">Wordmark, light</a></li>
+    <li><a href="wordmark-one-line.png"><img src="wordmark-one-line.png" alt="Skyborne Dragons wordmark, light, on one line">Wordmark, one line</a></li>
+    <li class="pale"><a href="wordmark-dark.png"><img src="wordmark-dark.png" alt="Skyborne Dragons wordmark, dark">Wordmark, dark</a></li>
+    <li><a href="icon-1024.png"><img src="icon-400.png" alt="The icon: a Nightglide's face at sunrise">Icon, 1024 pixels</a></li>
+    <li><a href="header.jpg"><img src="header.jpg" loading="lazy" alt="Header picture with the name on it">Header, 2560 by 1280</a></li>
+    <li><a href="banner-youtube.jpg"><img src="banner-youtube.jpg" loading="lazy" alt="YouTube banner with the name on it">YouTube banner</a></li>
+  </ul>
+
+  <h2>Two things to get right</h2>
+  <p>It isn't a How to Train Your Dragon mod. It started from how those films feel, and uses none of their names, characters, designs or music.</p>
+  <p>Much of the code was written by Claude, and the models, textures, sounds and music come out of scripts it wrote. Ege directs it. No image generator was used. If you mention how it was made, please say it that way.</p>
+</main>
+<footer><p class="legal">NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. Not affiliated with DreamWorks either.</p></footer>
+<script>
+const P = [["key", "First light"], ["crossing", "The crossing"], ["hand", "The first hand"], ["nine", "All nine"], ["pip", "Pip gets a ride"], ["goats", "The goat run"], ["village", "Haven at dusk"], ["lights", "Lantern Night"], ["shelter", "Under the wing"], ["hatchling", "On your head"], ["fetch", "Fetch"], ["elder", "The Elder"], ["hollow", "The Hollow"]];
+document.getElementById("shots").innerHTML = P.map(([n, t]) => `<li><a href="../img/${n}.jpg"><img src="../img/${n}-s.jpg" width="960" height="540" loading="lazy" alt="">${t}</a></li>`).join("");
+</script>
+</body>
+</html>

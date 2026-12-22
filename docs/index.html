@@ -35,7 +35,7 @@
   <div class="hello">
     <h1>Skyborne Dragons</h1>
     <p>A Minecraft mod about finding a wild dragon, earning its trust, and learning to fly together.</p>
-    <div class="do"><a class="btn" href="#get">Get the mod</a><button class="btn ghost" id="take" hidden>Fly this one</button></div>
+    <div class="do"><a class="btn" href="#get">Get the mod</a><button class="btn ghost" id="take" hidden>Fly this one</button><a class="btn ghost" id="watch" href="site/video/trailer.mp4">Watch the trailer</a></div>
     <small id="takenote" hidden>It's the mod's own dragon, on the mod's own flight model.</small>
   </div>
   <div class="reins" hidden>
@@ -45,6 +45,11 @@
     <div class="ends"><button id="mute" aria-pressed="false">Sound off</button><button id="leave">Land</button></div>
   </div>
 </section>
+
+<dialog id="film" aria-label="The trailer">
+  <video controls playsinline preload="none" poster="site/img/lights.jpg" width="1920" height="1080"><source src="site/video/trailer.mp4" type="video/mp4"></video>
+  <button class="shut">Close</button>
+</dialog>
 
 <section id="crossing" class="scene" data-y="254" data-when="sunrise">
   <img src="site/img/crossing.jpg" srcset="site/img/crossing-s.jpg 960w, site/img/crossing.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Two people and a sea dragon on a hilltop, looking up at hundreds of dragons crossing the whole sky">
@@ -100,8 +105,9 @@
       <tr><th>Shift</th><td>get off</td><td>dive</td></tr>
       <tr><th>Sprint</th><td>run</td><td>hold to go faster</td></tr>
       <tr><th>Attack</th><td></td><td>breathe fire, frost, lightning or whatever it breathes</td></tr>
-      <tr><th>V</th><td>take somebody along</td><td>pick up what's under you, or let it go</td></tr>
+      <tr><th>V</th><td>take somebody along; with a hatchling, put it on your head</td><td>pick up what's under you, or let it go</td></tr>
       <tr><th>B</th><td></td><td>leap off; your dragon catches you</td></tr>
+      <tr><th>H</th><td></td><td>let go of the camera and just look at the two of you</td></tr>
       <tr><th>R</th><td>its own skill</td><td>its own skill, once it trusts you</td></tr>
     </tbody></table>
   </details>
@@ -116,6 +122,10 @@
 </section>
 <section class="more late">
   <h2>What do you do all day?</h2>
+  <div class="pair">
+    <figure><img src="site/img/hatchling.jpg" srcset="site/img/hatchling-s.jpg 960w, site/img/hatchling.jpg 1920w" sizes="(max-width: 900px) 100vw, 46vw" width="1920" height="1080" loading="lazy" alt="Someone stands in a cherry grove with a round green hatchling sitting on their head, while its parent looks on"><figcaption><h3>Carry it on your head</h3><p>A hatchling is small enough to sit up there. Jump off something and it beats its wings as hard as it can, and you come down slower than you should.</p></figcaption></figure>
+    <figure><img src="site/img/fetch.jpg" srcset="site/img/fetch-s.jpg 960w, site/img/fetch.jpg 1920w" sizes="(max-width: 900px) 100vw, 46vw" width="1920" height="1080" loading="lazy" alt="A dragon bounds through the grass with a woolly ball in its mouth, straight back to the person who threw it"><figcaption><h3>Throw the ball</h3><p>They all chase it, and no two of them are the same about giving it back. Throw it off a cliff and watch what happens.</p></figcaption></figure>
+  </div>
   <div class="cols six">
     <div><h3>Raise one from an egg</h3><p>Keep it warm by a campfire. It hatches mostly head, grows a little every day, and might wear a coat its grandparents had.</p></div>
     <div><h3>Build it somewhere to live</h3><p>A dragon is only as strong as its home. Give it a roost with space, warmth and a hoard, and it will bring you things at dawn.</p></div>
@@ -134,11 +144,27 @@
   </div>
 </section>
 
+<section id="lights" class="scene" data-y="90" data-when="nightfall, full moon">
+  <img src="site/img/lights.jpg" srcset="site/img/lights-s.jpg 960w, site/img/lights.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Hundreds of paper lanterns rise over the wooden village at nightfall while three dragons glide between them">
+  <div class="say strip">
+    <h2>Lantern Night</h2>
+    <div><p>When the moon is full, the village lets its lanterns go, and everyone has somebody to send one up for. They'll press two into your hands. Light yours, then get on your dragon and fly up between them. The music is only for this.</p></div>
+  </div>
+</section>
+
 <section id="elder" class="scene" data-y="64" data-when="midnight, looking up">
   <img src="site/img/elder.jpg" srcset="site/img/elder-s.jpg 960w, site/img/elder.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="An enormous star-flecked dragon with trees growing on its back, drifting through the night sky beside a rider on a moth-winged dragon no bigger than its eye">
   <div class="say top-left">
     <h2>Something very big lives up there</h2>
     <p>It's about sixty blocks long, with a small wood growing on its back, and it's old enough not to mind you. You'll hear it before you see it. Fly beside it for a while.</p>
+  </div>
+</section>
+
+<section id="wing" class="scene" data-y="64" data-when="the small hours">
+  <img src="site/img/shelter.jpg" srcset="site/img/shelter-s.jpg 960w, site/img/shelter.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Heavy rain at night. A dark blue dragon lies in the grass holding one wing out like a roof, and someone sits dry underneath it beside a lantern and a hatchling">
+  <div class="say top-right">
+    <h2>And then it rains</h2>
+    <p>Sit down next to a dragon that likes you and it puts a wing over you. The rain stops falling where you are, and you can hear it on the wing instead. Fall asleep there, and in the morning you'll know what it dreamed about.</p>
   </div>
 </section>
 
@@ -153,7 +179,7 @@
 <section id="get" data-y="-59" data-when="bedrock">
   <div class="wrap">
     <h2>Getting it</h2>
-    <p class="lead">Skyborne Dragons is free. It's a beta: it all works, and some of it will surprise us both.</p>
+    <p class="lead">Skyborne Dragons is free. It's a beta, and the newest parts have had the least testing, so keep a backup of any world you care about.</p>
     <ol>
       <li><h3>Minecraft Java 26.3</h3><p>The Java edition, from the normal launcher.</p></li>
       <li><h3>NeoForge</h3><p>Version 26.3.0.119 or newer, from <a href="https://neoforged.net">neoforged.net</a>. Run the installer and pick "client".</p></li>

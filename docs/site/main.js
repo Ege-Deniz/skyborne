@@ -67,7 +67,8 @@ const ui = {
   sound(n, v = 1) { if (!audio.on) return; if (n === "flap") audio.play("flap" + (1 + Math.floor(Math.random() * 3)), .55 * v, .9 + Math.random() * .2); else audio.play("flap2", .8, 1.7); },
   stop() { ride.take(false); document.body.classList.remove("flying"); document.body.style.overflow = ""; reins.hidden = true; audio.quiet(); take.focus({ preventScroll: true }); }
 };
-if (!still.matches) start($("#flight"), here + "dragons/", ui).then(r => {
+const flat = new URLSearchParams(location.search).has("flat");      // ?flat shows the page as it is where there is no 3D
+if (!still.matches && !flat) start($("#flight"), here + "dragons/", ui).then(r => {
   ride = r; sky.classList.add("live"); take.hidden = $("#takenote").hidden = false; if (new URLSearchParams(location.search).has("fly")) take.click();
 }).catch(e => console.warn("No live sky here, the still picture stays:", e.message));
 const sound = v => { audio.set(v); mute.textContent = v ? "Sound off" : "Sound on"; mute.setAttribute("aria-pressed", String(!v)); };
@@ -79,6 +80,13 @@ mute.addEventListener("click", () => { sound(!audio.on); mute.blur(); });
 $("#leave").addEventListener("click", ui.stop);
 for (const b of $$("[data-hold]")) { b.addEventListener("pointerdown", e => { e.preventDefault(); ride.hold(b.dataset.hold, true); }); for (const n of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(n, () => ride && ride.hold(b.dataset.hold, false)); }
 $("[data-roll]").addEventListener("click", () => ride.roll(Math.random() < .5 ? 1 : -1));
+
+// ---------------------------------------------------------------- the trailer. Without this the link simply opens the film
+const film = $("#film"), reel = $("video", film);
+$("#watch").addEventListener("click", e => { if (!film.showModal) return; e.preventDefault(); film.showModal(); reel.play().catch(() => {}); });
+$(".shut", film).addEventListener("click", () => film.close());
+film.addEventListener("click", e => { if (e.target === film) film.close(); });
+film.addEventListener("close", () => { reel.pause(); $("#watch").focus({ preventScroll: true }); });
 
 // ---------------------------------------------------------------- the nine
 const SPECIES = [
@@ -113,4 +121,4 @@ async function pick(i, asked) {
 }
 acts.addEventListener("click", e => { const a = e.target.dataset.act; if (!a || !view) return; const id = SPECIES[sel][0]; if (a === "roar") { view.act("roar"); audio.one(id + "_roar", .8); press(view.doing()); } else { const now = view.doing() === a ? "idle" : a; view.act(now); press(now); if (now === "fly") audio.one(id + "_call", .7); } });
 pick(0);
-new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); viewer($("#dragon"), here + "dragons/").then(v => { view = v; pick(sel); }).catch(err => { console.warn(err.message); $("#dragon").replaceWith(Object.assign(new Image(), { id: "dragon", src: here + "img/nine.jpg", alt: "All nine dragons on a hillside at dusk", style: "object-fit:cover" })); acts.hidden = true; }); } }, { rootMargin: "900px" }).observe($("#dragons"));
+new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); (flat ? Promise.reject(new Error("flat")) : viewer($("#dragon"), here + "dragons/")).then(v => { view = v; pick(sel); }).catch(err => { console.warn(err.message); $("#dragon").replaceWith(Object.assign(new Image(), { id: "dragon", src: here + "img/nine.jpg", alt: "All nine dragons on a hillside at dusk", style: "object-fit:cover" })); acts.hidden = true; }); } }, { rootMargin: "900px" }).observe($("#dragons"));

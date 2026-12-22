@@ -57,7 +57,7 @@ def nine(o):
     person("folk_pip", {"arm_r": (-165, 0, 14), "arm_l": (-165, 0, -14), "head": (-8, 0, 0)}, at=(-1.2, -7.4, g(-1.2, -7.4)), heading=182, size=0.74)
     cloud_sea(90, 60, 10, 4, 3, cover=0.55, at=(0, 170, -34), mat=cloud_mat(0.4, "#ffe9e0"))
     panel((2, -27, 7), (0, 0, 0), "#ffd8c4", 11000, 12)
-    camera((0.4, -23.5, -3.6), (0.4, 0, 0.35), lens=29, focus=(0, -5, -3), fstop=13)
+    camera((0.4, -26.5, -3.2), (0.4, 0, 1.15), lens=28, focus=(0, -5, -3), fstop=13)
     return dict(bloom=0.4, exposure=0.25)
 
 
@@ -233,13 +233,174 @@ def pip(o):
     for _ in range(420):                                 # spray, where a wingtip went in
         u = r.random()
         s.put(int(-r.normal(0, 3) + 8 + u * 60), int(r.normal(0, 3 + u * 5) + 12 + u * 46), int(abs(r.normal(0, 5 * (1 - u * 0.6)))), ("#ffffff", "#dff4ff", "#a9e0f4")[r.integers(3)])
-    s.build(at=(1.2, -1.4, -4.6), cell=0.16)
+    s.build(at=(1.2, -1.4, -4.6), cell=0.16, name="spray")
     puffs = cloud_mat(0.6)
     for i, (x, y, z) in enumerate(((-70, 150, 34), (30, 190, 40), (100, 150, 30), (-130, 200, 50))):
         puff(60 + i, (24, 12, 7), 3.4, (x, y, z), puffs)
     panel((-4, -14, 4), (0, 0, 0), "#cfe8ff", 700, 8)
     camera((1.2, -8.6, 1.7), (0.35, 0, 1.0), lens=27, focus=(0, -0.5, 1), fstop=8)
     return dict(bloom=0.3, exposure=0.05)
+
+
+@shot()
+def shelter(o):
+    """It rained all night. You wouldn't have known."""
+    sky([(-1, "#05070f"), (-0.03, "#3a4a78"), (0.12, "#26335c"), (0.45, "#121a3a"), (1, "#080c20")], sun=(-28, 16), sun_color="#8fa8e8", glow="#4a64b0", power=0.7, fill=0.55, disc=False)
+    r = np.random.default_rng(4)
+    n = fbm((110, 110), (12, 12), 31)
+    h = terrain(110, 110, lambda x, y: (n - 0.5) * 3 * np.clip(np.hypot(x, y + 38) / 12 - 0.9, 0, 2.2), lambda x, y, h: np.where(n > 0.55, "#3f5f38", np.where(n < 0.42, "#35522f", "#48693d")), at=(0, 38, 0), grain=0.08)
+    g = lambda x, y: h[int(round(x + 55)), int(round(y - 38 + 55))]
+    t = Blocks()
+    for _ in range(90):
+        x, y = int(r.integers(-50, 50)), int(r.integers(9, 84))
+        if abs(x) > 4 + (y - 9) * 0.10:
+            spruce(t, x, y, g(x, y), int(r.integers(9, 17)), r, leaf=("#24443a", "#1f3b33", "#2b5044"))
+    t.build()
+    D, a = np.array([-1.5, 0.9]), math.radians(158)
+    fwd, left = np.array([-math.sin(a), math.cos(a)]), np.array([-math.cos(a), -math.sin(a)])
+    d = dragon("nightglide", [("sit", 0.4, 1), ("=roof_right", 0, 1)], at=(*D, 0), turn=(158, 0, 0), wear=(), tweak={"neck": (-4, 14, 0), "neck2": (0, 8, 0), "head": (14, 34, 4)}, through=1.0, shine=3.0)
+    me = D + left * 2.35 - fwd * 0.1
+    person("folk_isla", {"leg_r": (-84, 14, 0), "leg_l": (-84, -14, 0), "arm_r": (-62, -26, 0), "arm_l": (-62, 26, 0), "head": (6, 26, 0)}, at=(*me, 0.16), heading=176, lean=-6, hips=True)
+    dragon("lumenmoth", [("sit", 0.8, 1)], at=(*(me + fwd * 0.55 + left * 0.75), 0), turn=(150, 0, 0), wear=(), young=0.05, tweak={"head": (6, 24, 0)}, shine=2.2)
+    L = me + fwd * 1.0 - left * 0.85
+    b = Blocks()                                         # a lantern, stood on the grass
+    for x in range(-3, 3):
+        for y in range(-3, 3):
+            for zz in range(0, 8):
+                edge = (x in (-3, 2)) + (y in (-3, 2)) + (zz in (0, 7))
+                b.put(x, y, zz, "#3a4250" if edge >= 2 or zz in (0, 7) else "#ffd070", 0 if edge >= 2 or zz in (0, 7) else 1.5)
+    for x in range(-2, 2):
+        for y in range(-2, 2):
+            b.put(x, y, 8, "#3a4250")
+    b.build(at=(*L, 0), cell=1 / 16)
+    lamp((*L, 0.62), "#ffa04a", 210, 0.2)
+    lamp((*(me + fwd * 0.9 + left * 0.4), 1.15), "#ffb060", 110, 0.4)
+    def dry(x, y, zz):
+        q = np.array([x, y]) - D
+        f, l = q @ fwd, q @ left
+        return zz < 3.1 and -2.2 < f < 1.7 and -1.2 < l < 4.6
+    rain(3400, ((-13, -5.4, 0), (13, 14, 9)), lambda *q: not dry(*q), bright=0.7, width=0.010, fall=0.55)
+    rain(120, ((-5, -7.6, -0.4), (6, -6.0, 5)), lambda x, y, zz: abs(x - 0.6) > 2.0, seed=5, fall=0.7, width=0.008, bright=0.5)
+    s = Blocks()
+    for _ in range(170):                                 # where it lands
+        x, y = r.uniform(-9, 9), r.uniform(-5, 7)
+        if not dry(x, y, 0):
+            for dx, dz in ((0, 1), (-1, 0), (1, 0)):
+                s.put(x / 0.028 + dx, y / 0.028, max(g(x, y), 0) / 0.028 + dz, "#a9c0ee", 0.05)
+    s.build(cell=0.028, grain=0, name="splash")
+    panel((-7, -5, 6), (-1.5, 0, 1.5), "#8fa8f4", 420, 4)
+    panel((6, 10, 8), (0, 0, 1), "#7f9cf0", 1300, 5)
+    camera((0.75, -8.7, 1.25), (0.62, 0, 1.42), lens=31, focus=(*(me + fwd * 0.3), 1.0), fstop=3.4)
+    return dict(bloom=0.5, exposure=0.55, haze=("#1d2950", 12, 70, 0.75))
+
+
+@shot()
+def lights(o):
+    """Full moon, over Haven. They move over to let you through."""
+    sky(NIGHT, sun=(18, 13), sun_color="#c4d2ff", glow="#5a70c8", power=0.9, fill=0.8, stars=1.0)
+    haven(at=(0, 0, 0), lit=1.0)
+    r = np.random.default_rng(8)
+    n = fbm((170, 170), (22, 22), 9)
+    far = lambda x, y: np.maximum(np.abs(x + 0.5), np.abs(y + 0.5)) - 34.5
+    h = terrain(170, 170, lambda x, y: np.where(far(x, y) <= 0, -9, (n - 0.5) * np.clip(far(x, y), 0, 20) * 0.75 - np.clip(far(x, y) - 14, 0, 99) * 0.3), lambda x, y, h: np.where(n > 0.55, "#4d7a3a", "#5a873f"))
+    t = Blocks()
+    for _ in range(480):
+        x, y = r.integers(-76, 76, 2)
+        f = far(x, y)
+        if 3 < f < 42 and h[x + 85, y + 85] > -14:
+            spruce(t, x, y, h[x + 85, y + 85], int(r.integers(7, 14)), r)
+    t.build()
+    for x, y, z in ((0, 0, 3), (0, 16, 5), (-13, 2, 3), (13, 2, 3), (-13, 12, 3), (13, 12, 3), (-13, -12, 3), (13, -12, 3), (12, 22, 4), (-14, -28, 13), (0, -22, 4)):
+        lamp((x, y, z), "#ffb055", 240, 0.6)
+    eye, d0 = np.array([14.0, -50.0, 32.0]), np.array([6.4, -31.0, 25.6])
+    d = dragon("nightglide", [("glide", 0.3, 1)], at=tuple(d0), turn=(20, 4, -26), through=1.0, tweak={"head": (0, -14, 0)}, shine=4)
+    rider(d, "folk_isla", {"head": (-14, -20, 0), "arm_r": (-150, 0, 26)}, lean=16)
+    dragon("lumenmoth", [("fly", 0.1, 1)], at=(-17, -4, 31), turn=(-40, 6, 14), wear=(), through=1.0)
+    dragon("rimeback", [("glide", 0.4, 1)], at=(26, 14, 36), turn=(70, 4, -16), wear=(), through=1.0)
+    w = []
+    for _ in range(230):
+        y = r.uniform(-34, 40)
+        p = np.array([r.normal(2, 15), y, r.uniform(7, 24) + (y + 34) * 0.30 + r.exponential(4)])
+        off = p - d0
+        gap = np.linalg.norm(off / np.array([1.25, 1, 0.8]))
+        if gap < 6:                                      # pushed aside
+            p = d0 + off / max(gap, 0.1) * r.uniform(6, 7.4)
+        lean, way = (24 * max(0, 1 - gap / 12), math.degrees(math.atan2(off[0], -off[1]))) if gap < 12 else (r.uniform(0, 7), r.uniform(0, 360))
+        if np.linalg.norm(p - eye) > 7:
+            w.append((*p, lean, way, int(r.integers(0, 8))))
+    for x, y, z, k in ((9.0, -43.0, 27.2, 0), (19.0, -42.0, 31.6, 3), (17.2, -38.0, 25.4, 2), (1.0, -38.5, 31.8, 6), (12.6, -37.0, 34.4, 7)):
+        w.append((x, y, z, r.uniform(3, 12), r.uniform(0, 360), k))
+    lanterns(w, size=1.15, bright=5.5)
+    for x, y, z, *_ in w[::9]:
+        lamp((x, y, z + 0.3), "#ffab4a", 34, 0.4)
+    for x, y, z in ((3.5, -33, 24), (11, -33.5, 23.5), (8, -25, 28)):
+        lamp((x, y, z), "#ffab4a", 120, 0.6)
+    panel((24, -52, 38), tuple(d0), "#8fa6ff", 1500, 8)
+    camera(tuple(eye), (1.5, -10, 24.0), lens=27, focus=tuple(d0), fstop=9)
+    return dict(bloom=0.75, exposure=0.5)
+
+
+@shot()
+def hatchling(o):
+    """Don't move. It's comfortable."""
+    sky([(-1, "#8fb8d8"), (-0.02, "#ffe6c4"), (0.10, "#bfe0ee"), (0.4, "#5fa8e4"), (1, "#2a6fc4")], sun=(-34, 22), sun_color="#ffe2a8", glow="#fff0cc", power=6.5, fill=1.0, disc=False)
+    r = np.random.default_rng(6)
+    n = fbm((110, 110), (13, 13), 17)
+    h = terrain(110, 110, lambda x, y: (n - 0.5) * 5 * np.clip(np.hypot(x, y + 38) / 12 - 0.6, 0, 2), lambda x, y, h: np.where(n > 0.56, "#7fae4a", np.where(n < 0.42, "#6a9a40", "#74a445")), at=(0, 38, 0), grain=0.07)
+    g = lambda x, y: h[int(round(x + 55)), int(round(y - 38 + 55))]
+    t = Blocks()
+    for _ in range(46):
+        x, y = int(r.integers(-44, 44)), int(r.integers(12, 80))
+        if abs(x - 3) > 3 + (y - 12) * 0.09:
+            (blossom if r.random() < 0.55 else spruce)(t, x, y, g(x, y), int(r.integers(6, 11)), r)
+    t.build()
+    f = Blocks()
+    for _ in range(150):                                 # flowers, out of focus mostly
+        x, y = r.uniform(-9, 9), r.uniform(-3.5, 9)
+        c = ("#f6e36a", "#ffffff", "#f29ab8", "#e8604c")[r.integers(4)]
+        z0 = max(g(x, y), 0) / 0.0625
+        for k in range(6):
+            f.put(x / 0.0625, y / 0.0625, z0 + k, "#4f8a3a")
+        for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            f.put(x / 0.0625 + dx, y / 0.0625 + dy, z0 + 6, c)
+    f.build(cell=0.0625, grain=0.03)
+    z = 0.0
+    person("folk_isla", {"arm_r": (-152, -8, 30), "arm_l": (-6, 0, 6), "head": (4, -6, 0)}, at=(0, 0, z), heading=196)
+    dragon("thornquill", [("sit", 0.6, 1)], at=(0.02, 0.26, z + 1.87), turn=(190, 0, 0), wear=(), young=0.0, tweak={"head": (-6, 6, 12)}, through=0.9)
+    d = dragon("thornquill", [("idle", 0.5, 1)], at=(4.0, 5.4, g(4, 5)), turn=(136, 0, 0), wear=(), tweak={"head": (0, 22, 6)}, through=0.9)
+    panel((3.5, -6, 4), (0, 0, 1.8), "#dfeaff", 260, 4)
+    camera((-0.75, -5.0, 1.35), (0.72, 0, 1.55), lens=35, focus=(0, -0.3, 1.9), fstop=2.0)
+    return dict(bloom=0.3, exposure=0.1)
+
+
+@shot()
+def fetch(o):
+    """Again. Again. Again."""
+    sky([(-1, "#6a5a60"), (-0.03, "#ffd9a0"), (0.08, "#ffc890"), (0.25, "#e8b8b0"), (0.6, "#7fa4d8"), (1, "#3f6fb4")], sun=(26, 11), sun_color="#ffc878", glow="#ffb060", power=7.5, fill=1.0)
+    r = np.random.default_rng(16)
+    n = fbm((120, 110), (15, 15), 23)
+    h = terrain(120, 110, lambda x, y: (n - 0.5) * 4 * np.clip(np.hypot(x, y + 38) / 14 - 0.7, 0, 2) - np.clip(y - 20, 0, 99) * 0.12, lambda x, y, h: np.where(n > 0.56, "#8aa648", np.where(n < 0.42, "#738f3c", "#7f9c42")), at=(0, 38, 0), grain=0.07)
+    g = lambda x, y: h[int(round(x + 60)), int(round(y - 38 + 55))]
+    t = Blocks()
+    for _ in range(40):
+        x, y = int(r.integers(-54, 54)), int(r.integers(16, 84))
+        if abs(x) > 8 + (y - 16) * 0.12:
+            spruce(t, x, y, g(x, y), int(r.integers(8, 14)), r)
+    t.build()
+    d = dragon("nightglide", [("walk", 0.35, 1.5)], at=(0.4, 1.4, 1.0), turn=(200, -4, 5), wear=(), tweak={"head": (-6, -8, 7), "neck": (6, 0, 0), "jaw": (14, 0, 0)}, through=0.95, shine=2.6)
+    c = spot(d, "jaw")
+    import mathutils
+    k = d["k"]
+    fwd = np.array(d.matrix_world.to_3x3() @ mathutils.Vector((0, 1, 0)))
+    ball(spot(d, "jaw", (0, 1.9, -6.6)), size=0.46)
+    s = Blocks()
+    for _ in range(110):                                 # bits of field
+        s.put(r.normal(6, 26), r.normal(20, 26), abs(r.normal(4, 9)) + 8, ("#6f8f3a", "#8a6a44", "#a4bf5a")[r.integers(3)])
+    s.build(cell=0.055)
+    person("folk_pip", {"arm_r": (-160, 0, 16), "arm_l": (-160, 0, -16), "head": (0, 6, 0)}, at=(6.0, 8.0, g(6.0, 8.0)), heading=140, size=0.74)
+    panel((-3, -8, 4), (0, 0, 1.4), "#cfdcff", 520, 5)
+    camera((-0.9, -5.6, 1.15), (0.55, 0.6, 1.62), lens=27, focus=tuple(c + fwd * 0.6), fstop=3.0)
+    return dict(bloom=0.45, exposure=0.1)
 
 
 @shot(1024, 1024, 160)

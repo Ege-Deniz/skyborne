@@ -9,10 +9,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = Path(sys.argv[1])
+SRC = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 WEB, KIT = ROOT / "docs/site/img", ROOT / "docs/site/press"
 FONT = str(ROOT / "docs/fonts/skyborne-block.ttf")
-SCENES = "key nine village goats crossing elder hollow hand pip".split()
+SCENES = "key nine village goats crossing elder hollow hand pip shelter lights hatchling fetch".split()
 CREAM, EDGE = (255, 246, 232), (58, 36, 92)
 
 
@@ -67,37 +67,42 @@ def save(im, path, q=86):
     print(f"{path.relative_to(ROOT)}  {im.width}x{im.height}  {path.stat().st_size // 1024} KB")
 
 
-for n in SCENES:
-    im = load(n)
-    if im is None:
-        continue
-    save(im.resize((1920, 1080), Image.LANCZOS), WEB / f"{n}.jpg", 84)
-    save(im.resize((960, 540), Image.LANCZOS), WEB / f"{n}-s.jpg", 82)
+def main():
+    for n in SCENES:
+        im = load(n)
+        if im is None:
+            continue
+        save(im.resize((1920, 1080), Image.LANCZOS), WEB / f"{n}.jpg", 84)
+        save(im.resize((960, 540), Image.LANCZOS), WEB / f"{n}-s.jpg", 82)
 
-icon = load("icon")
-if icon is not None:
-    icon = icon.crop((24, 16, 964, 956))
-    for s in (64, 180):
-        save(icon.resize((s, s), Image.LANCZOS), WEB / f"icon-{s}.png")
-    for s in (400, 512, 1024):
-        save(icon.resize((s, s), Image.LANCZOS), KIT / f"icon-{s}.png")
-    save(icon.resize((256, 256), Image.LANCZOS), ROOT / "src/main/resources/logo.png")
+    icon = load("icon")
+    if icon is not None:
+        icon = icon.crop((24, 16, 964, 956))
+        for s in (64, 180):
+            save(icon.resize((s, s), Image.LANCZOS), WEB / f"icon-{s}.png")
+        for s in (400, 512, 1024):
+            save(icon.resize((s, s), Image.LANCZOS), KIT / f"icon-{s}.png")
+        save(icon.resize((256, 256), Image.LANCZOS), ROOT / "src/main/resources/logo.png")
 
-save(wordmark(16), KIT / "wordmark.png")
-save(wordmark(14, ("Skyborne Dragons",)), KIT / "wordmark-one-line.png")
-save(wordmark(14, face=(36, 24, 66), edge=(180, 160, 214)), KIT / "wordmark-dark.png")
+    save(wordmark(16), KIT / "wordmark.png")
+    save(wordmark(14, ("Skyborne Dragons",)), KIT / "wordmark-one-line.png")
+    save(wordmark(14, face=(36, 24, 66), edge=(180, 160, 214)), KIT / "wordmark-dark.png")
 
-key = load("key")
-if key is not None:
-    a = fill(key, 1280, 640, .5, .55)
-    save(put(a, wordmark(9), 72, 640 - 72 - wordmark(9).height), WEB / "social.jpg", 88)
-    a = fill(key, 2560, 1280, .5, .6)
-    save(put(a, wordmark(16), 140, 1280 - 140 - wordmark(16).height), KIT / "header.jpg", 86)
-    a = fill(key, 1500, 500, .5, .55)
-    save(put(a, wordmark(8), 560, 250 - wordmark(8).height // 2), KIT / "banner-x.jpg", 88)
-crossing = load("crossing")
-if crossing is not None:
-    m = wordmark(14, ("Skyborne Dragons",))
-    # YouTube only promises the middle 1546x423 on every screen
-    a = crossing.copy()
-    save(put(a, m, (2560 - m.width) // 2, 720 - m.height // 2), KIT / "banner-youtube.jpg", 86)
+    key = load("key")
+    if key is not None:
+        a = fill(key, 1280, 640, .5, .55)
+        save(put(a, wordmark(9), 72, 640 - 72 - wordmark(9).height), WEB / "social.jpg", 88)
+        a = fill(key, 2560, 1280, .5, .6)
+        save(put(a, wordmark(16), 140, 1280 - 140 - wordmark(16).height), KIT / "header.jpg", 86)
+        a = fill(key, 1500, 500, .5, .55)
+        save(put(a, wordmark(8), 560, 250 - wordmark(8).height // 2), KIT / "banner-x.jpg", 88)
+    crossing = load("crossing")
+    if crossing is not None:
+        m = wordmark(14, ("Skyborne Dragons",))
+        # YouTube only promises the middle 1546x423 on every screen
+        a = crossing.copy()
+        save(put(a, m, (2560 - m.width) // 2, 720 - m.height // 2), KIT / "banner-youtube.jpg", 86)
+
+
+if __name__ == "__main__":
+    main()
