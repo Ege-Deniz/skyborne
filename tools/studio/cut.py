@@ -20,7 +20,7 @@ SAYS = {"hand": "It starts with an empty hand.", "pip": "There's room for one mo
         "fetch": "And somebody who won't stop.", "shelter": "And when it rains,", "elder": ""}
 SAYS2 = {"shelter": (2.3, "it holds up a wing.")}
 RIGHT = {"hatchling"}                                    # somebody is standing where the words would go
-FOCUS = {"hand": .42, "key": .45, "pip": .5, "goats": .5, "hatchling": .36, "fetch": .52, "shelter": .46, "crossing": .4, "elder": .4, "lights": .48, "hollow": .5}
+FOCUS = {"hand": .3, "key": .45, "pip": .5, "goats": .5, "hatchling": .36, "fetch": .52, "shelter": .46, "crossing": .4, "elder": .22, "lights": .48, "hollow": .5}
 CREAM, NIGHT = (255, 246, 232), (22, 20, 58)
 
 
