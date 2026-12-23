@@ -167,7 +167,7 @@ public class RoostRenderer implements BlockEntityRenderer<RoostBlockEntity, Roos
     /** How high the floor is just there, from the foot of the bed. Not a number if nothing can lie there. */
     private static double floor(Level level, BlockPos bed, double x, double z) {
         BlockPos p = BlockPos.containing(bed.getX() + x, bed.getY(), bed.getZ() + z);
-        if (p.equals(bed)) return BED;
+        if (p.equals(bed) || level.getBlockState(p).getBlock() instanceof dev.skyborne.block.RoostBlock) return BED;
         VoxelShape here = level.getBlockState(p).getCollisionShape(level, p);
         if (!level.getFluidState(p).isEmpty()) return Double.NaN;
         if (!here.isEmpty()) return here.max(Direction.Axis.Y) <= 0.5 ? here.max(Direction.Axis.Y) : Double.NaN;

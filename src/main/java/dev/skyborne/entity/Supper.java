@@ -228,9 +228,15 @@ public final class Supper {
         return this.d.getBbWidth() * 0.5 + 1.6;
     }
 
+    /** The last few steps go straight at it, and that has to be said again every tick. */
+    private boolean near(Vec3 at, double reach) {
+        return Math.abs(this.d.getY() - at.y) < 1.6 && this.d.position().subtract(at).horizontalDistance() < reach + 4;
+    }
+
     private void come(ServerLevel level) {
         this.d.getLookControl().setLookAt(Vec3.atCenterOf(this.trough));
-        if (this.age % 5 == 0 && this.d.stepUpTo(Vec3.atBottomCenterOf(this.trough), this.reach())) this.go(Step.STAY);
+        Vec3 at = Vec3.atBottomCenterOf(this.trough);
+        if ((this.age % 5 == 0 || this.near(at, this.reach())) && this.d.stepUpTo(at, this.reach())) this.go(Step.STAY);
         else if (this.age > 20 * 25) this.stop(); // there's a fence in the way, or a you. It eats when it eats
     }
 
@@ -304,7 +310,8 @@ public final class Supper {
         this.d.getLookControl().setLookAt(Vec3.atCenterOf(this.bell));
         // it may well be up on something, or hanging from something. Underneath will do
         Vec3 under = new Vec3(this.bell.getX() + 0.5, this.d.getY(), this.bell.getZ() + 0.5);
-        if (this.age % 5 != 0 || !this.d.stepUpTo(under, this.reach() + 0.3) || Math.abs(this.d.getY() - this.bell.getY()) > 6) return;
+        double reach = this.reach() + 0.3;
+        if (this.age % 5 != 0 && !this.near(under, reach) || !this.d.stepUpTo(under, reach) || Math.abs(this.d.getY() - this.bell.getY()) > 6) return;
         // written down first, so that whatever happens next, it's not doing it again tomorrow
         if (!this.atOnce) Journey.note(p, "supper_bell", "rung");
         this.d.act("nuzzle");

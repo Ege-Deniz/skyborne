@@ -22,7 +22,7 @@ export async function viewer(canvas, base) {
   const landP = program(gl, "layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c; uniform mat4 vp; out vec3 w; flat out vec3 nn, cc; void main() { w = p; nn = n; cc = c; gl_Position = vp * vec4(p, 1.); }",
     SKY + "in vec3 w; flat in vec3 nn, cc; out vec4 o; uniform vec3 eye; uniform vec2 fog; uniform float lit; void main() { ivec3 i = ivec3(floor((w - nn * .01) * 16.)); uint h = uint(i.x * 73856093 ^ i.y * 19349663 ^ i.z * 83492791); h = (h ^ (h >> 13)) * 1274126177u; float r = float((h ^ (h >> 16)) & 255u) / 255.; vec3 g = cc * (.86 + r * .28); float d = max(dot(nn, sun), 0.); vec3 c = g * (mix(sky0 * .7 + .05, mix(sky3, sky4, .4) + .12, nn.y * .5 + .5) * lit + sunCol * d * 1.7 + .08); vec3 v = normalize(w - eye); o = vec4(c, 1.); }");
   const land = { vao: gl.createVertexArray(), n: 0 };
-  let now = null, coat = 0, doing = "idle", since = 0, turn = 215, tilt = 9, spin = 0, held = false, t = 0, airborne = 0, enter = 0, once = null, zoom = 1;
+  let now = null, coat = 0, doing = "idle", since = 0, turn = 215, tilt = 9, spin = 0, held = false, t = 0, airborne = 0, enter = 0, once = null, zoom = 1, clock = 0, calm = false;
 
   function build(id) {                                   // a bit of the ground it comes from
     const pal = PLACES[id].ground.map(hex), soil = hex("#6b4c34"), V = [];
@@ -46,6 +46,8 @@ export async function viewer(canvas, base) {
   }
 
   function frame(dt) {
+    clock += dt;
+    if (calm && doing === "idle" && !once && airborne < .01) dt = 0;      // it holds still until it's asked for something
     t += dt; since += dt;
     const d = now && cache[now];
     if (!d || !d.bones) return;
@@ -76,7 +78,7 @@ export async function viewer(canvas, base) {
   // the middle of whatever the list and the card leave free
   let mid = [0, 0], midAt = -1;
   function middle() {
-    if (t - midAt > .5) { midAt = t; const b = canvas.getBoundingClientRect(), l = document.querySelector(".names")?.getBoundingClientRect(), c = document.querySelector(".about")?.getBoundingClientRect(); if (l && c) mid = [((l.left + l.width + c.left) / 2 - b.left) / b.width * 2 - 1, -.06]; }
+    if (clock - midAt > .5) { midAt = clock; const b = canvas.getBoundingClientRect(), l = document.querySelector(".names")?.getBoundingClientRect(), c = document.querySelector(".about")?.getBoundingClientRect(); if (l && c) mid = [((l.left + l.width + c.left) / 2 - b.left) / b.width * 2 - 1, -.06]; }
     return mid;
   }
 
@@ -89,8 +91,8 @@ export async function viewer(canvas, base) {
 
   const get = id => cache[id] || (cache[id] = loadDragon(gl, id, base).then(d => cache[id] = d));
   return {
-    async show(id) { await get(id); now = id; coat = 0; build(id); enter = 0; doing = "idle"; once = null; turn = 128; spin = 34; tilt = 11; },
-    warm: get, coat(i) { coat = i; },
+    async show(id) { await get(id); now = id; coat = 0; build(id); enter = 0; doing = "idle"; once = null; turn = calm ? 215 : 128; spin = calm ? 0 : 34; if (calm) enter = 1; tilt = 11; },
+    warm: get, coat(i) { coat = i; }, calm(on) { calm = on; },
     act(a) { if (a === "roar" || a === "shake" || a === "stretch") { once = a; since = 0; if (doing === "sleep" || doing === "sit") doing = "idle"; } else { doing = a; once = null; } },
     doing: () => doing
   };

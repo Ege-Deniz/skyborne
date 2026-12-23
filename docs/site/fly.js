@@ -101,6 +101,7 @@ export async function start(canvas, base, ui) {
       forward = (k("KeyW") || k("ArrowUp")) - (k("KeyS") || k("ArrowDown"));
       jump = !!k("Space"); descend = !!(k("ShiftLeft") || k("ShiftRight")) || aim.dive; sprint = !!(k("ControlLeft") || k("KeyE")) || aim.boost;
       look.yaw += aim.x * Math.abs(aim.x) * 6.2; look.pitch = lerp(look.pitch, aim.y * 58, .2);
+      look.yaw += (k("ArrowRight") - k("ArrowLeft")) * 3.4;     // no mouse: the arrows do the looking as well
     } else {                                             // left alone it wanders, and can't resist a long swoop
       const s = t * .16; look.yaw = 176 + Math.sin(s) * 24 + Math.sin(s * 2.3) * 11;
       look.pitch = clamp(Math.sin(s * 1.9 + 1) * 17 + (Math.max(12, cloudAt(f.p[0], f.p[2])) + 22 - f.p[1]) * -.9, -26, 24);
@@ -169,7 +170,7 @@ export async function start(canvas, base, ui) {
 
     // the camera: circling while you read, behind you once you fly
     const cy = yaw * rad, fw = [-Math.sin(cy), 0, Math.cos(cy)], rt = [-Math.cos(cy), 0, -Math.sin(cy)];
-    const orbit = t * .05, turnBy = -.34 + Math.sin(orbit) * .3, wide = canvas.clientWidth > 900, od = wide ? 13.5 : 15;
+    const asp_ = canvas.clientWidth / Math.max(1, canvas.clientHeight), orbit = t * .05, turnBy = -.34 + Math.sin(orbit) * .3, wide = asp_ > 1, od = wide ? 13.5 : 15;
     const oe = add(add(add(P, fw, -Math.cos(turnBy) * od), rt, Math.sin(turnBy) * od), [0, 1, 0], 4.4 + Math.sin(orbit * 1.7 + 1) * 1.6);
     const pr = pitch * rad, d = lerp(prev.dist, f.dist, q), ce = add(add(P, [fw[0] * Math.cos(pr), -Math.sin(pr), fw[2] * Math.cos(pr)], -d), [0, 1, 0], 3.1);
     const want = [0, 1, 2].map(i => lerp(oe[i], ce[i], blend));
@@ -179,7 +180,8 @@ export async function start(canvas, base, ui) {
     if (!wide) focus[1] -= 6.4 * (1 - blend);
     if (!cam) cam = { e: want, a: focus }; else { const m = 1 - Math.exp(-dt * lerp(4, 9, blend)); cam.e = add(cam.e, f.v, dt * 20); cam.a = add(cam.a, f.v, dt * 20); cam.e = cam.e.map((v, i) => lerp(v, want[i], m)); cam.a = cam.a.map((v, i) => lerp(v, focus[i], m * 1.0)); }
     const shake = clamp((sp - 1.9) * .06, 0, .12) * blend, e = add(cam.e, [Math.sin(t * 34) * shake, Math.sin(t * 41 + 1) * shake, 0]);
-    const C = camera(stage, e, cam.a, 52 + clamp((sp - .9) * 9, 0, 20) * blend + (canvas.clientHeight > canvas.clientWidth ? 14 : 0), -bank * rad * .28 * blend * (f.roll ? .35 : 1));
+    const crop = Math.min(1, 16 / 9 / asp_), rested = wide ? 2 * Math.atan(Math.tan(26 * rad) * crop) / rad : 66;      // a very wide window sees what site/img/key.webp shows there: the same width, less sky
+    const C = camera(stage, e, cam.a, lerp(rested, wide ? 52 : 66, blend) + clamp((sp - .9) * 9, 0, 20) * blend, -bank * rad * .28 * blend * (f.roll ? .35 : 1));
 
     // draw
     stage.begin();
@@ -217,6 +219,7 @@ export async function start(canvas, base, ui) {
     if (!mine) return;
     if (e.code === "Escape") return ui.stop();
     if (/^(Key[WASDE]|Arrow|Space|Shift|Control)/.test(e.code)) {
+      if (e.code === "Space" && e.target.closest?.(".reins button")) return;      // on Land, Space means Land
       if (!e.metaKey) e.preventDefault();
       if (!e.repeat && /KeyA|KeyD|ArrowLeft|ArrowRight/.test(e.code)) { const now = performance.now(); if (now - (lastTap[e.code] || 0) < 280) roll(/A|Left/.test(e.code.slice(3)) ? 1 : -1); lastTap[e.code] = now; }
       keys.add(e.code);
@@ -224,8 +227,14 @@ export async function start(canvas, base, ui) {
   });
   addEventListener("keyup", e => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
-  whileSeen(canvas, frame);
+  // It's been up for a while before you look. site/img/key.webp and key-tall.webp are pictures of this very moment, so nothing jumps when the
+  // live view takes over from them. Move this moment, or anything in the sky, and they need taking again.
+  for (let i = 0; i < 220; i++) { t += .05; tick(); }
+  flap = .1; flockAt.splice(0, 3, f.p[0] - 64, 58, f.p[2] - 250);
+  let held = false, drawn = 0, shape = "";
+  whileSeen(canvas, (dt, now) => { const s = canvas.clientWidth + "x" + canvas.clientHeight; if (held && s === shape && now - drawn < 1) return; shape = s; drawn = now; frame(held ? 0 : dt); });
   return {
+    pause(on) { held = on; },
     take(on) { mine = on; keys.clear(); aim.x = aim.y = 0; aim.boost = aim.dive = false; look.yaw = f.yaw; look.pitch = 0; },
     hold(what, on) { aim[what] = on; }, roll, state: f
   };

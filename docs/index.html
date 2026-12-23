@@ -2,21 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Skyborne Dragons</title>
-<meta name="description" content="A Minecraft mod about finding a wild dragon, earning its trust and learning to fly together. Nine species, for Minecraft Java 26.3 and NeoForge.">
+<title>Skyborne Dragons, a dragon mod for Minecraft Java 26.3 (NeoForge)</title>
+<meta name="description" content="A Minecraft mod about finding a wild dragon, earning its trust and learning to fly together. Nine species, for Minecraft Java 26.3 and NeoForge. Fly one in your browser first.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2360">
-<meta property="og:title" content="Skyborne Dragons">
-<meta property="og:description" content="Find a wild dragon. Earn its trust. Learn to fly together. A mod for Minecraft Java.">
-<meta property="og:image" content="https://ege-deniz.github.io/skyborne/site/img/social.jpg">
+<link rel="canonical" href="https://ege-deniz.github.io/skyborne/">
+<meta property="og:site_name" content="Skyborne Dragons">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://ege-deniz.github.io/skyborne/">
+<meta property="og:title" content="Skyborne Dragons, a Minecraft mod">
+<meta property="og:description" content="Find a wild dragon. Earn its trust. Learn to fly together. You can fly one in your browser first.">
+<meta property="og:image" content="https://ege-deniz.github.io/skyborne/site/img/social.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Someone in the saddle of a dark blue dragon above blocky clouds at sunrise, with more dragons crossing the sky and the words Skyborne Dragons">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="site/img/icon-64.png">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="site/img/icon-64.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="site/img/icon-180.png">
+<link rel="preload" href="fonts/skyborne-block.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="site/style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap">
-<link rel="stylesheet" href="site/style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap"></noscript>
+<link rel="modulepreload" href="site/engine.js">
+<link rel="modulepreload" href="site/fly.js">
 </head>
 <body>
 <a class="skip" href="#noise">Skip to the story</a>
@@ -26,33 +38,34 @@
   <nav aria-label="Main"><a href="#dragons">The dragons</a><a href="#home">Things to do</a><a href="#questions">Questions</a><a class="get" href="#get">Get the mod</a></nav>
 </header>
 
-<aside class="fall" aria-hidden="true"><div class="line"><i></i></div><p><b>312</b><span>first light</span></p></aside>
+<aside class="fall" aria-hidden="true" hidden><div class="line"><i></i></div><p><b>312</b><span>first light</span></p></aside>
 
 <main>
 <section id="sky" data-y="312" data-when="first light">
-  <img class="still" src="site/img/key.jpg" alt="A rider on a dark blue dragon, banking over a sea of block-shaped cloud at sunrise">
-  <canvas id="flight" aria-label="A dragon and its rider gliding over clouds at dawn"></canvas>
+  <!-- the first moment of the live view, so nothing jumps when that takes over. See the end of site/fly.js -->
+  <picture><source media="(max-aspect-ratio: 1/1)" type="image/webp" srcset="site/img/key-tall.webp"><source type="image/webp" srcset="site/img/key-s.webp 960w, site/img/key.webp 1920w" sizes="max(100vw, 178vh)"><img class="still" src="site/img/key.jpg" width="1920" height="1080" fetchpriority="high" alt="A rider on a dark blue dragon with a tail like a crescent moon, over a sea of block-shaped cloud at sunrise"></picture>
+  <canvas id="flight" role="img" aria-label="A dragon and its rider gliding over clouds at dawn" hidden></canvas>
   <div class="hello">
     <h1>Skyborne Dragons</h1>
     <p>A Minecraft mod about finding a wild dragon, earning its trust, and learning to fly together.</p>
     <div class="do"><a class="btn" href="#get">Get the mod</a><button class="btn ghost" id="take" hidden>Fly this one</button><a class="btn ghost" id="watch" href="site/video/trailer.mp4">Watch the trailer</a></div>
-    <small id="takenote" hidden>It's the mod's own dragon, on the mod's own flight model.</small>
+    <small id="takenote" hidden>It's the mod's own dragon, on the mod's own flight model. <button id="hush" hidden>Pause the picture</button></small>
   </div>
-  <div class="reins" hidden>
-    <p class="how mouse"><b>Mouse</b> steers. <b>Hold click</b> to go faster. <b>Space</b> climbs, <b>Shift</b> dives. <b>A A</b> or <b>D D</b> rolls. Skim the clouds.</p>
+  <div class="reins" role="group" aria-label="Flying" tabindex="-1" hidden>
+    <p class="how mouse"><b>Mouse</b> steers. <b>Hold click</b> to go faster. <b>Space</b> climbs, <b>Shift</b> dives. <b>A A</b> or <b>D D</b> rolls. Skim the clouds. No mouse? The arrow keys steer too. <b>Esc</b> puts you down.</p>
     <p class="how touch">Drag to steer. Skim the clouds.</p>
     <div class="pads"><button data-hold="dive">Dive</button><button data-roll>Roll</button><button data-hold="boost">Faster</button></div>
-    <div class="ends"><button id="mute" aria-pressed="false">Sound off</button><button id="leave">Land</button></div>
+    <div class="ends"><button id="mute">Sound off</button><button id="leave">Land</button></div>
   </div>
 </section>
 
 <dialog id="film" aria-label="The trailer">
-  <video controls playsinline preload="none" poster="site/img/lights.jpg" width="1920" height="1080"><source src="site/video/trailer.mp4" type="video/mp4"></video>
+  <video controls playsinline preload="none" data-poster="site/img/lights.webp" width="1920" height="1080"><source src="site/video/trailer.mp4" type="video/mp4"></video>
   <button class="shut">Close</button>
 </dialog>
 
 <section id="crossing" class="scene" data-y="254" data-when="sunrise">
-  <img src="site/img/crossing.jpg" srcset="site/img/crossing-s.jpg 960w, site/img/crossing.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Two people and a sea dragon on a hilltop, looking up at family after family of dragons crossing the sky">
+  <picture><source type="image/webp" srcset="site/img/crossing-s.webp 960w, site/img/crossing.webp 1920w" sizes="100vw"><img src="site/img/crossing.jpg" srcset="site/img/crossing-s.jpg 960w, site/img/crossing.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Two people and a sea dragon on a hilltop, looking up at family after family of dragons crossing the sky"></picture>
   <div class="say top-right">
     <h2>Some mornings they all go over</h2>
     <p>The birds stop, and you hear wings. Every kind there is, family after family, right across the sky. You can stand there with your mouth open, or you can get on your dragon and go with them.</p>
@@ -60,31 +73,84 @@
 </section>
 
 <section id="noise" class="scene" data-y="196" data-when="early morning">
-  <img src="site/img/hand.jpg" srcset="site/img/hand-s.jpg 960w, site/img/hand.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="In the snow, someone holds out an empty hand and looks away while an ice dragon with antlers leans its head down towards them">
+  <picture><source type="image/webp" srcset="site/img/hand-s.webp 960w, site/img/hand.webp 1920w" sizes="100vw"><img src="site/img/hand.jpg" srcset="site/img/hand-s.jpg 960w, site/img/hand.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="In the snow, someone holds out an empty hand and looks away while an ice dragon with antlers leans its head down towards them"></picture>
   <div class="say dark strip">
     <h2>It starts with a noise</h2>
     <div><p>A few minutes into a new world, something cries out, not far away. It doesn't sound like it's hunting. It sounds like it's stuck. Go and look: there's a dragon staked down under a net, and nobody else is coming.</p>
-    <p>After that it's up to the dragon. Offer fish, or crouch with nothing in your hand, look at something else, and wait.</p></div>
+    <p>After that it's up to the dragon. Offer fish, or crouch with nothing in your hand, look at something else, and wait.</p>
+    <p><a href="hand/">There's one on the hill right now. Hold out a hand.</a></p></div>
   </div>
 </section>
 
 <section id="dragons" data-y="150" data-when="mid-morning">
-  <canvas id="dragon" tabindex="0" aria-label="A dragon you can turn round by dragging, or with the left and right arrow keys"></canvas>
+  <picture id="herd"><source type="image/webp" srcset="site/img/nine-s.webp 960w, site/img/nine.webp 1920w" sizes="100vw"><img src="site/img/nine.jpg" width="1920" height="1080" loading="lazy" alt="Nine very different dragons on a grassy hillside at dusk, some standing, some flying"></picture>
+  <canvas id="dragon" hidden tabindex="0" role="application" aria-label="Nightglide. Turn it round with the left and right arrow keys, or by dragging."></canvas>
   <div class="cast">
     <h2>Nine of them</h2>
-    <div class="names" role="tablist" aria-label="Species"></div>
+    <div class="names" role="tablist" aria-label="The nine dragons" hidden></div>
   </div>
-  <div class="about" aria-live="polite">
-    <h3></h3>
-    <p class="who"></p>
-    <dl></dl>
-    <div class="coats" role="group" aria-label="Coat"></div>
-    <div class="acts" role="group" aria-label="Ask it to"><button data-act="fly">Fly</button><button data-act="roar">Roar</button><button data-act="sit">Sit</button><button data-act="sleep">Sleep</button></div>
+  <div class="about">
+    <article id="nightglide">
+      <h3>Nightglide</h3>
+      <p class="who">A curious cat with bat wings. The fastest of them, and you rarely hear it coming.</p>
+      <dl><div><dt>Breathes</dt><dd>a bolt of plasma that bursts</dd></div><div><dt>Lives in</dt><dd>forests and the open night</dd></div><div><dt>At home it</dt><dd>can't stand a mess, and puts what's lying about into the nearest chest</dd></div></dl>
+      <ul class="coats" aria-label="Coats"><li data-coat="" style="--c:#2a2d44"><span>Midnight</span></li><li data-coat="ashwing" style="--c:#8d8f98"><span>Ashwing</span></li><li data-coat="duskrose" style="--c:#a5627c"><span>Duskrose</span></li><li data-coat="mosslight" style="--c:#4a6a4c"><span>Mosslight</span></li><li data-coat="moonpale" style="--c:#dfe3f0"><span>Moonpale</span></li></ul>
+    </article>
+    <article id="cinderhorn">
+      <h3>Cinderhorn</h3>
+      <p class="who">A walking boulder, and a grump. Slow, heavy and very hard to upset, except that it's always upset.</p>
+      <dl><div><dt>Breathes</dt><dd>lava</dd></div><div><dt>Lives in</dt><dd>badlands and savanna</dd></div><div><dt>At home it</dt><dd>breathes on the furnace; it's quicker</dd></div></dl>
+      <ul class="coats" aria-label="Coats"><li data-coat="" style="--c:#4c3a34"><span>Basalt</span></li><li data-coat="ochre" style="--c:#c08a3a"><span>Ochre</span></li><li data-coat="rust" style="--c:#9a4a2c"><span>Rust</span></li><li data-coat="slate" style="--c:#59626c"><span>Slate</span></li><li data-coat="soulfire" style="--c:#2f6d74"><span>Soulfire</span></li></ul>
+    </article>
+    <article id="tidewyrm">
+      <h3>Tidewyrm</h3>
+      <p class="who">A sea serpent that never quite stops swaying. It doesn't stop at the water, either: it flies on underneath.</p>
+      <dl><div><dt>Breathes</dt><dd>scalding steam</dd></div><div><dt>Lives in</dt><dd>beaches and rivers</dd></div><div><dt>At home it</dt><dd>waters the garden</dd></div></dl>
+      <ul class="coats" aria-label="Coats"><li data-coat="" style="--c:#1f7f8c"><span>Lagoon</span></li><li data-coat="coral" style="--c:#e2846c"><span>Coral</span></li><li data-coat="kelp" style="--c:#5f7f3a"><span>Kelp</span></li><li data-coat="abyss" style="--c:#1c2c5c"><span>Abyss</span></li><li data-coat="pearl" style="--c:#e8e2ea"><span>Pearl</span></li></ul>
+    </article>
+    <article id="rimeback">
+      <h3>Rimeback</h3>
+      <p class="who">An old king with antlers. Slow, calm, head held high, and the widest wings of the nine.</p>
+      <dl><div><dt>Breathes</dt><dd>frost</dd></div><div><dt>Lives in</dt><dd>snowy plains and cold forests</dd></div><div><dt>At home it</dt><dd>goes fishing, and keeps the trough full</dd></div></dl>
+      <ul class="coats" aria-label="Coats"><li data-coat="" style="--c:#e8eefa"><span>Snowfall</span></li><li data-coat="stormcloud" style="--c:#6c7690"><span>Stormcloud</span></li><li data-coat="fawn" style="--c:#b48a62"><span>Fawn</span></li><li data-coat="glacier" style="--c:#8cc4ea"><span>Glacier</span></li><li data-coat="aurora" style="--c:#8adfc0"><span>Aurora</span></li></ul>
+    </article>
+    <article id="twinstorm">
+      <h3>Twinstorm</h3>
+      <p class="who">Two heads and one long argument. Flies fastest in the middle of a thunderstorm.</p>
+      <dl><div><dt>Breathes</dt><dd>lightning that jumps from one to the next</dd></div><div><dt>Lives in</dt><dd>windswept hills and mountains</dd></div><div><dt>At home it</dt><dd>sleeps one head at a time; the other one's on guard</dd></div></dl>
+      <ul class="coats" aria-label="Coats"><li data-coat="" style="--c:#3c3a5c"><span>Thunderhead</span></li><li data-coat="verdigris" style="--c:#4c8c7c"><span>Verdigris</span></li><li data-coat="dustdevil" style="--c:#b88c54"><span>Dustdevil</span></li><li data-coat="nightstorm" style="--c:#1c1c34"><span>Nightstorm</span></li><li data-coat="sunstorm" style="--c:#eec04c"><span>Sunstorm</span></li></ul>
+    </article>
+    <article id="thornquill">
+      <h3>Thornquill</h3>
+      <p class="who">A puppy with a back full of needles. Small, round, delighted to see you, and it bounces.</p>
+      <dl><div><dt>Breathes</dt><dd>a fan of spines</dd></div><div><dt>Lives in</dt><dd>plains and open hills</dd></div><div><dt>At home it</dt><dd>rolls in the vegetables, which seems to help</dd></div></dl>
+      <ul class="coats" aria-label="Coats"><li data-coat="" style="--c:#6ca43c"><span>Meadow</span></li><li data-coat="autumn" style="--c:#c4702c"><span>Autumn</span></li><li data-coat="berry" style="--c:#8c3464"><span>Berry</span></li><li data-coat="cactus" style="--c:#3c7c5c"><span>Cactus</span></li><li data-coat="blossom" style="--c:#f0a4c0"><span>Blossom</span></li></ul>
+    </article>
+    <article id="duneskate">
+      <h3>Duneskate</h3>
+      <p class="who">A shadow over the dunes. At rest it's only two eyes in the sand, and the ones on its wings aren't real.</p>
+      <dl><div><dt>Breathes</dt><dd>a blast of sand</dd></div><div><dt>Lives in</dt><dd>deserts</dd></div><div><dt>At home it</dt><dd>digs, looks at what it found, and brings you some of it</dd></div></dl>
+      <ul class="coats" aria-label="Coats"><li data-coat="" style="--c:#d8a468"><span>Dune</span></li><li data-coat="redrock" style="--c:#b4553a"><span>Redrock</span></li><li data-coat="saltpan" style="--c:#e8e0d4"><span>Saltpan</span></li><li data-coat="oasis" style="--c:#4ca094"><span>Oasis</span></li><li data-coat="mirage" style="--c:#a88cc8"><span>Mirage</span></li></ul>
+    </article>
+    <article id="mirehood">
+      <h3>Mirehood</h3>
+      <p class="who">A swamp crocodile with a cobra's hood and a small garden on its back. The hood goes up when it's cross, when it's pleased, and when it rains.</p>
+      <dl><div><dt>Breathes</dt><dd>a cloud of spores</dd></div><div><dt>Lives in</dt><dd>swamps and jungles</dd></div><div><dt>At home it</dt><dd>sits somewhere damp until there are mushrooms</dd></div></dl>
+      <ul class="coats" aria-label="Coats"><li data-coat="" style="--c:#56682f"><span>Bog</span></li><li data-coat="peat" style="--c:#5c4430"><span>Peat</span></li><li data-coat="lily" style="--c:#7ca870"><span>Lily</span></li><li data-coat="blackwater" style="--c:#262c30"><span>Blackwater</span></li><li data-coat="wisp" style="--c:#9cd0a4"><span>Wisp</span></li></ul>
+    </article>
+    <article id="lumenmoth">
+      <h3>Lumenmoth</h3>
+      <p class="who">Four painted wings, a fur collar and a lantern for a tail. It weighs about as much as a good idea.</p>
+      <dl><div><dt>Breathes</dt><dd>too much light</dd></div><div><dt>Lives in</dt><dd>cherry groves, meadows and birch woods</dd></div><div><dt>At home it</dt><dd>does the flowers, and looks in on the bees</dd></div></dl>
+      <ul class="coats" aria-label="Coats"><li data-coat="" style="--c:#b8dca4"><span>Luna</span></li><li data-coat="rosy" style="--c:#f0a0b0"><span>Rosy</span></li><li data-coat="bark" style="--c:#8c7050"><span>Bark</span></li><li data-coat="bluebell" style="--c:#6c7cd0"><span>Bluebell</span></li><li data-coat="midnight_sun" style="--c:#f0b440"><span>Midnight Sun</span></li></ul>
+    </article>
+    <div class="acts" role="group" aria-label="Ask it to" hidden><button data-act="fly">Fly</button><button data-act="roar">Roar</button><button data-act="sit">Sit</button><button data-act="sleep">Sleep</button></div>
   </div>
+  <p class="vh" id="whonow" aria-live="polite"></p>
 </section>
 
 <section id="flying" class="scene" data-y="104" data-when="noon">
-  <img src="site/img/pip.jpg" srcset="site/img/pip-s.jpg 960w, site/img/pip.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Two riders on a sea dragon, wings lit from behind, skimming a bright blue sea. The small one at the back has both arms in the air">
+  <picture><source type="image/webp" srcset="site/img/pip-s.webp 960w, site/img/pip.webp 1920w" sizes="100vw"><img src="site/img/pip.jpg" srcset="site/img/pip-s.jpg 960w, site/img/pip.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Two riders on a sea dragon, wings lit from behind, skimming a bright blue sea. The small one at the back has both arms in the air"></picture>
   <div class="say strip">
     <h2>You can't do it wrong</h2>
     <div><p>The dragon looks where you look. You can't stall, and you never fight it. Dive, and the speed carries you all the way through the pull-out, so a long swoop low over the water feels as big as it looks.</p></div>
@@ -116,7 +182,7 @@
 </section>
 
 <section id="home" class="scene" data-y="71" data-when="afternoon">
-  <img src="site/img/goats.jpg" srcset="site/img/goats-s.jpg 960w, site/img/goats.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="An ice dragon carries a goat in its claws towards a basket on a post, chased by two other riders over a village built in a dragon's bones">
+  <picture><source type="image/webp" srcset="site/img/goats-s.webp 960w, site/img/goats.webp 1920w" sizes="100vw"><img src="site/img/goats.jpg" srcset="site/img/goats-s.jpg 960w, site/img/goats.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="An ice dragon carries a goat in its claws towards a basket on a post, chased by two other riders over a village built in a dragon's bones"></picture>
   <div class="say strip">
     <h2>The goat run</h2>
     <div><p>Ring the bell twice and somebody lets the goats out. Snatch them off the hill, drop them in your basket from the air, and roll if somebody comes up beside you, because they're after yours. They say nobody has ever got Old Marigold into a basket.</p></div>
@@ -125,8 +191,8 @@
 <section class="more late">
   <h2>What do you do all day?</h2>
   <div class="pair">
-    <figure><img src="site/img/hatchling.jpg" srcset="site/img/hatchling-s.jpg 960w, site/img/hatchling.jpg 1920w" sizes="(max-width: 900px) 100vw, 46vw" width="1920" height="1080" loading="lazy" alt="Someone stands in a cherry grove with a round green hatchling sitting on their head, while its parent looks on"><figcaption><h3>Carry it on your head</h3><p>A hatchling is small enough to sit up there. Jump off something and it beats its wings as hard as it can, and you come down slower than you should.</p></figcaption></figure>
-    <figure><img src="site/img/fetch.jpg" srcset="site/img/fetch-s.jpg 960w, site/img/fetch.jpg 1920w" sizes="(max-width: 900px) 100vw, 46vw" width="1920" height="1080" loading="lazy" alt="A dragon bounds through the grass with a woolly ball in its mouth, straight back to the person who threw it"><figcaption><h3>Throw the ball</h3><p>They all chase it, and no two of them are the same about giving it back. Throw it off a cliff and watch what happens.</p></figcaption></figure>
+    <figure><picture><source type="image/webp" srcset="site/img/hatchling-s.webp 960w, site/img/hatchling.webp 1920w" sizes="(max-width: 900px) 100vw, 46vw"><img src="site/img/hatchling.jpg" srcset="site/img/hatchling-s.jpg 960w, site/img/hatchling.jpg 1920w" sizes="(max-width: 900px) 100vw, 46vw" width="1920" height="1080" loading="lazy" alt="Someone stands in a cherry grove with a round green hatchling sitting on their head, while its parent looks on"></picture><figcaption><h3>Carry it on your head</h3><p>A hatchling is small enough to sit up there. Jump off something and it beats its wings as hard as it can, and you come down slower than you should.</p></figcaption></figure>
+    <figure><picture><source type="image/webp" srcset="site/img/fetch-s.webp 960w, site/img/fetch.webp 1920w" sizes="(max-width: 900px) 100vw, 46vw"><img src="site/img/fetch.jpg" srcset="site/img/fetch-s.jpg 960w, site/img/fetch.jpg 1920w" sizes="(max-width: 900px) 100vw, 46vw" width="1920" height="1080" loading="lazy" alt="A dragon bounds through the grass with a woolly ball in its mouth, straight back to the person who threw it"></picture><figcaption><h3>Throw the ball</h3><p>They all chase it, and no two of them are the same about giving it back. Throw it off a cliff and watch what happens.</p></figcaption></figure>
   </div>
   <div class="cols six">
     <div><h3>Raise one from an egg</h3><p>Keep it warm by a campfire. It hatches mostly head, grows a little every day, and might wear a coat its grandparents had.</p></div>
@@ -139,15 +205,36 @@
 </section>
 
 <section id="haven" class="scene" data-y="64" data-when="dusk">
-  <img src="site/img/village.jpg" srcset="site/img/village-s.jpg 960w, site/img/village.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Haven at dusk, seen from above: the bones of an enormous dragon curled up asleep on the shore, with a lamplit village built inside them">
+  <picture><source type="image/webp" srcset="site/img/village-s.webp 960w, site/img/village.webp 1920w" sizes="100vw"><img src="site/img/village.jpg" srcset="site/img/village-s.jpg 960w, site/img/village.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Haven at dusk, seen from above: the bones of an enormous dragon curled up asleep on the shore, with a lamplit village built inside them"></picture>
   <div class="say strip">
     <h2>Haven</h2>
     <div><p>It isn't a hill. She came down in a storm, long ago, and put her wing over whoever was on the beach, and they never left. The great hall is under her ribs and the forge is in her mouth. Once you've flown, your dragon knows the way. Maren, Tobb, Isla, Oren and Pip live there with dragons of their own, and four nests are swept every morning, just in case.</p></div>
   </div>
 </section>
 
+<section class="more dusk" id="ingame">
+  <h2>Straight out of the game</h2>
+  <p class="lead">Every other picture on this page was rendered from the mod's own models. These five are what you'll see on your own screen: plain Minecraft, no shaders.</p>
+  <figure class="wide"><picture><source type="image/webp" srcset="site/img/game-home-s.webp 800w, site/img/game-home.webp 1920w" sizes="(max-width: 900px) 100vw, 92vw"><img src="site/img/game-home.jpg" width="1920" height="1080" loading="lazy" alt="In the game: a rider on a dark blue dragon banks over Haven at sunset, with the village inside the bones below and the sun beside the wing"></picture>
+    <figcaption><p>Haven, a little before dark. Come back to your own place after a day away, and two of the ones you left there fly out to meet you.</p></figcaption></figure>
+  <div class="pair">
+    <figure><picture><source type="image/webp" srcset="site/img/game-leap-s.webp 800w, site/img/game-leap.webp 1600w" sizes="(max-width: 900px) 100vw, 46vw"><img src="site/img/game-leap.jpg" width="1600" height="900" loading="lazy" alt="In the game: a green sea dragon has leapt out of the water and arcs over a rider on an ice dragon flying low above the sea"></picture><figcaption><p><b>Fly low over deep water and look down.</b> Something is keeping up with you.</p></figcaption></figure>
+    <figure><picture><source type="image/webp" srcset="site/img/game-storm-s.webp 800w, site/img/game-storm.webp 1600w" sizes="(max-width: 900px) 100vw, 46vw"><img src="site/img/game-storm.jpg" width="1600" height="900" loading="lazy" alt="In the game: a rider on a two-headed dragon glides over a floor of grey cloud towards floating islands with cherry trees"></picture><figcaption><p><b>It's pouring down there.</b> Climb out of the top of a storm and it stops raining, because you're above it.</p></figcaption></figure>
+    <figure><picture><source type="image/webp" srcset="site/img/game-guest-s.webp 800w, site/img/game-guest.webp 1600w" sizes="(max-width: 900px) 100vw, 46vw"><img src="site/img/game-guest.jpg" width="1600" height="900" loading="lazy" alt="In the game: a wet night, and an ice dragon with antlers asleep on the floor of a small lamplit stable"></picture><figcaption><p><b>Always make one nest too many.</b> On the first wet night, somebody you once cut loose might be asleep in it.</p></figcaption></figure>
+    <figure><picture><source type="image/webp" srcset="site/img/game-pip-s.webp 800w, site/img/game-pip.webp 1600w" sizes="(max-width: 900px) 100vw, 46vw"><img src="site/img/game-pip.jpg" width="1600" height="900" loading="lazy" alt="In the game: six crayon drawings on a plank wall, each of a player and a different dragon, signed Pip"></picture><figcaption><p><b>Give Pip some paper while your dragon's about.</b> You'll both be in the drawing. It's a good likeness of the dragon.</p></figcaption></figure>
+  </div>
+  <div class="cols six">
+    <div><h3>It's scared of a chicken</h3><p>Or a cat, or a frog, or a rabbit. Each of them has one. It gets behind you and makes itself as flat as something that size will go.</p></div>
+    <div><h3>It waits at the top</h3><p>Go down a mine and it lies down where you last had the sky over you. If you're only just under the grass, you can hear it purring through the stone.</p></div>
+    <div><h3>They go up without you</h3><p>On a clear morning the ones at home fly round the house a few times before breakfast. One always stays in bed.</p></div>
+    <div><h3>Don't stop to get on</h3><p>Run and grab the saddle, and it's already moving. Or run it straight off a cliff. It opens its wings.</p></div>
+    <div><h3>It keeps things</h3><p>A tuft of wool, a boot, a bit of paper. Something small from what the two of you did, carried home and put down by the bed.</p></div>
+    <div><h3>Four never came home</h3><p>Umbra, Static, Sirocco and Wick. If you find one in somebody's cage, it'll have a strip of blue cloth on its strap. It knows the way back.</p></div>
+  </div>
+</section>
+
 <section id="lights" class="scene" data-y="90" data-when="nightfall, full moon">
-  <img src="site/img/lights.jpg" srcset="site/img/lights-s.jpg 960w, site/img/lights.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Hundreds of paper lanterns rise at nightfall over a village built in the bones of a sleeping dragon while three dragons glide between them">
+  <picture><source type="image/webp" srcset="site/img/lights-s.webp 960w, site/img/lights.webp 1920w" sizes="100vw"><img src="site/img/lights.jpg" srcset="site/img/lights-s.jpg 960w, site/img/lights.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Hundreds of paper lanterns rise at nightfall over a village built in the bones of a sleeping dragon while three dragons glide between them"></picture>
   <div class="say strip">
     <h2>Lantern Night</h2>
     <div><p>When the moon is full, the village lets its lanterns go, and everyone has somebody to send one up for. They'll press two into your hands. Light yours, then get on your dragon and fly up between them. The music is only for this.</p></div>
@@ -155,7 +242,7 @@
 </section>
 
 <section id="elder" class="scene" data-y="64" data-when="midnight, looking up">
-  <img src="site/img/elder.jpg" srcset="site/img/elder-s.jpg 960w, site/img/elder.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="An enormous star-flecked dragon with trees growing on its back, drifting through the night sky beside a rider on a moth-winged dragon no bigger than its eye">
+  <picture><source type="image/webp" srcset="site/img/elder-s.webp 960w, site/img/elder.webp 1920w" sizes="100vw"><img src="site/img/elder.jpg" srcset="site/img/elder-s.jpg 960w, site/img/elder.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="An enormous star-flecked dragon with trees growing on its back, drifting through the night sky beside a rider on a moth-winged dragon no bigger than its eye"></picture>
   <div class="say top-left">
     <h2>Something very big lives up there</h2>
     <p>It's about sixty blocks long, with a small wood growing on its back, and it's old enough not to mind you. You'll hear it before you see it. Fly beside it for a while.</p>
@@ -163,7 +250,7 @@
 </section>
 
 <section id="wing" class="scene" data-y="64" data-when="the small hours">
-  <img src="site/img/shelter.jpg" srcset="site/img/shelter-s.jpg 960w, site/img/shelter.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Heavy rain at night. A dark blue dragon lies in the grass holding one wing out like a roof, and someone sits dry underneath it beside a lantern and a hatchling">
+  <picture><source type="image/webp" srcset="site/img/shelter-s.webp 960w, site/img/shelter.webp 1920w" sizes="100vw"><img src="site/img/shelter.jpg" srcset="site/img/shelter-s.jpg 960w, site/img/shelter.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="Heavy rain at night. A dark blue dragon lies in the grass holding one wing out like a roof, and someone sits dry underneath it beside a lantern and a hatchling"></picture>
   <div class="say top-right">
     <h2>And then it rains</h2>
     <p>Stand quietly beside a dragon that trusts you and it puts a wing over you. The rain stops falling where you are, and you can hear it on the wing instead. At night, crouch under there and keep still. You'll dream about something the two of you did.</p>
@@ -171,7 +258,7 @@
 </section>
 
 <section id="hollow" class="scene" data-y="-38" data-when="no telling">
-  <img src="site/img/hollow.jpg" srcset="site/img/hollow-s.jpg 960w, site/img/hollow.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="In a drowned teal cavern, a rider hovers in front of a tower of glowing crystal and two burning eyes in the dark">
+  <picture><source type="image/webp" srcset="site/img/hollow-s.webp 960w, site/img/hollow.webp 1920w" sizes="100vw"><img src="site/img/hollow.jpg" srcset="site/img/hollow-s.jpg 960w, site/img/hollow.jpg 1920w" sizes="100vw" width="1920" height="1080" loading="lazy" alt="In a drowned teal cavern, a rider hovers in front of a tower of glowing crystal and two burning eyes in the dark"></picture>
   <div class="say low-left">
     <h2>And something is asleep down here</h2>
     <p>Free a dragon, then go up and fly beside the big one. That's all this page is going to say about it.</p>
@@ -182,8 +269,9 @@
   <div class="wrap">
     <h2>Getting it</h2>
     <p class="lead">Skyborne Dragons is free. It's a beta, and the newest parts have had the least testing, so keep a backup of any world you care about.</p>
+    <p class="lead">Never had a dragon before? Tobb wrote down <a href="first-day/">how the first day goes</a>. He fell off twice.</p>
     <ol>
-      <li><h3>Minecraft Java 26.3</h3><p>The Java edition, from the normal launcher.</p></li>
+      <li><h3>Minecraft Java 26.3</h3><p>The Java edition, from the normal launcher, on a computer. A phone won't do it.</p></li>
       <li><h3>NeoForge</h3><p>Version 26.3.0.119 or newer, from <a href="https://neoforged.net">neoforged.net</a>. Run the installer and pick "client".</p></li>
       <li><h3>GeckoLib</h3><p>It moves the dragons. Get 5.5.7 or newer for NeoForge from <a href="https://modrinth.com/mod/geckolib">its own page</a> and put it in your <code>mods</code> folder.</p></li>
       <li><h3>Skyborne Dragons</h3><p>Put it in the same folder, start the NeoForge profile, and make a world, or open one you have.</p><a class="btn" href="https://github.com/Ege-Deniz/skyborne/releases">Download from GitHub</a></li>
@@ -196,14 +284,14 @@
   <div class="wrap">
     <h2>Questions</h2>
     <details><summary>Will a dragon burn my house down?</summary><p>No. Breath never breaks or burns anything you've built unless a server owner turns that on.</p></details>
-    <details><summary>How do I make the saddle?</summary><p>Five leather, one string, two iron ingots: three leather in a row, then leather, string, leather, then the two irons underneath. It appears in your recipe book once you've cut a dragon loose or tamed one.</p></details>
+    <details><summary>How do I make the saddle?</summary><p>Five leather, one string, two iron ingots: three leather in a row, then leather, string, leather, then the two irons underneath. It appears in your recipe book once you've cut a dragon loose or tamed one. There's <a href="first-day/#saddle">a drawing of it</a>.</p></details>
     <details><summary>Can my dragon die?</summary><p>Not in a fight. It goes down, and gets up again when you bring it something to eat or sit with it for a while. There's a setting if you'd rather have it the other way.</p></details>
     <details><summary>Can I add it to a world I already have?</summary><p>Yes. Back it up first. The first cry and Haven still happen; nests, sky islands and camps only turn up in country nobody has been to yet.</p></details>
     <details><summary>Does it work with friends?</summary><p>It's built for it: they can ride behind you, race you and see everything you do. It hasn't been tried with a crowd yet, so if something breaks, <a href="https://github.com/Ege-Deniz/skyborne/issues">say so</a>.</p></details>
     <details><summary>Bedrock, Fabric, older versions?</summary><p>Not at the moment. Only Minecraft Java 26.3 with NeoForge.</p></details>
     <details><summary>Is this How to Train Your Dragon?</summary><p>No, and it has nothing from it. It started from how those films made everyone feel, and then went its own way: these dragons, people, places, sounds and stories are its own.</p></details>
     <details><summary>Why does Minecraft warn me about experimental settings?</summary><p>Because the mod adds a place of its own. That's Minecraft's standard notice for any added dimension.</p></details>
-    <details><summary>How was it made?</summary><p>By Ege Deniz, working with Claude, an AI model made by Anthropic. Ege decides what it should feel like and what isn't good enough yet. Claude wrote most of the code, and scripts that build the models, textures and sounds. Nothing came out of an image generator: the pictures here are 3D renders of the mod's own models, not screenshots, and the two dragons you can touch are the real thing.</p></details>
+    <details><summary>How was it made?</summary><p>By Ege Deniz, working with Claude, an AI model made by Anthropic. Ege decides what it should feel like and what isn't good enough yet. Claude wrote most of the code, and scripts that build the models, textures and sounds. Nothing came out of an image generator: the five pictures marked as straight out of the game are screenshots, the rest are 3D renders of the mod's own models, and the two dragons you can touch are the real thing.</p></details>
     <details><summary>Can I put it in a modpack or a video?</summary><p>Videos: yes, please, and send a link. Modpacks: <a href="https://github.com/Ege-Deniz/skyborne/issues">ask first</a> for now.</p></details>
   </div>
 </section>
@@ -211,7 +299,7 @@
 
 <footer>
   <p class="big">See you in the sky</p>
-  <p><a href="https://github.com/Ege-Deniz/skyborne">Source on GitHub</a> <a href="https://github.com/Ege-Deniz/skyborne/issues">Report a problem</a> <a href="site/press/">Press kit</a></p>
+  <nav aria-label="More"><a href="first-day/">Your first day</a> <a href="news/">What changed</a> <a href="site/press/">Press kit</a> <a href="https://github.com/Ege-Deniz/skyborne">Source on GitHub</a> <a href="https://github.com/Ege-Deniz/skyborne/issues">Report a problem</a> <a href="#sky">Back up</a></nav>
   <p class="legal">Built on NeoForge and GeckoLib. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. Not affiliated with DreamWorks either.</p>
 </footer>
 <script type="module" src="site/main.js"></script>

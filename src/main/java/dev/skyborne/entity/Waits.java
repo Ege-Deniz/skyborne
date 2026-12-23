@@ -175,6 +175,11 @@ final class Waits {
             this.coolOff = 200;
             return false;
         }
+        if (this.step == Step.GO && this.d.isOrderedToSit()) { // told to stay, on the way there. Then this is where it stays
+            this.d.getNavigation().stop();
+            this.clear();
+            return false;
+        }
         if (!(owner instanceof ServerPlayer p) || this.shutFor == 0 || !p.isAlive() || p.getVehicle() instanceof DragonEntity || this.d.getTarget() != null
                 || this.d.hurtTime > 0 || this.d.isLeashed() || this.d.isNetted() || this.trouble(p)) {
             if (this.step != Step.NONE) this.up(owner != null && this.shutFor == 0);

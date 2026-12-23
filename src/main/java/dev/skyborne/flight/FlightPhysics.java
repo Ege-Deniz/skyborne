@@ -110,6 +110,14 @@ public final class FlightPhysics {
             takeOff(d, in.sprint() || f.speed > 0.2);
             return;
         }
+        // over the edge of something: it opens its wings when you ask, and by itself if there's a good way to go
+        if (!d.onGround() && !d.isInWater() && (jumpEdge || d.getDeltaMovement().y < -0.5 && gapBelow(d.level(), d.position(), 7) > 5)) {
+            f.flying = true;
+            f.caughtMidair(f.speed);
+            f.pose = FlightPose.GLIDE;
+            sound(d, dev.skyborne.registry.ModSounds.FLAP.get(), 1.0F, d.getSpecies().flapPitch * 0.9F);
+            return;
+        }
         d.setSpeed(d.groundSpeed() * (in.sprint() ? 1.5F : 1.0F));
         d.walkTravel(groundInput);
         if (d.isInWater()) afloat(d, groundInput);

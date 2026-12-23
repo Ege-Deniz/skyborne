@@ -427,7 +427,7 @@ public final class FlightClient {
     private static void renderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
         DragonEntity d = steeredDragon();
         Minecraft mc = Minecraft.getInstance();
-        if (d == null || !SkyborneClientConfig.FLIGHT_HUD.get() || LetGo.leading()) return; // nothing to keep an eye on: look out of the window
+        if (d == null || mc.gui.hud.isHidden() || !SkyborneClientConfig.FLIGHT_HUD.get() || LetGo.leading()) return; // nothing to keep an eye on: look out of the window
         FlightState f = d.flight;
         Font font = mc.font;
         mc.gui.hud.rightHeight = Math.max(mc.gui.hud.rightHeight, 70); // and whatever the game has to say goes above all this

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What changed. Skyborne Dragons, a Minecraft mod</title>
+<meta name="description" content="Every version of the Minecraft mod Skyborne Dragons, newest first: one line from a dragon's diary, then the plain list.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2360">
+<link rel="canonical" href="https://ege-deniz.github.io/skyborne/news/">
+<meta property="og:site_name" content="Skyborne Dragons">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ege-deniz.github.io/skyborne/news/">
+<meta property="og:title" content="What changed in Skyborne Dragons">
+<meta property="og:description" content="Every version of the Minecraft mod, newest first: one line from a dragon's diary, then the plain list.">
+<meta property="og:image" content="https://ege-deniz.github.io/skyborne/site/img/social.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Someone in the saddle of a dark blue dragon above blocky clouds at sunrise, with more dragons crossing the sky and the words Skyborne Dragons">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="../site/img/icon-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="../site/img/icon-180.png">
+<link rel="preload" href="../fonts/skyborne-block.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="../site/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap"></noscript>
+<style>
+  body { background: #1b2360; }
+  .bar { position: static; color: var(--cloud); }
+  .log { max-width: calc(1060px + var(--pad) * 2); margin: auto; padding: clamp(36px, 7vw, 96px) var(--pad) clamp(70px, 10vw, 140px); }
+  .log h1 { font-size: clamp(44px, 6vw, 92px); margin-bottom: .3em; } .log > .lead { max-width: 30em; }
+  .version { border-top: 4px solid rgb(255 255 255 / .28); margin-top: clamp(44px, 6vw, 76px); padding-top: clamp(26px, 3vw, 40px); }
+  .version h2 { font-size: clamp(26px, 2.4vw, 34px); color: var(--lamp); margin: 0; } .version time { display: block; margin-top: 4px; }
+  .diary { margin: clamp(22px, 3vw, 36px) 0 clamp(30px, 4vw, 48px); font-family: var(--block); font-size: clamp(30px, 3.9vw, 58px); line-height: 1.14; text-wrap: balance; max-width: 21em; }
+  .version img { width: 100%; height: auto; clip-path: var(--notch); margin-bottom: clamp(30px, 4vw, 48px); }
+  .version ul { padding-left: 1.1em; max-width: 40em; } .version li + li { margin-top: .5em; } .version li::marker { content: "\25AA\2002"; color: var(--lamp); }
+  .version h3 { margin: 1.5em 0 .5em; }
+</style>
+</head>
+<body>
+<a class="skip" href="#log">Skip to the versions</a>
+<header class="bar">
+  <a class="mark" href="../">Skyborne</a>
+  <nav aria-label="Main"><a href="../#dragons">The dragons</a><a href="../#home">Things to do</a><a href="../#questions">Questions</a><a class="get" href="../#get">Get the mod</a></nav>
+</header>
+
+<main class="log" id="log">
+  <h1>What changed</h1>
+  <p class="lead">Every dragon keeps a diary. This is the line it wrote the morning after each new version, and under that is what we did.</p>
+
+  <!-- Newest first. One <section class="version"> each: the number, the day, one line in the dragon's diary voice (short, and about something
+       you'd notice in the game), then the plain list. Fixes nobody would notice go in the list and not in the diary.
+       Change docs/updates.json at the same time, so that the Mods screen in the game knows about it too. -->
+
+  <section class="version" id="v0.1.1">
+    <h2>0.1.1</h2>
+    <time datetime="2026-12-23">23 December 2026</time>
+    <p class="diary">There was a chicken. I stood behind you. We don't have to talk about it.</p>
+    <picture><source type="image/webp" srcset="../site/img/game-leap-s.webp 800w, ../site/img/game-leap.webp 1600w" sizes="(max-width: 1160px) 90vw, 1060px"><img src="../site/img/game-leap.jpg" width="1600" height="900" alt="In the game: a green sea dragon has leapt out of the water and arcs over a rider flying low above the sea"></picture>
+    <p>More for them to do when you're not asking for anything, more to come across on the way somewhere, and some things put right. If you have 0.1.0, take this one instead.</p>
+    <h3>New at home</h3>
+    <ul>
+      <li>Each kind is scared of one small animal, and hides behind you. It gets over it, in the end.</li>
+      <li>An empty nest might have somebody in it on a wet night.</li>
+      <li>On clear mornings the ones at home fly round the house before breakfast.</li>
+      <li>They look round a new home first, and each kind has things it likes there and one thing it can't stand.</li>
+      <li>They bring small things home from what you did together, and keep them by the bed.</li>
+      <li>Two of them come out to meet you when you've been away.</li>
+      <li>Hang a bell near the trough and ring it when there's food. They learn what it means. Then they learn to ring it themselves.</li>
+    </ul>
+    <h3>New out there</h3>
+    <ul>
+      <li>Storms have a top. Above it, it isn't raining.</li>
+      <li>Something keeps up with you under deep water. On nights with hardly any moon, a wingtip leaves a line of light in the clouds.</li>
+      <li>Four dragons from Haven are missing. They can go home.</li>
+      <li>Pip draws the two of you, if you bring paper.</li>
+      <li>Your dragon waits for you outside a mine, and warns you when something's behind you.</li>
+    </ul>
+    <h3>Riding</h3>
+    <ul>
+      <li>Run and grab the saddle, and it's already moving.</li>
+      <li>Go over the edge of something and it opens its wings by itself.</li>
+      <li>On water it floats and paddles. It used to sink.</li>
+      <li>Hiding the screen with F1 hides the flight bar too, for pictures.</li>
+    </ul>
+    <h3>Put right</h3>
+    <ul>
+      <li>Dragons you let out of a camp's cage could stay stuck in it.</li>
+      <li>A dragon that had held a wing over you could take off without it.</li>
+      <li>Big dragons got caught on doorposts, and under low roofs.</li>
+      <li>Stand still, and yours steps out of your face.</li>
+    </ul>
+  </section>
+
+  <section class="version" id="v0.1.0">
+    <h2>0.1.0</h2>
+    <time datetime="2026-12-23">23 December 2026</time>
+    <p class="diary">There was a net, and then there was you. It left. It hasn't stopped thinking about it.</p>
+    <picture><source type="image/webp" srcset="../site/img/hand-s.webp 960w, ../site/img/hand.webp 1920w" sizes="(max-width: 1160px) 90vw, 1060px"><img src="../site/img/hand.jpg" width="1920" height="1080" alt="In the snow, someone holds out an empty hand and looks away while an ice dragon with antlers leans its head down towards them"></picture>
+    <p>The first version anybody else can play. It's a beta.</p>
+    <h3>What's in it</h3>
+    <ul>
+      <li>Nine kinds of dragon, each with its own body, flight, breath, skill, voice and five coats.</li>
+      <li>A bond that grows because you spend time together, and a diary that writes itself.</li>
+      <li>Flying you can't do wrong, and a dragon that catches you.</li>
+      <li>One of them comes with you. The others have a home, and get on with their day.</li>
+      <li>Roosts. A better home makes a stronger dragon, and every dragon with a roost finds itself a job.</li>
+      <li>Haven, a village of people who live with dragons, built in the bones of a very old one. Usually by the sea. It has a goat run, and a Lantern Night when the moon is full.</li>
+      <li>Let go of the controls and your dragon takes you somewhere worth seeing.</li>
+      <li>One button, right-click, for whatever makes sense at the time.</li>
+      <li>Trappers, sky islands, falling stars, the mornings when they all go over, the Elder, and one place we won't talk about.</li>
+      <li>A wing over you in the rain, a hatchling on your head, and a ball to throw.</li>
+    </ul>
+    <h3>What it needs</h3>
+    <p>Minecraft Java 26.3, NeoForge 26.3.0.119 or newer, and GeckoLib 5.5.7 or newer. <a href="../#get">How to put it in</a>, and <a href="../first-day/">how the first day goes</a>.</p>
+    <h3>What to look out for</h3>
+    <p>The newest parts have had the least testing, and it hasn't been tried with a crowd. Keep a backup of any world you care about, and <a href="https://github.com/Ege-Deniz/skyborne/issues">tell us what broke</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <nav aria-label="More"><a href="../">Back to the sky</a> <a href="../first-day/">Your first day</a> <a href="../site/press/">Press kit</a> <a href="https://github.com/Ege-Deniz/skyborne/issues">Report a problem</a></nav>
+  <p class="legal">NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. Not affiliated with DreamWorks either.</p>
+</footer>
+</body>
+</html>

@@ -331,7 +331,7 @@ public final class FourNames {
             FLYING[this.i] = level.getGameTime();
             Vec3 to = nest.subtract(d.position()).multiply(1, 0, 1);
             double far = to.length();
-            if (far < 90 && level.isPositionEntityTicking(BlockPos.containing(nest))) { // you came all the way with it
+            if (far < 90 && !d.noPhysics && level.isPositionEntityTicking(BlockPos.containing(nest))) { // you came all the way with it
                 this.there = true;
                 moveIn(level, this.i, d);
                 return;
@@ -344,7 +344,7 @@ public final class FourNames {
             }
             double up = d.getY() - this.from;
             if (this.age > 100 && up < 7 && !this.through) this.through = d.noPhysics = true; // a tree, or somebody's idea of a roof. It has waited long enough
-            else if (this.through && up > 14 && level.noCollision(d)) this.through = d.noPhysics = false;
+            else if (d.noPhysics && up > 14 && level.noCollision(d)) this.through = d.noPhysics = false; // whoever it was that let it through the roof
             if (up < 7) ahead = d.position(); // out first, and then home
             FlightPhysics.steer(d, new Vec3(ahead.x, Math.max(this.high, nest.y + 12), ahead.z), 1.1, true);
         }

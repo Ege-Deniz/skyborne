@@ -43,7 +43,9 @@ public class RoostBlock extends BaseEntityBlock {
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext c && c.getEntity() instanceof dev.skyborne.entity.DragonEntity ? SUNK : SHAPE;
+        // whoever doesn't say who's asking is usually a dragon's own legs, wondering whether to jump. It's lying in it already
+        return context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext c && c.getEntity() != null
+                && !(c.getEntity() instanceof dev.skyborne.entity.DragonEntity) ? SHAPE : SUNK;
     }
 
     @Override

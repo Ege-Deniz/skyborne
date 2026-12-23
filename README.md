@@ -13,7 +13,7 @@ raising one from an egg, and learning to fly together. Then somebody starts taki
 </p>
 
 <p align="center">
-Minecraft Java 26.3 &nbsp;&nbsp; NeoForge 26.3.0.119 &nbsp;&nbsp; GeckoLib 5.5.7 &nbsp;&nbsp; version 0.1.0, a beta
+Minecraft Java 26.3 &nbsp;&nbsp; NeoForge 26.3.0.119 &nbsp;&nbsp; GeckoLib 5.5.7 &nbsp;&nbsp; version 0.1.1, a beta
 </p>
 
 ## It starts with a noise
@@ -70,7 +70,9 @@ The flying is built for feel, not realism. The dragon looks where you look, on a
 
 Fly well and it flies better: skim low, thread a gap between two trees, pull out late, roll. When it's all going right you feel it: the view opens, the wind lifts, the wings leave a trail. Press Sprint then for a **Surge**. Nobody is counting points.
 
-**To land,** look down at the ground and let go. It opens its wings and sets itself down.
+**To take off,** press Space, or just run it off the edge of something: it opens its wings by itself. If you're in a hurry, run and grab the saddle. It's already moving.
+
+**To land,** look down at the ground and let go. It opens its wings and sets itself down. On water it floats, and paddles.
 
 **It will catch you.** Fall off something high with a loyal dragon nearby and it's already on its way. Or press **B** and jump on purpose.
 
@@ -111,6 +113,33 @@ That's everything you need. Three more keys are there if you want them: **B** le
 </tr>
 </table>
 
+## Straight out of the game
+
+These are screenshots: plain Minecraft, no shaders.
+
+<p align="center">
+  <img src="docs/site/img/game-haven.jpg" alt="In the game: Haven at sunset, a village inside the bones of an enormous dragon, with the sun going down behind it" width="100%">
+</p>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/site/img/game-leap.jpg" alt="In the game: a green sea dragon has leapt out of the water and arcs over a rider flying low above the sea"></td>
+<td width="50%"><img src="docs/site/img/game-storm.jpg" alt="In the game: a rider on a two-headed dragon glides over a floor of grey cloud towards floating islands with cherry trees"></td>
+</tr>
+<tr>
+<td valign="top"><b>Look down.</b> Fly low over deep water and sometimes something keeps up with you underneath. Hold your course.</td>
+<td valign="top"><b>It's pouring down there.</b> Climb out of the top of a storm and it stops raining, because you're above it.</td>
+</tr>
+<tr>
+<td><img src="docs/site/img/game-guest.jpg" alt="In the game: a wet night, and an ice dragon with antlers asleep on the floor of a small lamplit stable"></td>
+<td><img src="docs/site/img/game-pip.jpg" alt="In the game: six crayon drawings on a plank wall, each of a player and a different dragon, signed Pip"></td>
+</tr>
+<tr>
+<td valign="top"><b>Always make one nest too many.</b> On the first wet night, somebody you once cut loose might be asleep in it. It's gone soon after sunrise. It knows where to go now.</td>
+<td valign="top"><b>Give Pip some paper</b> while your dragon's about, and you'll both be in the drawing.</td>
+</tr>
+</table>
+
 ## Somewhere to live
 
 <p align="center">
@@ -121,9 +150,11 @@ That's everything you need. Three more keys are there if you want them: **B** le
 
 **Dragons with jobs.** Give one a roost and it finds something to do about the place. The Cinderhorn breathes on the furnace. The Tidewyrm waters the garden. The Nightglide can't stand a mess and puts what's lying about into the chest. All nine have something, and nobody tells them to do it.
 
+**What they do when you're not looking.** Each of them is scared of one small animal, a chicken or a cat or a frog or a rabbit, and gets behind you until it's gone. Go down a mine and yours lies down where you last had the sky over you; if you're only just under the grass, you can hear it purring through the stone. On clear mornings the ones at home fly round the house before breakfast, and one always stays in bed. They look round a new home before they'll say what they think of it. They keep things: a tuft of wool, a boot, a bit of paper, from something the two of you did. Come home after a day away and two of them fly out to meet you.
+
 **Haven.** A good way from where you started there's a hill by the sea with smoke coming out of it. Once you've flown, your dragon knows the way. Fly in over the harbour and there's a great hall under the ribs, a forge in the mouth, and a market in the shade of a wing patched with everybody's old blankets. It isn't a hill. She came down in a storm, a very long time ago, and put her wing over whoever was on the beach, and they never left. Go up high and look down.
 
-Maren, Tobb, Isla, Oren and Pip live there, each with a dragon of their own that you can pat but not take. All nine kinds have a home there that suits them: a copper crown for the one that likes lightning, a bog, a snowy shoulder, the top of the lantern tree. Four are standing empty, and Maren sweeps them every morning. Nobody hands out quests; what they say depends on what you've done. Land beside one, right-click, and they climb on behind you.
+Maren, Tobb, Isla, Oren and Pip live there, each with a dragon of their own that you can pat but not take. All nine kinds have a home there that suits them: a copper crown for the one that likes lightning, a bog, a snowy shoulder, the top of the lantern tree. Four are standing empty, and Maren sweeps them every morning. They belong to Umbra, Static, Sirocco and Wick, who never came home. If you find a dragon in somebody's cage with a strip of blue cloth on its strap, let it out. It knows the way. Nobody hands out quests; what they say depends on what you've done. Land beside one, right-click, and they climb on behind you.
 
 It only goes where nobody has lived and nothing else stands, and a setting keeps it out of your world altogether. To have one right here, with nine dragons that are already yours, run `/skyborne haven` or use a **Haven Charter** in creative. It takes up a round piece of country about 150 blocks across. If the sea is near it turns to face it, so a beach is best.
 
@@ -171,7 +202,11 @@ It only goes where nobody has lived and nothing else stands, and a setting keeps
 
 The Hollow is one enormous cavern, with a lake, a crystal as tall as a hill and a single hole in the roof where daylight comes in. It's where dragons go when they've had enough of people. Hardly any live there now, because of what's asleep on the shore.
 
-The Bound One is a dragon somebody chained when it was small. It grew, and the collar didn't. You fight it from the saddle by reading it: it breathes in, and that's when its throat is lit and thin; it charges, and it can't turn the way you can. If you've freed dragons along the way, they turn up when it counts. And the end of it isn't a kill.
+The Bound One is a dragon somebody chained when it was small. It grew, and the collar didn't. You fight it from the saddle by reading it: it breathes in, and that's when its throat is lit and thin; it charges, and it can't turn the way you can. If you've freed dragons along the way, they turn up when it counts. And the end of it isn't a kill. A few days later, have a look behind your house.
+
+<p align="center">
+  <img src="docs/site/img/game-giant.jpg" alt="In the game: the giant, free of its collar, asleep in a green valley with light in its scales" width="100%">
+</p>
 
 </details>
 
@@ -229,6 +264,8 @@ Because the mod adds a place of its own, Minecraft may say a new world uses "exp
 | `/skyborne starfall` | makes the stars fall for a while |
 | `/skyborne elder` | brings the Elder by |
 | `/skyborne isle` | tells you where the nearest sky island is |
+| `/skyborne sky storm` or `wyrm` | brings in a storm you can climb out of, or something under the water while you fly low over it |
+| `/skyborne nest` | sends a guest to a nest that's standing empty |
 | `/skyborne snare`, `camp` or `ship` | puts one of the trappers' works in front of you |
 | `/skyborne hollow` | takes you to the Hollow |
 
@@ -236,7 +273,7 @@ Because the mod adds a place of its own, Minecraft may say a new world uses "exp
 
 By Ege Deniz, working with Claude, an AI model made by Anthropic. Ege decides what it should feel like and what isn't good enough yet. Claude wrote most of the code, and the scripts that build the models, textures, sounds and music. Nothing comes from an image generator or a sample library.
 
-The pictures here are 3D renders of the mod's own models, not screenshots. [`tools/studio`](tools/studio) sets them up in Blender: the same dragons, animations, village and blocks the game uses, with one low sun and a better camera.
+The pictures marked as out of the game are screenshots. The others are 3D renders of the mod's own models. [`tools/studio`](tools/studio) sets them up in Blender: the same dragons, animations, village and blocks the game uses, with one low sun and a better camera.
 
 <details>
 <summary><b>Where things are</b></summary>
