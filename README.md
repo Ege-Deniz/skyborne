@@ -28,7 +28,7 @@ Cut it loose with shears, a sword, an axe, or your bare hands if that's all you 
 
 **An open hand.** You can win a wild dragon over with fish. Or you can crouch down with nothing in your hand, look at something else, and wait. It thinks about that. It comes a step closer. Stare and it backs off. Stay put, and in the end there's a nose against your palm.
 
-**The bond.** There's no number to grind. A dragon you've just tamed is wary of you: put a saddle on it and it'll carry you, but it holds its fire when you ask, and on the ground it watches you from a distance. One you won with an empty hand trusts you sooner. Feed it, fly with it, give it somewhere to live, and it warms up. First it carries you. Then it breathes fire when you ask. Then it learns its own skill for you. When you come back after being away, a dragon that likes you trots over and nuzzles you. Hit it on purpose and it remembers.
+**The bond.** A dragon you've just tamed is wary of you: put a saddle on it and it'll carry you, but it holds its fire when you ask, and on the ground it watches you from a distance. One you won with an empty hand trusts you sooner. Feed it, fly with it, give it somewhere to live, and it warms up. First it carries you. Then it breathes fire when you ask. Then it learns its own skill for you. When you come back after being away, a dragon that likes you trots over and nuzzles you. Hit it on purpose and it remembers.
 
 **It doesn't die on you.** A dragon that's had all it can take goes down, and if you're on its back it sets you down first. Bring it something to eat, or just sit with it, and it gets its feet under it again. (Somebody who wants the other kind of story can turn that on.)
 
@@ -66,9 +66,9 @@ Carry a **Dragon Codex** (book, gold ingot, feather) and every species you get n
   <img src="docs/site/img/crossing.jpg" alt="A sea dragon and two people on a hilltop at sunrise, watching families of dragons cross the sky" width="100%">
 </p>
 
-The flying is built for feel, not realism. The dragon looks where you look, on a spring that never overshoots. You can't stall, and cruising is free. Dive, and the speed carries through the pull-out, so a long swoop low over the water feels as big as it looks. Skim the ground too fast and you bounce back up and keep going.
+The dragon looks where you look. You can't stall, and cruising is free. Dive, and the speed carries through the pull-out, so a long swoop low over the water feels as big as it looks. Skim the ground too fast and you bounce back up and keep going.
 
-Fly well and it flies better: skim low, thread a gap between two trees, pull out late, roll. When it's all going right you feel it: the view opens, the wind lifts, the wings leave a trail. Press Sprint then for a **Surge**. Nobody is counting points.
+Fly well and it flies better: skim low, thread a gap between two trees, pull out late, roll. When it's all going right you feel it: the view opens, the wind lifts, the wings leave a trail. Press Sprint then for a **Surge**.
 
 **To take off,** press Space, or just run it off the edge of something: it opens its wings by itself. If you're in a hurry, run and grab the saddle. It's already moving.
 
@@ -115,7 +115,7 @@ That's everything you need. Three more keys are there if you want them: **B** le
 
 ## Straight out of the game
 
-These are screenshots: plain Minecraft, no shaders.
+These are screenshots: plain Minecraft, no shaders. The other pictures here are renders.
 
 <p align="center">
   <img src="docs/site/img/game-haven.jpg" alt="In the game: Haven at sunset, a village inside the bones of an enormous dragon, with the sun going down behind it" width="100%">
@@ -154,7 +154,7 @@ These are screenshots: plain Minecraft, no shaders.
 
 **Haven.** A good way from where you started there's a hill by the sea with smoke coming out of it. Once you've flown, your dragon knows the way. Fly in over the harbour and there's a great hall under the ribs, a forge in the mouth, and a market in the shade of a wing patched with everybody's old blankets. It isn't a hill. She came down in a storm, a very long time ago, and put her wing over whoever was on the beach, and they never left. Go up high and look down.
 
-Maren, Tobb, Isla, Oren and Pip live there, each with a dragon of their own that you can pat but not take. All nine kinds have a home there that suits them: a copper crown for the one that likes lightning, a bog, a snowy shoulder, the top of the lantern tree. Four are standing empty, and Maren sweeps them every morning. They belong to Umbra, Static, Sirocco and Wick, who never came home. If you find a dragon in somebody's cage with a strip of blue cloth on its strap, let it out. It knows the way. Nobody hands out quests; what they say depends on what you've done. Land beside one, right-click, and they climb on behind you.
+Maren, Tobb, Isla, Oren and Pip live there, each with a dragon of their own that you can pat but not take. All nine kinds have a home there that suits them: a copper crown for the one that likes lightning, a bog, a snowy shoulder, the top of the lantern tree. Four are standing empty, and Maren sweeps them every morning. They belong to Umbra, Static, Sirocco and Wick, who never came home. If you find a dragon in somebody's cage with a strip of blue cloth on its strap, let it out. It knows the way. What they say depends on what you've done. Land beside one, right-click, and they climb on behind you.
 
 It only goes where nobody has lived and nothing else stands, and a setting keeps it out of your world altogether. To have one right here, with nine dragons that are already yours, run `/skyborne haven` or use a **Haven Charter** in creative. It takes up a round piece of country about 150 blocks across. If the sea is near it turns to face it, so a beach is best.
 
@@ -269,12 +269,6 @@ Because the mod adds a place of its own, Minecraft may say a new world uses "exp
 | `/skyborne snare`, `camp` or `ship` | puts one of the trappers' works in front of you |
 | `/skyborne hollow` | takes you to the Hollow |
 
-## How it's made
-
-By Ege Deniz, working with Claude, an AI model made by Anthropic. Ege decides what it should feel like and what isn't good enough yet. Claude wrote most of the code, and the scripts that build the models, textures, sounds and music. Nothing comes from an image generator or a sample library.
-
-The pictures marked as out of the game are screenshots. The others are 3D renders of the mod's own models. [`tools/studio`](tools/studio) sets them up in Blender: the same dragons, animations, village and blocks the game uses, with one low sun and a better camera.
-
 <details>
 <summary><b>Where things are</b></summary>
 
@@ -307,8 +301,6 @@ docs/
 
 Built on [NeoForge](https://neoforged.net) and [GeckoLib](https://github.com/bernie-g/geckolib). The website's text is set in [Alegreya Sans](https://fonts.google.com/specimen/Alegreya+Sans); the block letters are the mod's own.
 
-It started from how the dragon films everyone grew up with made people feel. All species, names, places and art here are original.
-
-NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. Not affiliated with DreamWorks either.
+NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
 
 <sub>© 2026 Ege Deniz. All rights reserved. Making videos is welcome; for modpacks, ask first.</sub>

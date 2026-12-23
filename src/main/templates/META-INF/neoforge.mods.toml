@@ -9,7 +9,7 @@ updateJSONURL="https://ege-deniz.github.io/skyborne/updates.json"
 displayURL="https://ege-deniz.github.io/skyborne/"
 iconFile="logo.png"
 authors="Ege Deniz"
-credits="Made with Claude, an AI model by Anthropic. Runs on NeoForge and GeckoLib."
+credits="Runs on NeoForge and GeckoLib."
 description='''
 There's something tied up in the trees, and it's crying.
 
