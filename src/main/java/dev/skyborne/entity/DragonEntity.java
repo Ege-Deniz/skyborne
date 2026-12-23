@@ -84,6 +84,8 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.pathfinder.Path;
+import java.util.ArrayList;
 
 /**
  * A Skyborne dragon.
@@ -194,6 +196,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private double afootFar;
     private boolean wasNight;
     final Down down = new Down(this);
+    final Waits waits = new Waits(this);
+    final ComingHome comingHome = new ComingHome(this);
     private @Nullable Vec3 flightTarget;
     private @Nullable Entity formationLeader;
     private int formationSlot;
@@ -249,6 +253,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     };
     private float ropeWork;
     private int leavingTicks;
+    /** It was tied up until just now, and whatever was built round it is still standing. */
+    private boolean cutLoose, letThrough;
     private float leavingYaw;
     private boolean oldFriend;
     private int netTicks;
@@ -260,6 +266,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private boolean hollowHome;
     private @Nullable Vec3 hollowGoal;
     private double allyPhase;
+    private final YourName yourName = new YourName(this);
+    /** Lying in bed with its eyes open and its head up, for this long, because something has just come in. */
+    private int stirs;
 
     // ---- claws, passengers, and dragons that are only here for the afternoon (server)
     int reaching, carried, rolled;
@@ -271,6 +280,13 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private final HomeWork homeWork = new HomeWork(this);
     private final Shelter shelter = new Shelter(this);
     private final Fetch fetch = new Fetch(this);
+    private final Supper supper = new Supper(this);
+    private final LooksRound looksRound = new LooksRound(this);
+    private final Keepsakes keepsakes = new Keepsakes(this);
+    private final DawnFlight dawnFlight = new DawnFlight(this);
+    final Nod nod = new Nod(this);
+    final Dread dread = new Dread(this);
+    final Watch watch = new Watch(this);
     private boolean wasCarried;
     /** On the screen only: the wing that was out last, and when it will have folded. */
     private int lastRoof, furledAt;
@@ -281,6 +297,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
         /** False once whatever this was for is over; then the dragon says goodbye and leaves. */
         boolean active();
+
+        /** Once a tick, in the air or not. */
+        default void tick(DragonEntity d, ServerLevel level) {}
     }
 
     /** What a dragon might love most. Each one has its own favourite; you find out by trying. */
@@ -333,6 +352,11 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     }
 
     @Override
+    protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
+        return new WideNavigation(this, level);
+    }
+
+    @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(1, new FloatGoal(this));
         this.goalSelector.addGoal(1, new TamableAnimal.TamableAnimalPanicGoal(1.5, DamageTypeTags.PANIC_ENVIRONMENTAL_CAUSES));
@@ -377,14 +401,17 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         output.putInt("Trust", this.getTrust());
         output.putString("Personality", this.getPersonality().id);
         output.putInt("SkillCooldown", this.getSkillCooldown());
-        output.putBoolean("Napping", this.napTicks > 0 || this.shelter.settled());
+        output.putBoolean("Napping", this.napTicks > 0 || this.shelter.settled() || this.waits.settled());
         output.putInt("Favorite", this.favorite);
+        this.supper.save(output);
         output.putBoolean("FavoriteKnown", this.favoriteKnown);
+        this.dread.save(output);
         output.putInt("Coat", this.getGenes());
         output.putBoolean("Starlit", this.isStarlit());
         output.putInt("Cloth", this.getCloth());
         output.putBoolean("Bags", this.hasBags());
         output.putBoolean("Garland", this.hasGarland());
+        this.yourName.save(output);
         if (this.hasBags()) net.minecraft.world.ContainerHelper.saveAllItems(output, this.bags.getItems());
         output.putInt("Ropes", this.getRopes());
         output.putBoolean("OldFriend", this.oldFriend);
@@ -394,13 +421,18 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         output.storeNullable("Camp", net.minecraft.core.GlobalPos.CODEC, this.camp);
         output.storeNullable("HomeDim", Level.RESOURCE_KEY_CODEC, this.homeDim);
         this.down.save(output);
+        this.comingHome.save(output);
         output.putInt("LeavingTicks", this.leavingTicks);
+        if (this.cutLoose) output.putBoolean("CutLoose", true);
         output.putFloat("LeavingYaw", this.leavingYaw);
         output.storeNullable("CuriousOf", net.minecraft.core.UUIDUtil.CODEC, this.curiousOf);
         output.putInt("CuriousTicks", this.curiousTicks);
         output.putInt("Friend", this.friend);
         if (this.keeper != null) output.putString("Keeper", this.keeper.id);
         this.story.save(output);
+        this.looksRound.save(output);
+        this.keepsakes.save(output);
+        this.dawnFlight.save(output);
         output.storeNullable("NestPos", BlockPos.CODEC, this.nestPos);
         output.storeNullable("HomePos", BlockPos.CODEC, this.homePos);
     }
@@ -429,6 +461,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.entityData.set(DATA_SKILL_CD, input.getIntOr("SkillCooldown", 0));
         this.favorite = Math.floorMod(input.getIntOr("Favorite", this.getUUID().hashCode() >>> 3), FAVORITES.length);
         this.favoriteKnown = input.getBooleanOr("FavoriteKnown", false);
+        this.supper.load(input);
+        this.dread.load(input);
         // dragons from before coats existed keep the look they had, and carry something you can't see yet
         this.entityData.set(DATA_COAT, input.getIntOr("Coat", Coat.pack(0, Coat.hidden(Coat.wild(RandomSource.create(this.getUUID().getLeastSignificantBits()))))));
         this.entityData.set(DATA_STARLIT, input.getBooleanOr("Starlit", false));
@@ -438,6 +472,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         if (this.hasBags()) net.minecraft.world.ContainerHelper.loadAllItems(input, this.bags.getItems());
         this.entityData.set(DATA_ROPES, (byte) input.getIntOr("Ropes", 0));
         this.oldFriend = input.getBooleanOr("OldFriend", false);
+        this.yourName.load(input);
         this.visitor = input.getBooleanOr("Visitor", false);
         String with = input.getStringOr("Keeper", "");
         for (HavenFolkEntity.Who who : HavenFolkEntity.Who.values()) if (who.id.equals(with)) this.keeper = who;
@@ -456,7 +491,12 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.camp = input.read("Camp", net.minecraft.core.GlobalPos.CODEC).orElse(null);
         this.homeDim = input.read("HomeDim", Level.RESOURCE_KEY_CODEC).orElse(null);
         this.down.load(input);
+        this.comingHome.load(input);
+        this.looksRound.load(input);
+        this.keepsakes.load(input);
+        this.dawnFlight.load(input);
         this.leavingTicks = input.getIntOr("LeavingTicks", 0);
+        this.cutLoose = input.getBooleanOr("CutLoose", false);
         this.leavingYaw = input.getFloatOr("LeavingYaw", 0F);
         this.curiousOf = input.read("CuriousOf", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
         this.curiousTicks = input.getIntOr("CuriousTicks", 0);
@@ -661,8 +701,24 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         return this.shelter;
     }
 
+    Supper supper() {
+        return this.supper;
+    }
+
     Fetch fetch() {
         return this.fetch;
+    }
+
+    LooksRound looksRound() {
+        return this.looksRound;
+    }
+
+    public Keepsakes keepsakes() {
+        return this.keepsakes;
+    }
+
+    DawnFlight dawnFlight() {
+        return this.dawnFlight;
     }
 
     /** Which wing is out over somebody, if any: {@link Shelter#LEFT}, {@link Shelter#RIGHT} or neither. */
@@ -698,6 +754,27 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         return this.isAlive() && !this.isVehicle() && this.onGround() && !this.entityData.get(DATA_FLYING) && !this.isRoped() && !this.isNetted() && !this.isInWater()
                 && !this.isCarried() && this.getTarget() == null && this.greetTicks <= 0 && this.mode == Mode.NONE && this.curiousOf == null && this.skillActive <= 0
                 && this.pilot == null && !this.visitor && !this.isLeashed();
+    }
+
+    public YourName yourName() {
+        return this.yourName;
+    }
+
+    /** One of those this player cut loose, back again: is it that one? */
+    boolean isBackAs(Player p, int which) {
+        return this.friend == which && (this.isOwnedBy(p) || p.getUUID().equals(this.curiousOf));
+    }
+
+    /** In somebody else's nest, for the night. */
+    void bedDown() {
+        this.getNavigation().stop();
+        this.sleepingAtHome = true;
+        this.setOrderedToSit(true);
+        this.setInSittingPose(true);
+    }
+
+    void stir(int ticks) {
+        this.stirs = ticks;
     }
 
     /** Down it goes, for a while. */
@@ -771,10 +848,15 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         player.push(to.x * 0.9, 0.35, to.z * 0.9);
         player.needsSync = true;
         level.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.3, this.getZ(), 40, 1.4, 0.3, 1.4, 0.12);
-        dev.skyborne.progress.Journey.remember(player, this);
+        boolean theirs = dev.skyborne.world.FourNames.freed(this, level, player); // one of Haven's goes back to Haven, not to you
+        if (!theirs) {
+            dev.skyborne.progress.Journey.remember(player, this);
+            this.yourName.thank(player);
+        }
         Achievements.grant(player, "cut_loose");
-        player.sendSystemMessage(Component.translatable("journey.skyborne.freed").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        if (!theirs) player.sendSystemMessage(Component.translatable("journey.skyborne.freed").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         this.leavingTicks = 20 * 40;
+        this.cutLoose = true;
         this.leavingYaw = this.getYRot() + 180F + (this.random.nextFloat() - 0.5F) * 80F;
         this.setTarget(null);
     }
@@ -783,16 +865,39 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private void tickLeaving(ServerLevel level) {
         this.leavingTicks--;
         int t = 20 * 40 - this.leavingTicks;
+        if (dev.skyborne.world.FourNames.leaves(this, level, t)) return;
+        if (t == 55 && this.yourName.speaking()) this.leavingTicks++; // one more thing
         if (t < 56) {
             Player p = level.getNearestPlayer(this, 16);
             if (p != null) this.getLookControl().setLookAt(p);
             this.getNavigation().stop();
             return;
         }
+        boolean up = this.breakOut(level);
         Vec3 dir = Vec3.directionFromRotation(0, this.leavingYaw);
-        this.flightTarget = this.position().add(dir.scale(60)).add(0, 26, 0);
+        this.flightTarget = this.position().add(dir.scale(up ? 0 : 60)).add(0, 26, 0);
         this.takeOffIfGrounded();
         if (this.leavingTicks <= 0 || t > 120 && level.getNearestPlayer(this, 90) == null) this.discard();
+    }
+
+    /**
+     * A cage with the door open is still a cage if you're wider than the door. So the roof comes off. Only what trappers build
+     * with, and only on the way out. True until there's sky over it.
+     */
+    public boolean breakOut(ServerLevel level) {
+        if (!this.cutLoose) return false;
+        net.minecraft.world.phys.AABB round = this.getBoundingBox().inflate(0.2, 0, 0.2).expandTowards(0, 1.6, 0);
+        boolean may = net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, this), broke = false, shut = false;
+        for (BlockPos p : BlockPos.betweenClosed(round)) {
+            net.minecraft.world.level.block.state.BlockState s = level.getBlockState(p);
+            if (!s.is(net.minecraft.world.level.block.Blocks.SPRUCE_FENCE) && !s.is(net.minecraft.world.level.block.Blocks.IRON_BARS)) continue;
+            if (may) broke |= level.destroyBlock(p, false, this);
+            else shut = true;
+        }
+        if (broke) this.playSound(SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, 0.9F, 0.7F + this.random.nextFloat() * 0.2F);
+        if (shut != this.letThrough) this.noPhysics = this.letThrough = shut; // where nothing may be broken, it has to be let through
+        if (!shut && level.canSeeSky(BlockPos.containing(this.getX(), this.getY() + this.getBbHeight() + 1.7, this.getZ())) && !this.onGround() && this.leavingTicks < 20 * 40 - 80) this.cutLoose = false;
+        return this.cutLoose && this.leavingTicks > 20 * 40 - 200;
     }
 
     /** Someone it knows. It circles, lands, and waits to see whether you remember. */
@@ -891,6 +996,11 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.getNavigation().stop();
     }
 
+    /** Server: somebody wants it to hold still, and it will if it hasn't got anything on. */
+    public void sitFor(Vec3 artist, Player who) {
+        if (this.atEase() && !this.isBusy() && !this.isAsleep()) this.gazeAt(artist, who);
+    }
+
     private void tickGaze() {
         if (this.gazeTicks <= 0) return;
         this.gazeTicks--;
@@ -929,7 +1039,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         if (this.isAsleep()) this.playSound(ModSounds.SNORE.get(), 0.9F, this.getVoicePitch());
         else if (!fed) this.act("nuzzle");
         level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.getBbHeight() * 0.9, this.getZ(), fed ? 3 : 1, 0.4, 0.2, 0.4, 0);
-        player.sendOverlayMessage(Component.translatable("kept.skyborne." + this.keeper.id + "." + (this.isAsleep() ? "asleep" : fed ? "fed" : String.valueOf(this.random.nextInt(2))),
+        player.sendOverlayMessage(Component.translatable("kept.skyborne." + dev.skyborne.world.FourNames.voice(this, this.keeper.id) + "." + (this.isAsleep() ? "asleep" : fed ? "fed" : String.valueOf(this.random.nextInt(2))),
                 this.getDisplayName()).withStyle(ChatFormatting.GRAY));
     }
 
@@ -985,7 +1095,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private void tickSand(ServerLevel level) {
         boolean calm = this.onGround() && !this.entityData.get(DATA_FLYING) && !this.isVehicle() && !this.isRoped() && !this.isNetted() && !this.isInWater()
                 && this.getTarget() == null && this.mode == Mode.NONE && this.hurtTime == 0 && !this.isLeashed();
-        boolean told = this.isTame() && this.isOrderedToSit() && this.isInSittingPose() && !this.isAsleep() && !this.shelter.busy();
+        boolean told = this.isTame() && this.isOrderedToSit() && this.isInSittingPose() && !this.isAsleep() && !this.shelter.busy() && !this.waits.busy();
         if (!this.isBuried()) {
             if (this.buriedRest > 0) {
                 this.buriedRest--;
@@ -1123,6 +1233,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.clearHome(); // the nest was somebody else's
         this.grudge = 0;
         this.setTrust(trust);
+        if (this.friend >= 0 && player.getUUID().equals(this.curiousOf)) dev.skyborne.progress.Journey.settled(player, this.friend);
         Achievements.grant(player, "tame");
         this.curiousOf = null;
         this.oldFriend = false;
@@ -1176,6 +1287,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     @Override
     public boolean shouldBeSaved() {
+        if (this.pilot instanceof SpareNest.Here) return false; // the nest remembers
         return !this.livesInHollow() && this.wildFlock == null && super.shouldBeSaved(); // a flock passing over isn't from here
     }
 
@@ -1287,6 +1399,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             return;
         }
         Claws.tick(this, level);
+        if (this.pilot != null) this.pilot.tick(this, level);
         if (this.visitor) this.tickVisitor(level);
         else if (this.keeper != null && (this.pilot != null ? !this.pilot.active() : this.isVehicle())) { // the goats are in: back to bed
             this.pilot = null;
@@ -1298,6 +1411,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         if (this.sleepingAtHome && this.homePos != null) this.homeWork.watch(level, this.homePos);
         boolean asleep = this.down.lying() || (this.sleepingAtHome || this.napTicks > 0) && this.isInSittingPose() && !this.isVehicle();
+        if (this.stirs > 0 && this.stirs-- > 0 && !this.down.lying()) asleep = false;
         if (asleep != this.isAsleep()) {
             this.entityData.set(DATA_ASLEEP, asleep);
             if (!asleep && this.onGround() && !this.isVehicle()) this.act("stretch");
@@ -1327,6 +1441,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             this.yHeadRot = Mth.approachDegrees(this.yHeadRot, want, 5F);
         }
         if (this.tickCount % 90 == this.getId() % 90) {
+            dev.skyborne.world.FourNames.captive(this, level);
             this.act("shake");
             boolean cry = this.random.nextInt(3) == 0; // one in three carries a long way, so that somebody might hear it
             this.playSound(cry ? this.callSound() : ModSounds.HURT.get(), cry ? 5.0F : 0.7F, this.getVoicePitch() * 0.8F);
@@ -1372,6 +1487,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private void startCatch(Player player) {
         this.shelter.stop();
         this.fetch.stop((ServerLevel) this.level());
+        this.supper.stop();
         this.falling = player;
         this.catchTicks = 0;
         this.swoopTicks = 0;
@@ -1395,7 +1511,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         if (!(this.getOwner() instanceof ServerPlayer p) || p.level() != level || !isFalling(p) || p.fallDistance < 7 || this.distanceToSqr(p) > 96 * 96) return;
         if (this.down.spent() || !this.companion && p.fallDistance < (this.sleepingAtHome ? 16 : 11)) return; // the one that's with you goes first
         // told to stay means stay, unless it would follow you anywhere
-        boolean told = this.isOrderedToSit() && this.napTicks <= 0 && !this.shelter.settled();
+        boolean told = this.toldToStay();
         if (told && this.feeling() < 4) return;
         double gap = FlightPhysics.gapBelow(level, p.position(), 40);
         if (gap < 9 || p.fallDistance + gap < 16) return; // too late, or not worth a rescue
@@ -1473,6 +1589,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             this.remember("caught", this.here());
             Achievements.grant(p, "caught_you");
         }
+        this.yourName.gotYou(p);
         this.addTrust(this.leapt ? 1 : 3);
         this.leapt = false;
     }
@@ -1611,7 +1728,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.watchForFall(level);
         this.greetTick(level);
         this.elementTick(level);
-        if (!this.shelter.tick(level) && !this.fetch.tick(level)) this.habitTick(level);
+        if (this.watch.busy() || this.dread.tick(level) || this.nod.tick(level)) return; // nothing else matters just now
+        this.keepsakes.tick(level);
+        if (!this.dawnFlight.tick(level) && !this.looksRound.tick(level) && !this.shelter.tick(level) && !this.fetch.tick(level) && !this.supper.tick(level)) this.habitTick(level);
         // playful dragons bounce around you when they're happy
         if (this.isTame() && this.getPersonality() == Personality.PLAYFUL && !this.isVehicle() && !this.isOrderedToSit() && this.onGround()
                 && !this.entityData.get(DATA_FLYING) && this.random.nextInt(400) == 0 && this.getOwner() != null && this.distanceToSqr(this.getOwner()) < 12 * 12) {
@@ -1653,6 +1772,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             if (this.feeling() >= 1 && !this.isOrderedToSit() && this.companion) {
                 this.greetTicks = 80;
                 this.greeted = false;
+                if (this.yourName.hello(owner)) return;
                 this.playSound(ModSounds.PURR.get(), 0.9F, this.getVoicePitch());
             } else {
                 this.getLookControl().setLookAt(owner); // a wary dragon only watches you come back, and so do the rest: nine at once is a stampede
@@ -1793,6 +1913,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             this.tickNap(level);
             return;
         }
+        if (this.waits.going() || this.comingHome.busy()) return;
         boolean idle = !this.isVehicle() && this.onGround() && !this.entityData.get(DATA_FLYING) && this.mode == Mode.NONE
                 && this.getTarget() == null && !this.sleepingAtHome && this.greetTicks <= 0 && this.curiousOf == null;
         if (!idle) {
@@ -2404,6 +2525,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.breathTick(level);
         this.bondTick(level);
         this.flightMind(level);
+        this.watch.tick(level);
     }
 
     // ================================================================ breath
@@ -2521,7 +2643,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             this.wayIn = null;
         }
         if (flying) this.getNavigation().stop();
-        if (!flying && (this.shelter.busy() || this.fetch.busy())) {
+        if (!flying && (this.shelter.busy() || this.fetch.busy() || this.supper.busy() || this.watch.busy() || this.nod.busy() || this.dread.busy() || this.looksRound.busy() || this.dawnFlight.leaving())) {
             this.flightTarget = null;
             return;
         }
@@ -2564,10 +2686,17 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.mindTimer++;
         if (owner != null && owner.isSpectator()) owner = null; // there's nobody there to see
         if (this.mindTimer % 20 == 1) this.lookRound(level, owner);
+        if (this.mindTimer % 20 == 1) this.comingHome.look(level, owner);
+        if (this.mindTimer % 10 == 1) this.waits.watch(level, owner);
+        if (this.comingHome.tick(level)) { // up, and out to meet you
+            this.flightTarget = this.comingHome.to;
+            if (this.flightTarget != null) this.headOff(level);
+            return;
+        }
 
         // ---- formation: your dragons form up on your wings when you fly
         Entity leader = null;
-        if (owner != null && owner.level() == level && this.comes && !this.isOrderedToSit() && this.distanceToSqr(owner) < 96 * 96) {
+        if (owner != null && owner.level() == level && (this.comes || this.comingHome.beside()) && !this.isOrderedToSit() && this.distanceToSqr(owner) < 96 * 96) {
             if (owner.getVehicle() instanceof DragonEntity lead && lead != this && lead.isFlyingNow()) leader = lead;
             else if (owner.isFallFlying()) leader = owner;
         }
@@ -2598,6 +2727,11 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.flightTarget = null; // any leftover flight glides down and lands
         if (this.sleepingAtHome) {
             if (this.wakeSoon > 0 ? --this.wakeSoon == 0 : !isNight(level)) this.wakeUp(level);
+            return;
+        }
+        if (this.waits.tick(level, owner != null && owner.level() == level && !this.isBedtime(level, owner) ? owner : null)) { // you're in somewhere it doesn't fit
+            this.flightTarget = this.waits.to;
+            if (this.flightTarget != null) this.headOff(level);
             return;
         }
         if (this.isLeashed() || this.isOrderedToSit()) return;
@@ -2732,6 +2866,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
                 if (LATEST.compare(d, first) < 0) first = d;
             }
             this.companion = first == this && this.withYou > 0; // if that one is sitting somewhere, or you're on it, nobody takes its place
+            if (this.companion && owner instanceof ServerPlayer p && Waits.another(this, p)) this.companion = false;
             this.ownerStill = this.ownerWas != null && owner.distanceToSqr(this.ownerWas) < 1 ? this.ownerStill + 20 : 0;
             this.ownerWas = owner.position();
         }
@@ -2767,13 +2902,39 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         return this.homePos == null ? null : net.minecraft.core.GlobalPos.of(this.homeDim == null ? Level.OVERWORLD : this.homeDim, this.homePos);
     }
 
-    private boolean homeHere(Level level) {
+    boolean homeHere(Level level) {
         return this.homePos != null && (this.homeDim == null || this.homeDim.equals(level.dimension()));
+    }
+
+    boolean isHeadingHome() {
+        return this.mode == Mode.HOME;
+    }
+
+    boolean isCatching() {
+        return this.mode == Mode.CATCH;
     }
 
     /** Something else has its attention: a ball, a game, somebody to say hello to. */
     boolean isBusy() {
-        return this.shelter.busy() || this.fetch.busy() || this.playTicks > 0 || this.greetTicks > 0 || this.digTicks > 0;
+        if (this.yourName.speaking()) return true;
+        if (this.shelter.busy() || this.fetch.busy() || this.supper.busy() || this.playTicks > 0 || this.greetTicks > 0 || this.digTicks > 0) return true;
+        return this.nod.busy() || this.dread.busy() || this.watch.busy() || this.looksRound.busy() || this.dawnFlight.busy() || this.waits.busy() || this.comingHome.busy();
+    }
+
+    /** It has been a while. It'll say so when you get here. */
+    void missed() {
+        this.ownerAway = true;
+    }
+
+    /** You told it to stay. Lying down because it felt like it doesn't count, and nor does being in bed. */
+    boolean toldToStay() {
+        return this.isOrderedToSit() && this.napTicks <= 0 && !this.sleepingAtHome && !this.shelter.settled() && !this.waits.settled();
+    }
+
+    /** From the middle of it to the end of its nose, along the ground. */
+    double noseReach() {
+        DragonSpecies sp = this.getSpecies();
+        return sp.mouthZ * sp.scale * ADULT_SIZE / 16.0 * this.getAgeScale();
     }
 
     /** You've gone down a hole, and it's up here. */
@@ -2809,7 +2970,13 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     /** Put down whatever it was doing. */
     void layAside() {
         if (this.level() instanceof ServerLevel level) this.fetch.stop(level);
+        this.supper.stop();
         this.shelter.stop();
+        this.waits.stop();
+        this.comingHome.stop();
+        this.looksRound.stop();
+        this.keepsakes.stop();
+        if (this.level() instanceof ServerLevel level) this.dawnFlight.stop(level);
         if (this.mode == Mode.CATCH) this.endCatch();
         this.mode = Mode.NONE;
         this.flightTarget = null;
@@ -2817,6 +2984,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.napTicks = this.greetTicks = this.playTicks = 0;
         this.setTarget(null);
         this.getNavigation().stop();
+        this.nod.stop();
+        this.dread.stop();
+        this.watch.stop();
     }
 
     /** Nobody came. It gets there in the end. */
@@ -2867,7 +3037,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     /** Would it come, if it were sent for? */
     boolean wouldCome(ServerLevel level) {
         return this.isAlive() && this.withYou > 0 && !this.isBaby() && !this.isVehicle() && !this.isLeashed() && !this.down.spent() && this.pilot == null && !this.isNetted()
-                && (!this.isOrderedToSit() || this.napTicks > 0 || this.sleepingAtHome) && !(this.sleepingAtHome && isNight(level));
+                && (!this.isOrderedToSit() || this.napTicks > 0 || this.sleepingAtHome || this.waits.settled()) && !(this.sleepingAtHome && isNight(level));
     }
 
     @Override
@@ -2901,7 +3071,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     /** The night went by all at once, because somebody slept through it. They still had theirs. */
     void nightPassed(ServerLevel level) {
-        if (!this.isTame() || this.isVehicle() || this.isLeashed() || this.down.spent() || this.shelter.busy() || this.keeper != null || this.pilot != null || this.isOrderedToSit() && !this.sleepingAtHome && this.napTicks <= 0) return;
+        if (!this.isTame() || this.isVehicle() || this.isLeashed() || this.down.spent() || this.shelter.busy() || this.keeper != null || this.pilot != null || this.toldToStay()) return;
         if (!this.homeHere(level) || !this.homePos.closerToCenterThan(this.position(), 192) || !level.isLoaded(this.homePos)
                 || !(level.getBlockState(this.homePos).getBlock() instanceof RoostBlock)) return;
         LivingEntity owner = this.getOwner();
@@ -2909,7 +3079,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.layAside();
         if (this.entityData.get(DATA_FLYING)) this.setServerFlight(false, FlightPose.GROUNDED);
         this.whistled = false;
-        this.settleOn(Vec3.atBottomCenterOf(this.homePos).add(0, 0.4, 0));
+        this.settleOn(this.looksRound.tonight(level, Vec3.atBottomCenterOf(this.homePos).add(0, 0.4, 0), true));
+        this.keepsakes.home(level);
         this.sleepingAtHome = true;
         this.setOrderedToSit(true);
         this.setInSittingPose(true);
@@ -2917,6 +3088,14 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     }
 
     private int wakeSoon;
+
+    /** Server: asleep on its own bed, whatever the time is, and not to be woken for a while. */
+    public void sleepIn(int ticks) {
+        this.sleepingAtHome = true;
+        this.setOrderedToSit(true);
+        this.setInSittingPose(true);
+        this.wakeSoon = isNight(this.level()) ? 0 : ticks;
+    }
 
     private void settleOn(Vec3 at) {
         this.setDeltaMovement(Vec3.ZERO);
@@ -2931,7 +3110,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             this.mode = Mode.NONE;
             return;
         }
-        Vec3 top = Vec3.atBottomCenterOf(this.homePos).add(0, 0.4, 0);
+        Vec3 top = this.looksRound.tonight(level, Vec3.atBottomCenterOf(this.homePos).add(0, 0.4, 0), isNight(level));
+        BlockPos bed = BlockPos.containing(top); // which is its own, most nights
         double d2 = this.distanceToSqr(top);
         if (d2 > 48 * 48 && this.tickCount % 20 == 0 && level.getNearestPlayer(this, 90) == null) { // out of sight. It gets there
             level.getChunk(this.homePos);
@@ -2960,14 +3140,14 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         if (flying || d2 > 16 * 16 || !level2 && this.afoot >= 0) {
             if (this.wayIn == null || this.mindTimer % 100 == 0) {
-                Vec3 open = this.isOpen(level, this.homePos.getX(), this.homePos.getZ(), this.homePos.getY() + 1, false) ? top : this.openSpot(level, this.homePos);
+                Vec3 open = this.isOpen(level, bed.getX(), bed.getZ(), bed.getY() + 1, false) ? top : this.openSpot(level, bed);
                 this.wayIn = open == null ? top : open;
             }
             this.afoot = 0;
             this.flightTarget = this.wayIn;
             this.headOff(level);
         } else if (this.stepUpTo(top, this.getBbWidth() * 0.35 + 0.3)) {
-            this.arriveHome(level);
+            if (!this.keepsakes.putDown(level)) this.arriveHome(level);
         } else if (++this.afoot % 60 == 0) { // is this getting it anywhere?
             if (this.afootFar - Math.sqrt(d2) < 1) this.homeward += 150;
             this.afootFar = Math.sqrt(d2);
@@ -2975,7 +3155,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     }
 
     /** Walks up to something, and the last few steps straight at it: a body this wide never quite gets there by the book. True once it's there. */
-    private boolean stepUpTo(Vec3 at, double reach) {
+    boolean stepUpTo(Vec3 at, double reach) {
         double dx = at.x - this.getX(), dz = at.z - this.getZ(), flat = Math.sqrt(dx * dx + dz * dz);
         boolean beside = Math.abs(this.getY() - at.y) < 1.6;
         if (beside && flat <= reach) {
@@ -2994,7 +3174,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     private static final int HOMEWARD = 600;
 
     /** Nothing over it, not even leaves, and room for a pair of wings. */
-    private boolean isOpen(ServerLevel level, int x, int z, int y, boolean tight) {
+    boolean isOpen(ServerLevel level, int x, int z, int y, boolean tight) {
         int r = tight ? 1 : Mth.ceil(this.getBbWidth() * 0.5 + 0.2);
         for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
             if (level.getHeight(Heightmap.Types.MOTION_BLOCKING, x + i, z + j) > y + 1) return false;
@@ -3004,8 +3184,50 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     /** The nearest place about as high as this one where a dragon can land, or leave from. A nest can have a roof on it. */
     @Nullable Vec3 openSpot(ServerLevel level, BlockPos near) {
-        Vec3 roomy = this.openSpot(level, near, false);
-        return roomy != null ? roomy : this.openSpot(level, near, true);
+        for (int i = 0; i < 4; i++) { // on the ground rather than on the roof of it, if there's a choice
+            Vec3 spot = this.openSpot(level, near, i > 1, i % 2 == 0 ? 1 : 4);
+            if (spot != null) return spot;
+        }
+        return null;
+    }
+
+    /** Out from under a roof on foot: somewhere in the open it can really walk to. Null if there's no door. */
+    @Nullable Vec3 wayOutside(ServerLevel level) {
+        BlockPos me = this.blockPosition();
+        int half = this.half();
+        for (boolean tight : new boolean[] {false, true}) {
+            List<BlockPos> open = new ArrayList<>();
+            for (int i = -14; i <= 14; i++) for (int j = -14; j <= 14; j++) {
+                int x = me.getX() + i, z = me.getZ() + j;
+                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), up = y - me.getY();
+                if (up <= 1 && up >= -3 && level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty() && this.isOpen(level, x, z, y, tight)) open.add(new BlockPos(x, y, z));
+            }
+            open.sort(java.util.Comparator.comparingDouble(b -> b.distSqr(me)));
+            java.util.Set<BlockPos> doors = new java.util.HashSet<>();
+            int[] each = new int[8]; // a few on every side: the nearest ones may all be behind the back wall
+            for (BlockPos b : open) if (each[(int) Math.floor((Math.atan2(b.getZ() - me.getZ(), b.getX() - me.getX()) / Math.PI + 1) * 4) & 7]++ < 5) doors.add(b.offset(-half, 0, -half));
+            Path way = doors.isEmpty() ? null : this.getNavigation().createPath(doors, 1);
+            if (way != null && way.canReach()) return Vec3.atBottomCenterOf(way.getTarget().offset(half, 0, half));
+        }
+        return null;
+    }
+
+    /** The game finds its way by the corner of a body, not by the middle. */
+    private int half() {
+        return (int) (this.getBbWidth() + 1) / 2;
+    }
+
+    /** Server, every tick: a step towards a way out it has found. True once there's nothing over it. */
+    boolean walkOut(ServerLevel level, Vec3 door, double speed) {
+        if (this.onGround() && (this.position().distanceToSqr(door) < 1 || this.tickCount % 5 == 0 && this.isOpen(level, this.getBlockX(), this.getBlockZ(), this.getBlockY(), false))) return true;
+        if (this.position().distanceToSqr(door) < 10 * 10 && this.getNavigation() instanceof WideNavigation wide && wide.isFree(door)) {
+            wide.stop();
+            this.getMoveControl().setWantedPosition(door.x, door.y, door.z, speed);
+        } else if (this.onGround() && this.getNavigation().isDone()) {
+            this.getNavigation().moveTo(this.getNavigation().createPath(BlockPos.containing(door).offset(-this.half(), 0, -this.half()), 1), speed);
+        }
+        return false;
     }
 
     /** Out in the open if it can be, indoors if it can't. */
@@ -3034,7 +3256,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         return best;
     }
 
-    private @Nullable Vec3 openSpot(ServerLevel level, BlockPos near, boolean tight) {
+    private @Nullable Vec3 openSpot(ServerLevel level, BlockPos near, boolean tight, int up) {
         Vec3 best = null;
         double bestD = 12.5 * 12.5;
         for (int i = -12; i <= 12; i++) for (int j = -12; j <= 12; j++) {
@@ -3042,7 +3264,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             int x = near.getX() + i, z = near.getZ() + j;
             if (d2 >= bestD || !level.hasChunk(x >> 4, z >> 4)) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-            if (Math.abs(y - near.getY()) > 4 || !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty() || !this.isOpen(level, x, z, y, tight)) continue;
+            if (y - near.getY() > up || near.getY() - y > 4 || !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty() || !this.isOpen(level, x, z, y, tight)) continue;
             bestD = d2;
             best = new Vec3(x + 0.5, y, z + 0.5);
         }
@@ -3060,8 +3282,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             Vec3 head = this.position().add(0, this.getBbHeight(), 0);
             boolean covered = level.clip(new ClipContext(head, head.add(0, 7, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS;
             if (covered) {
-                if (this.indoors++ % 40 == 0) this.wayOut = this.openSpot(level, this.blockPosition());
-                if (this.wayOut != null && this.getNavigation().moveTo(this.wayOut.x, this.wayOut.y, this.wayOut.z, 1.25)) {
+                if (this.indoors++ % 80 == 0) this.wayOut = this.wayOutside(level);
+                if (this.wayOut != null && !this.walkOut(level, this.wayOut, 1.25)) {
                     this.setOrderedToSit(false);
                     this.setInSittingPose(false);
                     this.sleepingAtHome = false;
@@ -3098,6 +3320,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         if (isNight(level)) {
             this.sleepingAtHome = true;
             this.whistled = false;
+            this.keepsakes.home(level);
             this.setOrderedToSit(true);
             this.setInSittingPose(true);
             level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.5, this.getZ(), 3, 0.5, 0.3, 0.5, 0);
@@ -3112,25 +3335,32 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.entityData.set(DATA_RESTED, true);
         this.entityData.set(DATA_FED, false);
         this.heal(this.getMaxHealth());
+        this.yourName.slept(level);
         this.addTrust(4);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.5, this.getZ(), 8, 0.8, 0.5, 0.8, 0);
         int giftTier = this.getPersonality() == Personality.GREEDY ? 2 : 3;
+        List<ItemStack> gifts = new java.util.ArrayList<>();
         if (this.getHomeTier() >= giftTier && this.homePos != null) {
-            this.leaveGift(level);
-            if (this.getPersonality() == Personality.GREEDY && this.random.nextBoolean()) this.leaveGift(level);
+            gifts.add(this.findGift());
+            if (this.getPersonality() == Personality.GREEDY && this.random.nextBoolean()) gifts.add(this.findGift());
         }
+        if (!this.dawnFlight.up(level, gifts)) for (ItemStack gift : gifts) this.putGift(level, gift);
     }
 
     static final String GIFT = "skyborne_gift";
 
     /** Aerie and Sky Citadel dragons come back from their dawn flight with something for you. */
-    private void leaveGift(ServerLevel level) {
+    private ItemStack findGift() {
         float roll = this.random.nextFloat();
         ItemStack gift;
         if (this.getHomeTier() >= 4 && roll < 0.08F) gift = new ItemStack(Items.DIAMOND);
         else if (roll < 0.2F) gift = new ItemStack(Items.EMERALD, 1 + this.random.nextInt(2));
         else if (roll < 0.5F) gift = new ItemStack(Items.GOLD_NUGGET, 3 + this.random.nextInt(6));
         else gift = new ItemStack(this.random.nextBoolean() ? Items.SALMON : Items.COD, 2 + this.random.nextInt(3));
+        return gift;
+    }
+
+    void putGift(ServerLevel level, ItemStack gift) {
         Vec3 at = Vec3.atCenterOf(this.homePos).add(0, 0.6, 0);
         ItemEntity left = new ItemEntity(level, at.x, at.y, at.z, gift);
         left.setUnlimitedLifetime();
@@ -3160,14 +3390,22 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         if (best == null) return;
         this.getLookControl().setLookAt(Vec3.atCenterOf(best));
         if (!this.stepUpTo(Vec3.atBottomCenterOf(best), this.getBbWidth() * 0.5 + 1.6)) return;
-        if (FeedingTroughBlock.takeFood(level, best)) {
+        this.eatFrom(level, best);
+    }
+
+    /** One fish, if there is one. */
+    boolean eatFrom(ServerLevel level, BlockPos best) {
+        boolean any = FeedingTroughBlock.takeFood(level, best);
+        if (any) {
             this.heal(8.0F);
             this.entityData.set(DATA_FED, true);
             this.addTrust(1);
             this.act("eat");
             this.playSound(ModSounds.CHEW.get(), 0.9F, this.getVoicePitch());
             level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.6, this.getZ(), 2, 0.4, 0.2, 0.4, 0);
+            this.supper.ate(level, best);
         }
+        return any;
     }
 
     private void startCall(@Nullable LivingEntity caller, int ticks) {
@@ -3194,7 +3432,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     private int computeSlot(ServerLevel level, LivingEntity owner, @Nullable Entity leader) {
         List<DragonEntity> flock = level.getEntitiesOfClass(DragonEntity.class, owner.getBoundingBox().inflate(96),
-                d -> d != leader && d.isTame() && d.isOwnedBy(owner) && !d.isBaby() && d.comes && !d.isOrderedToSit() && !d.hasRider());
+                d -> d != leader && d.isTame() && d.isOwnedBy(owner) && !d.isBaby() && (d.comes || d.comingHome.beside()) && !d.isOrderedToSit() && !d.hasRider());
         flock.sort(LATEST);
         return Math.max(0, flock.indexOf(this));
     }
@@ -3206,7 +3444,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         float yaw = leader.getYRot();
         Vec3 fwd = Vec3.directionFromRotation(0, yaw);
         Vec3 left = new Vec3(Math.cos(Math.toRadians(yaw)), 0, Math.sin(Math.toRadians(yaw)));
-        Vec3 lead = leader.position().add(leader.getDeltaMovement().scale(6)); // aim where the leader is going
+        Vec3 lead = leader.position().add(leader.getKnownMovement().scale(6)); // aim where the leader is going
+        if (this.comingHome.beside()) return lead.add(fwd.scale(14)).add(left.scale(side * 9)).add(0, 1.5, 0); // where you can see who it is
         return lead.subtract(fwd.scale(5.0 * rank)).add(left.scale(side * 4.5 * rank)).add(0, 1.0 * rank, 0);
     }
 
@@ -3222,7 +3461,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     /** Flying on this player's wing right now. */
     public boolean isInFormationWith(Player player) {
-        return this.mode == Mode.FORMATION && this.isOwnedBy(player) && !this.hasRider();
+        return this.mode == Mode.FORMATION && this.isOwnedBy(player) && !this.hasRider() && !this.comingHome.beside();
     }
 
     public @Nullable Entity getFormationLeader() {
@@ -3237,6 +3476,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     public boolean callTo(Player player) {
         if (this.mode == Mode.CATCH) return true; // it's already on its way, and faster than that
         if (this.down.spent()) return false;
+        this.supper.stop();
+        this.waits.whistled(player);
         this.sleepingAtHome = false;
         this.napTicks = 0;
         this.restless = Math.max(this.restless, 20 * 60);
@@ -3252,6 +3493,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.whistled = this.comes = true;
         this.ownerGone = 0;
         if (place >= 0) this.place = place;
+        this.yourName.answer(player);
         return this.callTo(player);
     }
 
@@ -3318,6 +3560,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             if (this.level() instanceof ServerLevel server && hand == InteractionHand.MAIN_HAND) this.cutRopes(server, player, stack);
             return InteractionResult.SUCCESS;
         }
+        if (this.pilot instanceof SpareNest.Here guest) return guest.offered(this, player, stack);
         if (this.visitor) return InteractionResult.PASS;
         if (this.keeper != null && !stack.is(ModItems.DRAGON_CODEX.get())) {
             if (hand != InteractionHand.MAIN_HAND || this.pilot != null) return InteractionResult.PASS;
@@ -3464,9 +3707,11 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
                 this.setInSittingPose(false);
                 this.sleepingAtHome = false;
                 this.mode = Mode.NONE;
+                boolean running = RunningStart.turn(this, player);
                 player.setYRot(this.getYRot());
                 player.setXRot(this.getXRot());
                 player.startRiding(this);
+                if (running) RunningStart.go(this, player);
             }
             return InteractionResult.SUCCESS;
         }
@@ -3685,6 +3930,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             if (this.lastRoof == Shelter.NONE) return PlayState.STOP;
             if (this.isFlyingNow() || this.tickCount > this.furledAt) {
                 this.lastRoof = Shelter.NONE;
+                test.controller().reset(); // STOP on its own only starts a loop again, and then the wing stays folded in the air
                 return PlayState.STOP;
             }
             return test.setAndContinue(this.lastRoof == Shelter.LEFT ? FURL_RIGHT : FURL_LEFT);

@@ -113,6 +113,7 @@ public final class Companion {
         }
         Search s = SEARCHES.computeIfAbsent(p.getUUID(), u -> new Search());
         if (--s.wait > 0 || !s.called && (t.getBooleanOr("stays", false) || p.level().dimension() == HollowRealm.KEY)) return;
+        if (!s.called && Waits.below(p, at)) return; // you're indoors, or down a hole. It's lying outside, and that'll do
         if (s.looking >= PATIENCE / 2) at = t.read("bed", GlobalPos.CODEC).orElse(at); // not there? Then at home, perhaps
         ServerLevel from = p.level().getServer().getLevel(at.dimension());
         if (from == null || ++s.looking > PATIENCE) { // it isn't where it was. Something's happened to it, or someone has moved it

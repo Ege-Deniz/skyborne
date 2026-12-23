@@ -126,7 +126,7 @@ public final class RideTalk {
         else if (clouds) this.first(rider, "clouds");
         else if (isle) this.first(rider, "isle");
         else if (Claws.heldBy(d) instanceof Goat) this.first(rider, "goat");
-        else if (this.ticks % 20 == 7 && !level.getEntitiesOfClass(ElderEntity.class, d.getBoundingBox().inflate(140)).isEmpty()) this.first(rider, "elder");
+        else if (this.ticks % 20 == 7 && !level.getEntitiesOfClass(ElderEntity.class, d.getBoundingBox().inflate(140), e -> !e.isLight()).isEmpty()) this.first(rider, "elder");
         else if (this.ticks % 20 == 11 && !level.getEntitiesOfClass(DragonEntity.class, d.getBoundingBox().inflate(48), o -> o.getWildFlock() != null).isEmpty()) this.first(rider, "flock");
         else if (level.isRainingAt(d.blockPosition().above(2))) this.first(rider, "rain");
         else if (level.isDarkOutside() && d.getY() > 90) this.first(rider, "night");

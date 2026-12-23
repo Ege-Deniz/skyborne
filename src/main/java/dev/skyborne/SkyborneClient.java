@@ -62,6 +62,7 @@ public class SkyborneClient {
         event.registerEntityRenderer(ModEntities.CROSSING.get(), dev.skyborne.client.CrossingRenderer::new);
         event.registerEntityRenderer(ModEntities.TYRANT.get(), dev.skyborne.client.TyrantRenderer::new);
         event.registerEntityRenderer(ModEntities.DRAGON_BLAST.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerBlockEntityRenderer(dev.skyborne.registry.ModBlockEntities.ROOST.get(), dev.skyborne.client.RoostRenderer::new);
     }
 
     @SubscribeEvent

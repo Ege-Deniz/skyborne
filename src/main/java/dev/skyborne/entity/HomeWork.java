@@ -187,7 +187,7 @@ final class HomeWork {
 
     private @Nullable BlockPos mess(ServerLevel level, BlockPos home) {
         if (this.chest(level, home, ItemStack.EMPTY) == null) return null;
-        for (ItemEntity it : level.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(home).inflate(NEAR, 5, NEAR), i -> i.isAlive() && i.onGround() && i.getAge() > 400)) {
+        for (ItemEntity it : level.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(home).inflate(NEAR, 5, NEAR), i -> i.isAlive() && i.onGround() && i.getAge() > 400 && Keepsakes.from(i.getItem()) == null)) {
             this.tidying = it;
             return it.blockPosition();
         }
@@ -315,7 +315,7 @@ final class HomeWork {
             }
             case NIGHTGLIDE -> {
                 int did = 0;
-                for (ItemEntity it : level.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(p).inflate(4, 2, 4), i -> i.isAlive() && i.getAge() > 400)) {
+                for (ItemEntity it : level.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(p).inflate(4, 2, 4), i -> i.isAlive() && i.getAge() > 400 && Keepsakes.from(i.getItem()) == null)) {
                     Container c = this.chest(level, home, it.getItem());
                     if (c == null) continue;
                     ItemStack rest = HopperBlockEntity.addItem(null, c, it.getItem().copy(), null);

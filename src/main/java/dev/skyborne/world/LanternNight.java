@@ -92,6 +92,7 @@ public final class LanternNight {
         left = MANY;
         spoken = alone = flurry = byHand = 0;
         next = level.getGameTime() + 60;
+        FourNames.nightBegins(level, square);
         return true;
     }
 
@@ -106,7 +107,7 @@ public final class LanternNight {
         long time = level.getOverworldClockTime(), day = time / 24000L, hour = time % 24000L;
         if (hour < 12900 || hour > 15500 || day == lastNight) return;
         for (ServerPlayer p : level.players()) {
-            if (level.environmentAttributes().getValue(EnvironmentAttributes.MOON_PHASE, p.blockPosition()) != MoonPhase.FULL_MOON) return;
+            if (level.environmentAttributes().getValue(EnvironmentAttributes.MOON_PHASE, p.blockPosition()) != MoonPhase.FULL_MOON && !FourNames.early(level, p)) continue;
             if (!p.isSpectator() && begin(level, p)) {
                 lastNight = day;
                 return;
@@ -139,10 +140,13 @@ public final class LanternNight {
         flurry--;
         left--;
         next = level.getGameTime() + (left <= 0 ? AFTER : flurry > 0 ? 3 + r.nextInt(7) : gone < FIRST ? 50 + r.nextInt(40) : left <= LAST ? 60 + r.nextInt(50) : gone < TWOS ? 40 + r.nextInt(30) : 24 + r.nextInt(24));
+        if (FourNames.goesUp(level, square, gone)) return;
+        Component name = FourNames.onLantern(gone);
         Mob by = byHand-- > 0 ? somebody(level, mid, r) : null;
+        if (name != null) by = FourNames.hand(level, folk, here, gone, by);
         Vec3 at = by != null ? by.position().add(Vec3.directionFromRotation(0, by.yBodyRot).scale(0.6)).add(0, 1.7, 0) : yard(level, r);
         if (at == null) return;
-        SkyLanternEntity l = SkyLanternEntity.release(level, at, PAPER[r.nextInt(PAPER.length)], null, null);
+        SkyLanternEntity l = SkyLanternEntity.release(level, at, name != null ? FourNames.PAPER : PAPER[r.nextInt(PAPER.length)], name, null);
         if (l == null) return;
         if (by != null) {
             by.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
@@ -160,7 +164,8 @@ public final class LanternNight {
             default -> HavenFolkEntity.Who.OREN;
         };
         for (ServerPlayer p : here) {
-            Seats.say(p, who, Component.translatable("lanterns.skyborne." + who.id + (Journey.stage(p) >= 4 ? ".after" : ".before")));
+            Component other = FourNames.says(level, p, who);
+            Seats.say(p, who, other != null ? other : Component.translatable("lanterns.skyborne." + who.id + (Journey.stage(p) >= 4 ? ".after" : ".before")));
             if (which != 0) continue;
             ItemStack one = new ItemStack(ModItems.SKY_LANTERN.get(), 2);
             if (!p.getInventory().add(one)) p.spawnAtLocation(level, one);

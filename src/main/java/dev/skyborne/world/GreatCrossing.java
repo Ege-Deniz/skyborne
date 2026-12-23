@@ -42,6 +42,7 @@ public final class GreatCrossing {
         long clock = level.getOverworldClockTime(), time = Math.floorMod(clock, 24000L), day = Math.floorDiv(clock + 2000, 24000L);
         if (level.isBrightOutside()) for (ServerPlayer p : level.players()) littleOne(level, p);
         if (time > 1600 && time < 22600 || day == lastDay || level.isThundering()) return;
+        if (HillBehindTheHouse.isHere(level)) return; // the one who goes in front is asleep behind somebody's house
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator() || p.isSleeping() || Journey.stage(p) < 1 || !Journey.hasFlown(p) || !level.canSeeSky(p.blockPosition())) continue;
             lastDay = day;
@@ -66,7 +67,7 @@ public final class GreatCrossing {
         Vec3 over = p.position().add(-from.z * 26, 0, from.x * 26).subtract(at);
         c.snapTo(at.x, Math.max(150, ground + 60), at.z, (float) Math.toDegrees(Math.atan2(-over.x, over.z)), 0F);
         if (!level.addFreshEntity(c)) return false;
-        boolean led = Journey.beatTyrant(p);
+        boolean led = Journey.beatTyrant(p) && !HillBehindTheHouse.isHere(level); // it can't lead them from your back garden
         c.gather(level, led);
         for (ServerPlayer o : level.players()) {
             if (o.distanceToSqr(p) > 200 * 200) continue;

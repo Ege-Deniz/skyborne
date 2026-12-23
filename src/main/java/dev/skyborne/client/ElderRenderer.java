@@ -29,6 +29,11 @@ public class ElderRenderer<R extends EntityRenderState & GeoRenderState> extends
     }
 
     @Override
+    public boolean shouldRender(ElderEntity elder, net.minecraft.client.renderer.culling.Frustum culler, double x, double y, double z, float partialTicks) {
+        return !elder.isLight() && super.shouldRender(elder, culler, x, y, z, partialTicks); // CloudLight draws that
+    }
+
+    @Override
     protected AABB getBoundingBoxForCulling(ElderEntity entity, float partialTicks) {
         return super.getBoundingBoxForCulling(entity, partialTicks).inflate(46, 16, 46);
     }

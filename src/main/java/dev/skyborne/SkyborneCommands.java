@@ -22,6 +22,13 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * {@code /skyborne elder}: the Elder comes by. {@code /skyborne snare|camp|ship}: something the trappers built, in front of you.
  * {@code /skyborne goatrun}: a goat run, if there's a gold basket near. {@code /skyborne crossing}: the Great Crossing.
  * {@code /skyborne hollow}: straight to the Hollow, or straight back.
+ * {@code /skyborne name}: the nearest dragon says your name. {@code name night}: from the dark. {@code name forget}: so that the next one you cut loose makes it up.
+ * {@code /skyborne nest [1-3]}: somebody comes to sleep in the nearest empty nest, for the first, second or third time.
+ * {@code /skyborne hill}: the big one is asleep near you. {@code hill over}: it goes over instead. {@code hill tomorrow}: it's there when you next wake up at home.
+ * {@code /skyborne names cage|home|all|reset}: the four from the lanterns. The next of them in a camp in front of you, everybody
+ * you've cut loose home now, all four home, or all four missing again.
+ * {@code /skyborne draw [what]}: one of Pip's, of your nearest dragon. {@code /skyborne supper}: a dragon rings the bell on you.
+ * {@code /skyborne whistle}: Oren, if he's near.
  */
 @EventBusSubscriber(modid = Skyborne.MODID)
 public final class SkyborneCommands {
@@ -70,6 +77,29 @@ public final class SkyborneCommands {
                     dev.skyborne.world.HollowRealm.travel(ctx.getSource().getPlayerOrException());
                     return 1;
                 }))
+                .then(Commands.literal("name").executes(ctx -> done(ctx.getSource(), dev.skyborne.entity.YourName.show(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()), "no_name"))
+                        .then(Commands.literal("night").executes(ctx -> done(ctx.getSource(), dev.skyborne.entity.YourName.showNight(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()), "no_name")))
+                        .then(Commands.literal("forget").executes(ctx -> {
+                            dev.skyborne.entity.YourName.startOver(ctx.getSource().getPlayerOrException());
+                            ctx.getSource().sendSuccess(() -> Component.translatable("command.skyborne.name_forgotten"), false);
+                            return 1;
+                        })))
+                .then(Commands.literal("nest").executes(ctx -> nest(ctx.getSource(), 1))
+                        .then(Commands.argument("time", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 3))
+                                .executes(ctx -> nest(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "time")))))
+                .then(Commands.literal("hill").executes(ctx -> done(ctx.getSource(), dev.skyborne.world.HillBehindTheHouse.show(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()), "no_hill"))
+                        .then(Commands.literal("over").executes(ctx -> done(ctx.getSource(), dev.skyborne.world.HillBehindTheHouse.showOver(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()), "no_hill")))
+                        .then(Commands.literal("tomorrow").executes(ctx -> {
+                            dev.skyborne.world.HillBehindTheHouse.expect(ctx.getSource().getPlayerOrException());
+                            ctx.getSource().sendSuccess(() -> Component.translatable("command.skyborne.hill_tomorrow"), false);
+                            return 1;
+                        })))
+                .then(Commands.literal("names").then(word("what", () -> java.util.stream.Stream.of("cage", "home", "all", "reset"))
+                        .executes(ctx -> tried(ctx.getSource(), "names", dev.skyborne.world.FourNames.tryOut(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "what"))))))
+                .then(Commands.literal("draw").then(word("what", () -> java.util.stream.Stream.concat(java.util.stream.Stream.of("all"), java.util.Arrays.stream(dev.skyborne.haven.Crayons.Scene.values()).map(s -> s.id)))
+                        .executes(ctx -> tried(ctx.getSource(), "draw", dev.skyborne.haven.PipDraws.tryOut(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "what"))))))
+                .then(Commands.literal("supper").executes(ctx -> tried(ctx.getSource(), "supper", dev.skyborne.entity.Supper.tryOut(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()))))
+                .then(Commands.literal("whistle").executes(ctx -> tried(ctx.getSource(), "whistle", dev.skyborne.entity.Whistling.tryOut(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("dragon")
                         .then(Commands.argument("species", StringArgumentType.word())
                                 .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
@@ -78,6 +108,25 @@ public final class SkyborneCommands {
                                 .then(Commands.argument("coat", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, dev.skyborne.entity.Coat.COUNT))
                                         .executes(ctx -> summon(ctx.getSource(), StringArgumentType.getString(ctx, "species"),
                                                 com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "coat") - 1))))));
+    }
+
+    private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> word(String name, java.util.function.Supplier<java.util.stream.Stream<String>> what) {
+        return Commands.argument(name, StringArgumentType.word()).suggests((ctx, b) -> SharedSuggestionProvider.suggest(what.get(), b));
+    }
+
+    /** If it couldn't, it says what's missing. */
+    private static int tried(CommandSourceStack source, String what, boolean worked) {
+        if (!worked) source.sendFailure(Component.translatable("command.skyborne.no_" + what));
+        return worked ? 1 : 0;
+    }
+
+    private static int nest(CommandSourceStack source, int time) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        return done(source, dev.skyborne.entity.SpareNest.show(source.getLevel(), source.getPlayerOrException(), time), "no_nest");
+    }
+
+    private static int done(CommandSourceStack source, boolean done, String otherwise) {
+        if (!done) source.sendFailure(Component.translatable("command.skyborne." + otherwise));
+        return done ? 1 : 0;
     }
 
     /** One of the trappers' works, a little way in front of you; a ship goes up where a ship would be. */

@@ -73,13 +73,15 @@ import org.jspecify.annotations.Nullable;
  * When it can't fight any more it comes down on the shore, and what happens then is up to you.
  */
 public class TyrantEntity extends Mob implements GeoEntity {
-    public enum State { SLEEP, WAKE, CIRCLE, INHALE, BREATHE, CHARGE, GALE, STAGGER, FALL, DOWN, FREE, LEAD }
+    public enum State { SLEEP, WAKE, CIRCLE, INHALE, BREATHE, CHARGE, GALE, STAGGER, FALL, DOWN, FREE, LEAD, REST, STIR, RISE }
 
     private static final State[] STATES = State.values();
     private static final EntityDataAccessor<Byte> DATA_STATE = SynchedEntityData.defineId(TyrantEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_CRACKS = SynchedEntityData.defineId(TyrantEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_CHAINS = SynchedEntityData.defineId(TyrantEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Vector3fc> DATA_AIM = SynchedEntityData.defineId(TyrantEntity.class, EntityDataSerializers.VECTOR3);
+    /** How the ground it's lying on rises: towards its head, and towards its right. */
+    private static final EntityDataAccessor<Vector3fc> DATA_SLOPE = SynchedEntityData.defineId(TyrantEntity.class, EntityDataSerializers.VECTOR3);
 
     private static final RawAnimation SLEEP = loop("sleep"), FLY = loop("fly"), GLIDE = loop("glide"), HOVER = loop("hover"), DIVE = loop("dive"), INHALE = loop("inhale"),
             BREATHE = loop("breathe"), STAGGER = loop("stagger"), DOWN = loop("down"), IDLE = loop("idle"),
@@ -136,6 +138,7 @@ public class TyrantEntity extends Mob implements GeoEntity {
         builder.define(DATA_CRACKS, (byte) 0);
         builder.define(DATA_CHAINS, (byte) 3);
         builder.define(DATA_AIM, new Vector3f(0, 0, 1));
+        builder.define(DATA_SLOPE, new Vector3f());
     }
 
     public State state() {
@@ -187,11 +190,12 @@ public class TyrantEntity extends Mob implements GeoEntity {
     /** Where everything is in each pose, measured off the model (tools/gen_giants.py), so that what you hit is what you see. */
     private void placeParts() {
         State s = this.state();
-        boolean low = s == State.SLEEP || s == State.DOWN, spread = s != State.SLEEP;
+        boolean abed = s == State.SLEEP || s == State.REST || s == State.STIR;
+        boolean low = abed || s == State.DOWN, spread = !abed;
         Vec3 f = Vec3.directionFromRotation(low ? 0 : this.getXRot() * 0.7F, this.getYRot()), r = new Vec3(-f.z, 0, f.x).normalize();
         double ahead = 18, up = 4.8, neckAhead = 9.7, neckUp = 4.7;
         switch (s) {
-            case SLEEP, DOWN -> {
+            case SLEEP, DOWN, REST, STIR -> {
                 ahead = 17.5;
                 up = 0;
                 neckUp = 0.3;
@@ -208,7 +212,7 @@ public class TyrantEntity extends Mob implements GeoEntity {
                 up = -1.2;
                 neckUp = 3;
             }
-            case WAKE, GALE, FREE -> {
+            case WAKE, GALE, FREE, RISE -> {
                 ahead = 17;
                 up = 9;
                 neckUp = 6.8;
@@ -226,7 +230,8 @@ public class TyrantEntity extends Mob implements GeoEntity {
     }
 
     private void place(Part part, Vec3 f, Vec3 r, double ahead, double side, double up) {
-        Vec3 at = this.position().add(f.scale(ahead)).add(r.scale(side)).add(0, up, 0);
+        Vector3fc slope = this.entityData.get(DATA_SLOPE);
+        Vec3 at = this.position().add(f.scale(ahead)).add(r.scale(side)).add(0, up + slope.x() * ahead + slope.y() * side, 0);
         part.setOldPosAndRot();
         part.setPos(at.x, at.y, at.z);
     }
@@ -276,8 +281,12 @@ public class TyrantEntity extends Mob implements GeoEntity {
             case FREE -> this.leave(level);
             case LEAD -> {
                 if (this.caller != null) this.callOn(level, this.caller);
+                else if (this.passing != null) this.goOver(level, this.passing);
                 else this.goInFront(level);
             }
+            case REST -> this.restHere(level);
+            case STIR -> this.stir(level);
+            case RISE -> this.getUp(level);
         }
     }
 
@@ -629,6 +638,10 @@ public class TyrantEntity extends Mob implements GeoEntity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 at) {
+        if (hand == InteractionHand.MAIN_HAND && (this.state() == State.REST || this.state() == State.STIR)) {
+            if (this.level() instanceof ServerLevel level) this.leanOn(level, player);
+            return InteractionResult.SUCCESS;
+        }
         if (hand == InteractionHand.MAIN_HAND && this.state() == State.LEAD) {
             if (this.level() instanceof ServerLevel level) this.touch(level, player);
             return InteractionResult.SUCCESS;
@@ -680,7 +693,7 @@ public class TyrantEntity extends Mob implements GeoEntity {
 
     @Override
     public boolean shouldBeSaved() {
-        return this.state() != State.LEAD && super.shouldBeSaved();
+        return this.state().ordinal() < State.LEAD.ordinal() && super.shouldBeSaved(); // out here it's only ever passing through
     }
 
     private void leave(ServerLevel level) {
@@ -814,15 +827,241 @@ public class TyrantEntity extends Mob implements GeoEntity {
         player.sendOverlayMessage(Component.translatable("journey.skyborne.late_touch").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
 
+    // ================================================================ behind somebody's house
+
+    /** Whose house it is, and which way is away from it. */
+    private @Nullable UUID host;
+    private float away;
+    /** How long it has been light, when it gets up, how long somebody has stood by its head, and how long there has been nobody at all. */
+    private int light, until = 6000, watched, nobody;
+    /** How long everybody has been looking at it, and when somebody first saw it, and first came over. */
+    private final java.util.Map<UUID, Integer> looks = new java.util.HashMap<>();
+    private int found = -1, visited = -1;
+    private boolean hinted;
+    /** When it's next heard breathing, and how far off. */
+    private int breath = 60;
+    private float reach = 3;
+    private double ground;
+    /** Not stopping today, just going over: this way. And before that, round here. */
+    private @Nullable Vec3 passing, house;
+
+    /** It lies down where it is, next to somebody it knows, and goes to sleep. It gets up again by itself. */
+    public void rest(ServerPlayer host, float up, float over) {
+        Vec3 off = this.position().subtract(host.position());
+        this.host = host.getUUID();
+        this.away = (float) Math.toDegrees(Math.atan2(-off.x, off.z));
+        this.reach = (float) Mth.clamp(off.horizontalDistance() / 10, 3, 9);
+        this.entityData.set(DATA_SLOPE, new Vector3f(up, over, 0));
+        this.unbound();
+        this.go(State.REST);
+    }
+
+    public void passOver(ServerPlayer host, Vec3 way) {
+        this.host = host.getUUID();
+        this.house = host.position();
+        this.passing = way;
+        this.unbound();
+        this.go(State.LEAD);
+    }
+
+    private void unbound() {
+        this.entityData.set(DATA_CHAINS, (byte) 0);
+        this.entityData.set(DATA_CRACKS, (byte) 3);
+    }
+
+    /** Looking at it, with nothing but air and glass in between. */
+    private boolean isSeenBy(ServerLevel level, ServerPlayer p) {
+        if (p.isSpectator() || !p.isAlive() || p.isSleeping() || p.distanceToSqr(this) > 130 * 130) return false;
+        Vec3 eye = p.getEyePosition();
+        for (Part part : new Part[] {this.chest, this.head, this.hips, this.tail2}) {
+            Vec3 at = part.getBoundingBox().getCenter().add(0, 1, 0);
+            Vec3 to = at.subtract(eye); // on the screen, which is a lot wider than it's high
+            if (Math.abs(Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-to.x, to.z)) - p.getYRot())) > 50 || Math.abs((float) -Math.toDegrees(Math.atan2(to.y, to.horizontalDistance())) - p.getXRot()) > 32) continue;
+            if (level.clip(new ClipContext(eye, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS) return true;
+        }
+        return false;
+    }
+
+    /** Every half a second. A second and a half of looking, and that's somebody who has seen it: the first of them, or nobody yet. */
+    private @Nullable ServerPlayer lookedAt(ServerLevel level, boolean lay) {
+        ServerPlayer first = null;
+        for (ServerPlayer p : level.players()) {
+            if (this.looks.getOrDefault(p.getUUID(), 0) < 3 && (!this.isSeenBy(level, p) || this.looks.merge(p.getUUID(), 1, Integer::sum) < 3)) continue;
+            if (first == null || p.distanceToSqr(this) < first.distanceToSqr(this)) first = p;
+            if (this.looks.merge(p.getUUID(), 1, Integer::sum) != 4) continue;
+            if (lay && this.hinted && p.getUUID().equals(this.host)) Journey.once(p, "hill_line"); // they know
+            if (dev.skyborne.world.HillBehindTheHouse.seen(p, lay) || p.getUUID().equals(this.host)) this.tell(p, lay ? "hill_line" : "hill_over", lay ? "hill" : "over");
+        }
+        return first;
+    }
+
+    private void tell(ServerPlayer p, String once, String line) {
+        if (Journey.once(p, once)) p.sendSystemMessage(Component.translatable("journey.skyborne." + line).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+    }
+
+    private void restHere(ServerLevel level) {
+        this.velocity = Vec3.ZERO;
+        if (--this.breath <= 0) { // they can hear it in the house until somebody has seen what it is. After that it's only somebody asleep
+            boolean known = this.found >= 0;
+            this.murmur(level, ModSounds.TYRANT_BREATHE.get(), known ? 1.2F : this.reach, 0.9F + this.random.nextFloat() * 0.1F);
+            this.breath = known ? 150 + this.random.nextInt(120) : this.light < 1200 ? 110 : 260 + this.random.nextInt(120);
+        }
+        if (this.time % 10 != 0) return;
+        long now = Math.floorMod(level.getDefaultClockTime(), 24000L);
+        boolean day = now < 12000 || now >= 23500, near = false, about = false;
+        for (ServerPlayer p : level.players()) {
+            if (p.isSpectator() || !p.isAlive()) continue;
+            near |= p.distanceToSqr(this.head.position()) < 9 * 9;
+            about |= p.distanceToSqr(this) < 150 * 150;
+        }
+        this.nobody = about ? 0 : this.nobody + 10;
+        if (this.nobody > 300) {
+            this.discard();
+            return;
+        }
+        if (day) this.light += 10;
+        this.watched = near ? this.watched + 10 : Math.max(0, this.watched - 5);
+        // the morning starts when somebody sees it, and again when they've come out to it
+        ServerPlayer p = this.lookedAt(level, true);
+        if (p != null && this.found < 0) {
+            this.found = this.time;
+            this.until = this.light + 3600;
+        }
+        if (p != null && this.visited < 0 && p.distanceToSqr(this) < 40 * 40 && (near || level.canSeeSky(p.blockPosition()))) {
+            this.visited = this.time;
+            this.until = this.light + 2400;
+        }
+        if (this.found < 0 && this.light == 1200 && this.host != null && level.getPlayerByUUID(this.host) instanceof ServerPlayer h && h.distanceToSqr(this) < 150 * 150 && Journey.once(h, "hill_hint")) { // once ever. Somebody who goes straight down to the mine isn't told every time
+            this.hinted = true;
+            h.sendSystemMessage(Component.translatable("journey.skyborne.hill").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        }
+        // it sleeps in, unless it has the feeling somebody is looking at it
+        if (this.watched >= 200 && this.visited >= 0 && this.time - this.visited >= 600 || this.light > this.until) this.go(State.STIR);
+    }
+
+    /** One eye. */
+    private void stir(ServerLevel level) {
+        if (this.time == 10) this.murmur(level, ModSounds.TYRANT_BREATHE.get(), 3.0F, 1.25F);
+        if (this.time % 10 == 0 && this.lookedAt(level, true) != null) this.found = 0;
+        if (this.time > 110) this.go(State.RISE);
+    }
+
+    /** Up, very carefully. It says what it has to say standing still, and it's well over the roof before it goes anywhere. */
+    private void getUp(ServerLevel level) {
+        if (this.time == 1) this.ground = this.getY();
+        if (this.time == 50) {
+            this.murmur(level, ModSounds.TYRANT_SONG.get(), 6.0F, 1.0F);
+            for (DragonEntity d : level.getEntitiesOfClass(DragonEntity.class, this.getBoundingBox().inflate(64), DragonEntity::isTame)) d.remember("hill");
+        }
+        if (this.time <= 40) this.setPos(this.getX(), this.getY() + 0.015, this.getZ()); // out of the dent it made
+        if (this.time < STANDS && this.time % 10 == 0 && this.lookedAt(level, true) != null) this.found = 0;
+        if (this.time < STANDS) return;
+        if (this.time == STANDS) {
+            this.murmur(level, SoundEvents.ENDER_DRAGON_FLAP, 4.0F, 0.5F);
+            level.sendParticles(ParticleTypes.CLOUD, true, true, this.getX(), this.ground + 0.5, this.getZ(), 90, 7, 0.4, 7, 0.08);
+            if (this.host != null && level.getPlayerByUUID(this.host) instanceof ServerPlayer p && Journey.once(p, "hill_green")) dev.skyborne.world.HillBehindTheHouse.green(level, this.position(), this.getYRot());
+            this.entityData.set(DATA_SLOPE, new Vector3f());
+        }
+        boolean clear = this.getY() > this.ground + 24;
+        this.drift(clear ? Vec3.directionFromRotation(0, this.away).scale(0.95).add(0, 0.3, 0) : new Vec3(0, 0.85, 0), clear ? 0.04 : 0.09);
+        if (clear) this.turn(this.velocity, 2.5F);
+        if (this.time > 900 || !level.isPositionEntityTicking(this.blockPosition()) || this.time % 20 == 0 && level.getNearestPlayer(this, 180) == null) this.discard();
+    }
+
+    private static final int STANDS = 150;
+
+    /** Low, and straight on, and singing. */
+    private void goOver(ServerLevel level, Vec3 way) {
+        if (this.house != null) {
+            this.goRound(level, this.house);
+            return;
+        }
+        this.drift(new Vec3(way.x, this.over(level, way, 60), way.z), 0.06);
+        this.turn(this.velocity, 2F);
+        if (this.time == 50) {
+            this.triggerAnim("action", "roar_air");
+            this.murmur(level, ModSounds.TYRANT_SONG.get(), 9.0F, 1.0F);
+            for (DragonEntity d : level.getEntitiesOfClass(DragonEntity.class, this.getBoundingBox().inflate(64), DragonEntity::isTame)) d.remember("hill_over");
+        }
+        if (this.time % 10 == 0) this.lookedAt(level, false);
+        if (this.time > 500 || this.isLost(level)) this.discard();
+    }
+
+    /** There's no hurry. It goes round the house until somebody has come out and looked up, and then it comes over to them. Four minutes, and it goes anyway. */
+    private void goRound(ServerLevel level, Vec3 house) {
+        double a = Math.atan2(this.getZ() - house.z, this.getX() - house.x) + 0.55;
+        Vec3 way = new Vec3(house.x + Math.cos(a) * 38 - this.getX(), 0, house.z + Math.sin(a) * 38 - this.getZ()).normalize().scale(0.85);
+        this.drift(new Vec3(way.x, this.over(level, way, 36), way.z), 0.06);
+        this.turn(this.velocity, 2.5F);
+        if (this.time == 50) this.murmur(level, ModSounds.TYRANT_SONG.get(), 9.0F, 0.95F);
+        if (this.isLost(level)) {
+            this.discard();
+            return;
+        }
+        if (this.time % 10 != 0 || this.time < 160) return;
+        ServerPlayer p = this.lookedAt(level, false);
+        if (p == null && this.time < 4800) return;
+        Vec3 to = (p == null ? house : p.position()).subtract(this.position()).multiply(1, 0, 1);
+        this.passing = to.lengthSqr() < 1 ? Vec3.directionFromRotation(0, this.getYRot()) : to.normalize();
+        this.house = null;
+        this.time = 0;
+    }
+
+    /** How fast up or down, to clear whatever is ahead with its feet tucked in. */
+    private double over(ServerLevel level, Vec3 way, int far) {
+        double high = level.getMinY();
+        for (int ahead = 0; ahead <= far; ahead += 12) {
+            high = Math.max(high, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, Mth.floor(this.getX() + way.x * ahead), Mth.floor(this.getZ() + way.z * ahead)));
+        }
+        return Mth.clamp((high + 26 - this.getY()) * 0.03, -0.25, 0.4);
+    }
+
+    /** Off where nothing moves, or where there's nobody to see it. */
+    private boolean isLost(ServerLevel level) {
+        return !level.isPositionEntityTicking(this.blockPosition()) || this.time > 150 && this.time % 20 == 0 && level.getNearestPlayer(this, 180) == null;
+    }
+
+    /** You put your hand on it. It's all right. */
+    private void leanOn(ServerLevel level, Player player) {
+        if (this.touched) return;
+        this.touched = true;
+        this.watched += 60;
+        this.murmur(level, ModSounds.TYRANT_BREATHE.get(), 2.0F, 1.15F);
+        player.sendOverlayMessage(Component.translatable("journey.skyborne.late_touch").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+    }
+
+    /** Like {@link #noise}, but there's nothing to be afraid of. */
+    private void murmur(ServerLevel level, SoundEvent sound, float volume, float pitch) {
+        level.playSound(null, this.head.getX(), this.head.getY(), this.head.getZ(), sound, SoundSource.NEUTRAL, volume, pitch);
+    }
+
     // ================================================================ what you see
+
+    private float leanUp, leanOver, leanUpO, leanOverO;
+
+    /** Client: how far it's tipped to lie along the ground, nose up and right side up. In degrees. */
+    public float leanUp(float partialTick) {
+        return Mth.lerp(partialTick, this.leanUpO, this.leanUp);
+    }
+
+    public float leanOver(float partialTick) {
+        return Mth.lerp(partialTick, this.leanOverO, this.leanOver);
+    }
 
     private void look() {
         State s = this.state();
+        Vector3fc slope = this.entityData.get(DATA_SLOPE);
+        double up = Math.atan(slope.x()), over = Math.atan(slope.y() * Math.cos(up));
+        this.leanUpO = this.leanUp;
+        this.leanOverO = this.leanOver;
+        float most = this.tickCount < 3 ? 90 : 0.6F; // it straightens out once it's in the air
+        this.leanUp = Mth.approach(this.leanUp, (float) Math.toDegrees(up), most);
+        this.leanOver = Mth.approach(this.leanOver, (float) Math.toDegrees(over), most);
         if (this.isFighting() || s == State.FALL) clientFightUntil = this.level().getGameTime() + 40;
         Level level = this.level();
         Vec3 mouth = this.mouth();
         switch (s) {
-            case SLEEP, DOWN -> {
+            case SLEEP, DOWN, REST -> {
                 if (this.tickCount % 100 > 50 && this.tickCount % 4 == 0) level.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, true, mouth.x, mouth.y + 0.4, mouth.z, 0, 0.03, 0.02);
             }
             case INHALE -> {
@@ -845,7 +1084,7 @@ public class TyrantEntity extends Mob implements GeoEntity {
             default -> {}
         }
         // light leaks out where the armour is gone
-        if (this.cracks() > 0 && s != State.FREE && this.tickCount % (5 - this.cracks()) == 0) {
+        if (this.cracks() > 0 && s != State.FREE && s.ordinal() < State.REST.ordinal() && this.tickCount % (5 - this.cracks()) == 0) {
             AABB b = this.chest.getBoundingBox();
             level.addAlwaysVisibleParticle(ParticleTypes.FLAME, true, b.minX + this.random.nextDouble() * b.getXsize(), b.minY + this.random.nextDouble() * b.getYsize(), b.minZ + this.random.nextDouble() * b.getZsize(), 0, 0.02, 0);
         }
@@ -930,14 +1169,16 @@ public class TyrantEntity extends Mob implements GeoEntity {
             case FALL -> GLIDE;
             case DOWN -> DOWN;
             case FREE -> this.time < 148 ? IDLE : FLY;
+            case REST, STIR -> SLEEP;
+            case RISE -> this.time < STANDS + 10 ? IDLE : FLY; // it jumps first, and only then opens its wings
             case LEAD -> this.position().subtract(this.xo, this.yo, this.zo).horizontalDistanceSqr() < 0.015 ? HOVER : this.tickCount / 80 % 3 == 2 ? GLIDE : FLY;
         })));
         controllers.add(new AnimationController<TyrantEntity>("action", 0, test -> com.geckolib.animation.object.PlayState.STOP).additiveAnimations()
                 .triggerableAnim("roar", RawAnimation.begin().thenPlay("animation.dragon.roar"))
                 .triggerableAnim("roar_air", RawAnimation.begin().thenPlay("animation.dragon.roar_air")));
         controllers.add(new AnimationController<TyrantEntity>("eyes", 3, state -> state.setAndContinue(switch (this.state()) {
-            case SLEEP -> EYES_SHUT;
-            case STAGGER, DOWN, FALL -> EYES_HALF;
+            case SLEEP, REST -> EYES_SHUT;
+            case STAGGER, DOWN, FALL, STIR -> EYES_HALF;
             default -> BLINK;
         })));
     }

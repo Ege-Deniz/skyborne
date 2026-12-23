@@ -19,12 +19,15 @@ public final class ModSounds {
     /** A quiet call and a full roar for every species. */
     public static final Map<DragonSpecies, DeferredHolder<SoundEvent, SoundEvent>> CALLS = new EnumMap<>(DragonSpecies.class);
     public static final Map<DragonSpecies, DeferredHolder<SoundEvent, SoundEvent>> ROARS = new EnumMap<>(DragonSpecies.class);
+    /** One small note each. Three of them, one after the other, are somebody's name. */
+    public static final Map<DragonSpecies, DeferredHolder<SoundEvent, SoundEvent>> NAMES = new EnumMap<>(DragonSpecies.class);
     private static final Map<DragonSpecies.Breath, DeferredHolder<SoundEvent, SoundEvent>> BREATHS = new EnumMap<>(DragonSpecies.Breath.class);
 
     static {
         for (DragonSpecies sp : DragonSpecies.values()) {
             CALLS.put(sp, sound("dragon." + sp.id + ".call"));
             ROARS.put(sp, sound("dragon." + sp.id + ".roar"));
+            NAMES.put(sp, sound("dragon." + sp.id + ".name"));
         }
         for (DragonSpecies.Breath kind : DragonSpecies.Breath.values()) {
             BREATHS.put(kind, sound("dragon.breath." + kind.name().toLowerCase(Locale.ROOT)));

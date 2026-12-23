@@ -54,6 +54,7 @@ public final class Shelter {
     private @Nullable Player guest;
     private Vec3 lastAt = Vec3.ZERO;
     private int still, away, held, drowsy, asleep, coolOff, outInIt, walking;
+    private boolean crouched;
     /** It lay down by itself, for this, and will get up again afterwards. */
     private boolean settled;
     private long lastTick;
@@ -132,6 +133,8 @@ public final class Shelter {
         boolean quiet = p.position().distanceToSqr(this.lastAt) < 0.0009 && p.onGround();
         this.lastAt = p.position();
         this.still = quiet ? this.still + 1 : 0;
+        if (this.crouched != p.isCrouching()) this.still = 0; // up and down is a hello. Settling in is only down
+        this.crouched = p.isCrouching();
         this.outInIt = quiet && rainedOn(level, p) ? this.outInIt + 1 : 0;
         int side = sideOf(this.d, p.position(), 0);
         if (side != NONE) {

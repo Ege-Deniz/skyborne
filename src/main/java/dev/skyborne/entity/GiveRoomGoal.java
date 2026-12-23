@@ -9,12 +9,13 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * You're walking, and it's in the way: not for long. Unless you're looking straight at it, because then you're probably coming to
- * see it. And when there are several of them about, only the one that's with you stands right next to you.
+ * see it. And when there are several of them about, only the one that's with you stands right next to you. If you're standing
+ * still and all you can see is dragon, it works that out too, in its own time.
  */
 final class GiveRoomGoal extends Goal {
     private final DragonEntity d;
     private @Nullable Vec3 to;
-    private int left, wait;
+    private int left, wait, faceful;
 
     GiveRoomGoal(DragonEntity d) {
         this.d = d;
@@ -33,9 +34,18 @@ final class GiveRoomGoal extends Goal {
         boolean walking = way.lengthSqr() > 0.05 * 0.05;
         if (!this.d.getBoundingBox().intersects(p.getBoundingBox())) {
             Vec3 eye = p.getEyePosition();
-            if (this.d.getBoundingBox().inflate(0.4).clip(eye, eye.add(p.getLookAngle().scale(8))).isPresent()) return false;
+            if (this.d.getBoundingBox().inflate(0.4).clip(eye, eye.add(p.getLookAngle().scale(8))).isPresent()) {
+                this.faceful = 0;
+                return false;
+            }
             boolean inTheWay = walking && way.normalize().dot(from.normalize()) > 0.4;
             boolean oneOfMany = this.d.isOwnedBy(p) && !this.d.isCompanion() && !this.d.isBaby() && from.lengthSqr() < (half + 2.5) * (half + 2.5);
+            this.faceful = !walking && this.fillsTheView(p, from, half) ? this.faceful + 1 : 0;
+            if (!inTheWay && !oneOfMany && this.faceful > 10) {
+                this.faceful = 0;
+                this.to = this.aside(p, from, half);
+                return true;
+            }
             if (!inTheWay && !oneOfMany) return false;
             if (!inTheWay) {
                 this.to = this.d.position().add((from.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : from.normalize()).scale(3.5));
@@ -50,6 +60,23 @@ final class GiveRoomGoal extends Goal {
         if (side.dot(from) < 0) side = side.scale(-1);
         this.to = p.position().add(side.scale(half + 4)).add(way.scale(1.5));
         return true;
+    }
+
+    /** Its nose is in your face, or its side is most of what's in front of you. */
+    private boolean fillsTheView(Player p, Vec3 from, double half) {
+        if (Math.abs(this.d.getY() - p.getY()) > 2 || p.isHolding(s -> s.is(dev.skyborne.registry.ModTags.DRAGON_FOOD))) return false;
+        Vec3 look = flat(p.getLookAngle());
+        if (look.lengthSqr() < 0.01) return false;
+        look = look.normalize();
+        Vec3 head = from.add(Vec3.directionFromRotation(0, this.d.yBodyRot).scale(this.d.noseReach()));
+        return head.length() < 2.1 && head.normalize().dot(look) > 0.2 || from.length() < half + 1.8 && from.normalize().dot(look) > 0.35;
+    }
+
+    /** Beside you, on the side it's already on, and far enough off that its nose stays its own. */
+    private Vec3 aside(Player p, Vec3 from, double half) {
+        Vec3 look = flat(p.getLookAngle()).normalize(), side = new Vec3(-look.z, 0, look.x);
+        if (side.dot(from) < 0) side = side.scale(-1);
+        return p.position().add(side.scale(Math.max(half + 2.5, this.d.noseReach() + 2.2))).add(look.scale(1.5));
     }
 
     private static Vec3 flat(Vec3 v) {

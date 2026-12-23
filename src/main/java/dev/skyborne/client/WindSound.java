@@ -42,6 +42,7 @@ public class WindSound extends AbstractTickableSoundInstance {
         float rush = flying && !this.dragon.isInWater() ? (float) Math.pow(Mth.clamp((s - 0.4) / 2.4, 0.0, 1.0), 1.3) : 0.0F;
         if (this.dragon.getXRot() > 35) rush *= 1.2F;
         this.volume += (Math.min(1.0F, rush * 0.9F) - this.volume) * (flying ? 0.12F : 0.2F);
+        if (f.top.hanging()) this.volume *= 0.78F; // not a breath of it
         this.pitch = 0.7F + (float) Math.min(0.75, s * 0.24) + f.bliss * 0.08F;
         if (!flying && this.volume < 0.01F) this.stop();
     }

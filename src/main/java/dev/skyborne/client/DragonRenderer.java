@@ -242,6 +242,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
             for (String bone : HEADS) bones.ifPresent(bone, b -> b.setRotY(b.getRotY() + y).setRotX(b.getRotX() + x));
             for (String bone : TAILS) bones.ifPresent(bone, b -> b.setRotY(b.getRotY() + turn * 0.17F));
         }
+        QuietWings.tuck(bones, ALL[species], info.getOrDefaultGeckolibData(QuietWings.TUCK, 0F));
         float growth = info.getOrDefaultGeckolibData(GROWTH, 1F);
         if (growth >= 1F) return;
         float head = 1.5F - 0.45F * growth;
@@ -262,6 +263,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         state.addGeckolibData(GARLAND, dragon.hasGarland());
         state.addGeckolibData(ROPED, dragon.isRoped());
         state.addGeckolibData(BURIED, dragon.isBuried());
+        state.addGeckolibData(QuietWings.TUCK, f.top.fold(dragon, partialTick));
         boolean flying = dragon.isFlyingNow();
         boolean looking = !flying && !dragon.isAsleep() && !dragon.isDeadOrDying();
         float headYaw = Mth.wrapDegrees(Mth.rotLerp(partialTick, dragon.yHeadRotO, dragon.yHeadRot) - Mth.rotLerp(partialTick, dragon.yBodyRotO, dragon.yBodyRot));
@@ -279,6 +281,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         state.addGeckolibData(LOOK_YAW, -lookYaw * Mth.DEG_TO_RAD);
         state.addGeckolibData(LOOK_PITCH, -lookPitch * Mth.DEG_TO_RAD);
         state.addGeckolibData(TURN, flying ? Mth.clamp(Mth.lerp(partialTick, f.bankO, f.bank) / 65F, -1F, 1F) : 0F);
+        if (flying && dev.skyborne.entity.UnderTheWater.looksAcross(dragon)) state.addGeckolibData(LOOK_YAW, -Mth.clamp(headYaw, -60F, 60F) * Mth.DEG_TO_RAD);
         state.addGeckolibData(PITCH, Mth.lerp(partialTick, f.visualPitchO, f.visualPitch));
         state.addGeckolibData(ROLL, Mth.lerp(partialTick, f.bankO, f.bank) + Mth.lerp(partialTick, f.barrelO, f.barrel));
     }

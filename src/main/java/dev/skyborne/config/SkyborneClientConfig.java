@@ -46,6 +46,11 @@ public final class SkyborneClientConfig {
             .translation("skyborne.configuration.letGo")
             .define("letGo", true);
 
+    public static final ModConfigSpec.BooleanValue QUIET_TOP = BUILDER
+            .comment("After a long dive, climb straight up with no keys held until the speed runs out, and your dragon hangs there for a moment. Any key ends it.")
+            .translation("skyborne.configuration.quietTop")
+            .define("quietTop", true);
+
     public static final ModConfigSpec.BooleanValue LANDING_HINT = BUILDER
             .comment("Say how to land the next time you fly low over the ground. It says it once and then turns this off by itself.")
             .translation("skyborne.configuration.landingHint")

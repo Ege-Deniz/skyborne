@@ -6,7 +6,7 @@ Packs the dragons for the website: the game's own models and animations, with th
 Writes docs/site/dragons/<species>.json (bones, boxes, animations) and <species>.png, one sheet with every coat in a row, the pixels
 that glow underneath each, and the saddle and its cloth in the last column.
 """
-import json, os, sys
+import json, os, re, sys
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -84,6 +84,25 @@ def rider(who="folk_isla", lean=20):
     return out
 
 
+def words():
+    """The game's own words for d/index.html: names, coats, tempers, and the diary without its places and details."""
+    lang = json.load(open(os.path.join(A, "lang", "en_us.json")))
+    part = lambda pre: {k[len(pre):]: v for k, v in lang.items() if k.startswith(pre)}
+    diary = {}
+    for k, v in part("story.skyborne.").items():
+        if k == "somewhere" or k == "struck" or k.startswith("page."):
+            continue                                         # nobody sends a stranger the day they hit it
+        v = re.sub(r"^%s\. ", "", v).replace(" (%s)", "")
+        if k == "named":
+            v = v.replace("%s", "{name}")
+        if "%" not in v:
+            diary[k] = v
+    out = {"species": {s: lang["species.skyborne." + s] for s in SPECIES}, "coat": {s: part(f"coat.skyborne.{s}.") for s in SPECIES},
+           "temper": part("story.skyborne.page.temper."), "age": [lang[f"story.skyborne.page.age.{i}"] for i in range(4)], "diary": diary}
+    json.dump(out, open(os.path.join(OUT, "..", "words.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    print(len(diary), "diary lines")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     tex = os.path.join(A, "textures", "entity")
@@ -108,6 +127,7 @@ def main():
     Image.open(os.path.join(tex, "person", "folk_isla.png")).convert("RGBA").save(os.path.join(OUT, "rider.png"), optimize=True)
     json.dump(rider(), open(os.path.join(OUT, "rider.json"), "w"), separators=(",", ":"))
     print(total, "KB in all")
+    words()
 
 
 if __name__ == "__main__":

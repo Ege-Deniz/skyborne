@@ -79,7 +79,7 @@ final class LetGo {
             return in;
         }
         if (to == null) {
-            still = moved < 0.2F ? still + 1 : 0;
+            still = moved < 0.2F && !f.top.near(d) ? still + 1 : 0; // holding on to the top of a climb isn't letting go
             if (still < WAIT || shy > 0 || f.slamTicks + f.liftTicks + f.blinkTicks + f.barrelTicks + f.surgeTicks > 0) return in;
             if (asked > 0) {
                 if (++asked > 100) asked = 0;
@@ -104,7 +104,7 @@ final class LetGo {
     /** Beside something that's better company than wherever it was thinking of. You can let go there as well; nothing happens, slowly. */
     private static boolean inCompany(DragonEntity d) {
         Level level = d.level();
-        return CloseClient.lanternNight() || !level.getEntitiesOfClass(ElderEntity.class, d.getBoundingBox().inflate(110)).isEmpty()
+        return CloseClient.lanternNight() || !level.getEntitiesOfClass(ElderEntity.class, d.getBoundingBox().inflate(110), e -> !e.isLight()).isEmpty()
                 || !level.getEntitiesOfClass(CrossingEntity.class, d.getBoundingBox().inflate(160)).isEmpty()
                 || !level.getEntitiesOfClass(DragonEntity.class, d.getBoundingBox().inflate(30), o -> o != d && !o.isTame() && o.isFlyingNow()).isEmpty();
     }
@@ -147,6 +147,7 @@ final class LetGo {
         double low = high + (water ? 4 : 15) + 2.5 * Mth.sin(led * 0.034F);
         double near = 1 - Mth.clamp((far - round - 30) / 330, 0, 1);
         double wantY = Math.max(low, Mth.lerp(near * near * (3 - 2 * near), low, to.y + (land && round > 0 ? 25 : 13)));
+        if (!landing && far > round + 200) wantY = OverTheWeather.stayAbove(d, wantY);
         if (landing) wantY = Math.max(to.y, ground(d, to.x, to.z)) + 3 + Math.max(0, far - 6) * 0.42; // over the roof, if it has one
         if (landing && far > 10) wantY = Math.max(wantY, Math.max(under, ground(d, at.x + fwd.x * 13, at.z + fwd.z * 13)) + 6);
         float wantPitch = (float) -Math.toDegrees(Math.atan2(wantY - at.y, landing ? 14 : 30));

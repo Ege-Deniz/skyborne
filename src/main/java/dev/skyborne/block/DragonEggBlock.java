@@ -141,6 +141,7 @@ public class DragonEggBlock extends Block implements net.minecraft.world.level.b
             }
         }
         level.addFreshEntity(baby);
+        dev.skyborne.entity.YourName.firstWord(level, baby);
         level.sendParticles(ParticleTypes.HEART, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 5, 0.4, 0.3, 0.4, 0);
     }
 

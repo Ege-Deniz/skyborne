@@ -69,6 +69,9 @@ public final class FlightState {
     public int nearMissCooldown;
     public boolean diving;
 
+    /** The second of nothing at the top of a long climb. */
+    public final QuietTop top = new QuietTop();
+
     /** Ticks since the last pose/flying message to the server. */
     public int syncTimer;
     public boolean sentFlying;

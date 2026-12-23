@@ -22,6 +22,7 @@ public final class WorldClosed {
         WildFlock.forget();
         Carry.forget();
         Shelter.forget();
+        dev.skyborne.entity.YourName.forget();
         dev.skyborne.entity.Companion.forget();
         SkyLanternEntity.forget();
         LanternNight.forget();
@@ -30,7 +31,11 @@ public final class WorldClosed {
         ElderSightings.forget();
         ThreeNotes.forget();
         HavenSite.forget();
+        FourNames.forget();
+        dev.skyborne.haven.PipDraws.forget();
         HollowRealm.forget();
         Somewhere.forget();
+        CloudNight.forget();
+        dev.skyborne.entity.UnderTheWater.forget();
     }
 }

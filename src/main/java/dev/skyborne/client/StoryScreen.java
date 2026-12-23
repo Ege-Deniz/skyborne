@@ -14,6 +14,7 @@ import dev.skyborne.registry.ModEntities;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
@@ -34,7 +35,7 @@ public class StoryScreen extends Screen {
     private int left, top;
     private float scroll, scrollTarget;
     private int contentHeight;
-    private boolean placed, warned;
+    private boolean placed, warned, sent;
 
     public StoryScreen(StoryPayload story, DragonEntity dragon) {
         super(dragon.getDisplayName());
@@ -78,6 +79,21 @@ public class StoryScreen extends Screen {
         return true;
     }
 
+    /** The picture is also how you show it to somebody: click it, and there's an address on your clipboard. */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && this.overPicture(event.x(), event.y())) {
+            SendDragon.copy(this.minecraft, this.dragon, this.story.memories());
+            this.sent = true;
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    private boolean overPicture(double x, double y) {
+        return x >= this.left + 10 && x < this.left + 128 && y >= this.top + 10 && y < this.top + 110;
+    }
+
     private int maxScroll() {
         return Math.max(0, this.contentHeight - (H - 44));
     }
@@ -98,6 +114,8 @@ public class StoryScreen extends Screen {
         super.extractRenderState(g, mouseX, mouseY, a);
         this.scroll += (this.scrollTarget - this.scroll) * Math.min(1.0F, 0.35F * a);
         this.portrait(g);
+        Component show = Component.translatable(this.sent ? "story.skyborne.page.shown" : "story.skyborne.page.show");
+        g.text(this.font, show, this.left + 69 - this.font.width(show) / 2, this.top + 99, this.sent || this.overPicture(mouseX, mouseY) ? INK : FAINT, false);
         this.aboutIt(g);
         this.memories(g);
     }

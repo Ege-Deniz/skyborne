@@ -112,6 +112,23 @@ public final class FlightPhysics {
         }
         d.setSpeed(d.groundSpeed() * (in.sprint() ? 1.5F : 1.0F));
         d.walkTravel(groundInput);
+        if (d.isInWater()) afloat(d, groundInput);
+    }
+
+    /** Down in the sea with somebody on its back: it comes up and paddles, like a very large duck, and you stay dry from the knees up. */
+    private static void afloat(DragonEntity d, Vec3 input) {
+        Vec3 v = d.getDeltaMovement(), on = Vec3.directionFromRotation(0, d.getYRot()).scale(input.z * 0.03);
+        double under = d.getFluidHeight(FluidTags.WATER) - d.getBbHeight() * 0.45;
+        double up = Mth.clamp(under * 0.12, -0.08, 0.3);
+        d.setDeltaMovement(v.x + on.x, d.horizontalCollision ? Math.max(v.y, up) : v.y + (up - v.y) * 0.3, v.z + on.z);
+        double going = v.horizontalDistance();
+        if (under < 0.6 && going > 0.06 && d.tickCount % 3 == 0) {
+            Vec3 left = new Vec3(on.z, 0, -on.x).normalize().scale(d.getBbWidth() * 0.55);
+            double top = d.getY() + d.getFluidHeight(FluidTags.WATER) + 0.05;
+            for (int side = -1; side <= 1; side += 2) {
+                d.level().addParticle(ParticleTypes.SPLASH, d.getX() + left.x * side, top, d.getZ() + left.z * side, left.x * side * 0.05, 0.05, left.z * side * 0.05);
+            }
+        }
     }
 
     /** Which way along a wall there's more room: 1 is left, -1 is right. */
@@ -371,6 +388,7 @@ public final class FlightPhysics {
         }
         if (f.slamTicks > 0) targetPitch = 82.0F;
         if (scrabbling) targetPitch = Math.min(targetPitch, -58.0F);
+        f.top.tick(d, rider, in, busy || f.settling || d.isDown());
 
         // ---------------------------------------------------------- steering on a critically damped spring
         double fastness = Mth.clamp(s / 2.4, 0.0, 1.0);
@@ -428,6 +446,7 @@ public final class FlightPhysics {
 
         s += (target - s) * (f.settling ? 0.14 : target > s ? 0.07 : braking ? 0.12 : 0.035);
         s = Mth.clamp(s, 0.0, MAX_SPEED);
+        s = f.top.speed(f, s, target, noseDown);
 
         // ---------------------------------------------------------- velocity swings onto the nose, a little behind it
         Vec3 desired = fwd.scale(s);
@@ -599,6 +618,7 @@ public final class FlightPhysics {
         else if (in.jump() || pitch < -15.0F && !carried) pose = FlightPose.CLIMB;
         else if (in.forward() > 0 && !carried || f.boosting || f.surgeTicks > 0 || s < 0.7) pose = FlightPose.FLAP;
         else pose = FlightPose.GLIDE;
+        if (f.top.hanging()) pose = FlightPose.GLIDE;
         if (pose != f.pose) {
             if (f.pose == FlightPose.DIVE) snap(d, s, 1.0F);
             else if (pose == FlightPose.BRAKE) snap(d, s, 0.8F);
@@ -668,7 +688,7 @@ public final class FlightPhysics {
     /** The Elder, if you are flying beside it. */
     private static dev.skyborne.entity.@org.jspecify.annotations.Nullable ElderEntity withElder(DragonEntity d) {
         for (dev.skyborne.entity.ElderEntity e : d.level().getEntitiesOfClass(dev.skyborne.entity.ElderEntity.class, d.getBoundingBox().inflate(64))) {
-            if (e.near(d.position())) return e;
+            if (!e.isLight() && e.near(d.position())) return e;
         }
         return null;
     }

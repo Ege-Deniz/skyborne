@@ -135,7 +135,10 @@ public final class GoatRun {
         BlockPos pos = event.getPos();
         if (!(level.getBlockState(pos).getBlock() instanceof BellBlock) || p.isSecondaryUseActive() || isRunning(level, pos)) return;
         Map<Integer, BlockPos> baskets = findBaskets(level, pos);
-        if (!baskets.containsKey(GoatBasketBlock.GOLD)) return; // just a bell, then
+        if (!baskets.containsKey(GoatBasketBlock.GOLD)) { // just a bell, then. Or supper
+            dev.skyborne.entity.Supper.rung(level, pos, p);
+            return;
+        }
         Long last = RUNG.get(p.getUUID());
         if (last == null || level.getGameTime() - last > RING_AGAIN || level.getGameTime() < last) {
             RUNG.put(p.getUUID(), level.getGameTime());
@@ -157,6 +160,11 @@ public final class GoatRun {
         if (!baskets.containsKey(GoatBasketBlock.GOLD) || isRunning(level, p.blockPosition())) return false;
         start(level, p, baskets);
         return true;
+    }
+
+    /** A bell here is for goats, and for nothing else. */
+    public static boolean isCourse(ServerLevel level, BlockPos at) {
+        return findBaskets(level, at).containsKey(GoatBasketBlock.GOLD);
     }
 
     private static Map<Integer, BlockPos> findBaskets(ServerLevel level, BlockPos around) {

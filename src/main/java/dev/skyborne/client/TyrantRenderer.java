@@ -25,6 +25,8 @@ public class TyrantRenderer<R extends net.minecraft.client.renderer.entity.state
     public static final float SCALE = 3.4F;
     private static final DataTicket<Float> PITCH = DataTicket.create("skyborne_tyrant_pitch", Float.class);
     private static final DataTicket<Float> BANK = DataTicket.create("skyborne_tyrant_bank", Float.class);
+    private static final DataTicket<Float> LEAN_UP = DataTicket.create("skyborne_tyrant_lean_up", Float.class);
+    private static final DataTicket<Float> LEAN_OVER = DataTicket.create("skyborne_tyrant_lean_over", Float.class);
     private static final DataTicket<Integer> CRACKS = DataTicket.create("skyborne_tyrant_cracks", Integer.class);
     private static final DataTicket<Integer> CHAINS = DataTicket.create("skyborne_tyrant_chains", Integer.class);
     /** Which plates are gone once it is this badly cracked; they are bones in the model, so they can simply be put away. */
@@ -70,6 +72,8 @@ public class TyrantRenderer<R extends net.minecraft.client.renderer.entity.state
         super.extractRenderState(tyrant, state, partialTick);
         state.addGeckolibData(PITCH, tyrant.getXRot(partialTick));
         state.addGeckolibData(BANK, Mth.clamp(Mth.wrapDegrees(tyrant.getYRot() - tyrant.yRotO) * 8F, -26F, 26F));
+        state.addGeckolibData(LEAN_UP, tyrant.leanUp(partialTick));
+        state.addGeckolibData(LEAN_OVER, tyrant.leanOver(partialTick));
         state.addGeckolibData(CRACKS, tyrant.cracks());
         state.addGeckolibData(CHAINS, tyrant.chains());
         state.hasRedOverlay = false;
@@ -87,6 +91,8 @@ public class TyrantRenderer<R extends net.minecraft.client.renderer.entity.state
     @Override
     protected void applyRotations(RenderPassInfo<R> info, PoseStack poseStack, float nativeScale) {
         super.applyRotations(info, poseStack, nativeScale);
+        poseStack.rotate(Axis.XP.rotationDegrees(info.getOrDefaultGeckolibData(LEAN_UP, 0F)));
+        poseStack.rotate(Axis.ZP.rotationDegrees(info.getOrDefaultGeckolibData(LEAN_OVER, 0F)));
         poseStack.translate(0, 3, 0);
         poseStack.rotate(Axis.XP.rotationDegrees(-info.getOrDefaultGeckolibData(PITCH, 0F) * 0.7F));
         poseStack.rotate(Axis.ZP.rotationDegrees(-info.getOrDefaultGeckolibData(BANK, 0F)));

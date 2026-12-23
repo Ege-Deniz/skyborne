@@ -215,6 +215,7 @@ public final class FlightClient {
         f.camDistO = f.camDist;
         float size = d.getScale();   // pull the camera back for bigger dragons
         float camTarget = (flying ? 6.5F + (float) f.speed * 2.4F + (f.boosting ? 1.2F : 0F) + (f.surgeTicks > 0 ? 2.0F : 0F) + (LetGo.leading() ? 2.5F : 0F) : 5.5F) * (0.55F + 0.45F * size);
+        camTarget += f.top.room(f.speed) * (0.55F + 0.45F * size);
         f.camDist += (camTarget - f.camDist) * 0.1F;
 
         // (a sound the game had no room for never starts and never stops either, so look again now and then)
@@ -283,6 +284,11 @@ public final class FlightClient {
         if (on != null) return Component.translatable("claws.skyborne.hint.off", key, on.getName());
         var near = dev.skyborne.entity.Seats.friendNear(d);
         return near == null ? null : Component.translatable("claws.skyborne.hint.on", key, near.getName());
+    }
+
+    /** There's a goat run on, and nobody wants to look at the view. */
+    static boolean racing(net.minecraft.world.level.Level level) {
+        return level.getGameTime() < runUntil;
     }
 
     public static void onRun(int ticksLeft) {
@@ -496,12 +502,15 @@ public final class FlightClient {
 
     @SubscribeEvent
     static void onSubmitGeometry(SubmitCustomGeometryEvent event) {
-        List<Air.Ribbon> ribbons = event.getLevelRenderState().getRenderData(Air.KEY);
-        if (ribbons == null || ribbons.isEmpty()) return;
-        Vec3 eye = event.getLevelRenderState().cameraRenderState.pos;
-        event.getSubmitNodeCollector().submitCustomGeometry(event.getPoseStack(), RenderTypes.debugQuads(), (pose, buffer) -> {
-            for (Air.Ribbon ribbon : ribbons) ribbon.draw(pose, buffer, eye);
-        });
+        net.minecraft.client.renderer.state.level.LevelRenderState state = event.getLevelRenderState();
+        List<Air.Ribbon> ribbons = state.getRenderData(Air.KEY);
+        if (ribbons == null || ribbons.isEmpty() || LightOnCloud.takesTheAir(state)) return;
+        event.getSubmitNodeCollector().submitCustomGeometry(event.getPoseStack(), RenderTypes.debugQuads(), (pose, buffer) -> air(state, pose, buffer));
+    }
+
+    static void air(net.minecraft.client.renderer.state.level.LevelRenderState state, com.mojang.blaze3d.vertex.PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer buffer) {
+        List<Air.Ribbon> ribbons = state.getRenderData(Air.KEY);
+        if (ribbons != null) for (Air.Ribbon ribbon : ribbons) ribbon.draw(pose, buffer, state.cameraRenderState.pos);
     }
 
     /**

@@ -6,6 +6,7 @@ import java.util.List;
 import dev.skyborne.progress.Journey;
 import dev.skyborne.registry.ModItems;
 import dev.skyborne.registry.ModSounds;
+import dev.skyborne.world.CloudNight;
 import dev.skyborne.world.HavenSite;
 import dev.skyborne.world.HollowRealm;
 import dev.skyborne.world.Isles;
@@ -63,8 +64,11 @@ public class HavenFolkEntity extends PathfinderMob {
 
     private static final Who[] ALL = Who.values();
     private static final EntityDataAccessor<Byte> DATA_WHO = SynchedEntityData.defineId(HavenFolkEntity.class, EntityDataSerializers.BYTE);
+    /** Said to you, but looking at the sky. */
+    private static final int UP = -2;
     private int said, saidTo, wave;
     private final RideTalk ride = new RideTalk(this);
+    private final Whistling whistling = new Whistling(this);
     /** Came with a dragon to somebody else's goat run, and goes home with it. */
     private boolean guest;
 
@@ -124,6 +128,7 @@ public class HavenFolkEntity extends PathfinderMob {
             return;
         }
         if (this.tickCount % 100 == 0 && (this.guest || this.isStranded(level))) this.goHome(level);
+        if (this.who() == Who.OREN) this.whistling.tick(level);
         // somebody's going over: everybody looks up
         if (this.wave <= 0 && this.tickCount % 20 == 0) {
             for (Player p : level.players()) {
@@ -148,6 +153,10 @@ public class HavenFolkEntity extends PathfinderMob {
 
     public RideTalk ride() {
         return this.ride;
+    }
+
+    Whistling whistling() {
+        return this.whistling;
     }
 
     public void setGuest() {
@@ -178,6 +187,7 @@ public class HavenFolkEntity extends PathfinderMob {
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (this.who() == Who.PIP && this.level() instanceof ServerLevel level && dev.skyborne.haven.PipDraws.paper(this, level, player)) return InteractionResult.SUCCESS;
         if (this.level() instanceof ServerLevel level && this.said <= 0) {
             this.said = 30;
             this.saidTo = player.getId();
@@ -187,6 +197,19 @@ public class HavenFolkEntity extends PathfinderMob {
             player.sendSystemMessage(Component.empty().append(this.getTypeName().copy().withStyle(ChatFormatting.GOLD)).append(Component.literal("  ")).append(line.copy().withStyle(ChatFormatting.WHITE)));
         }
         return InteractionResult.SUCCESS;
+    }
+
+    public boolean isTalking() {
+        return this.said > 0;
+    }
+
+    /** Server: say this to them, and stand there for so long, looking at them or at something of your own. */
+    public void tell(net.minecraft.server.level.ServerPlayer p, Component line, int stay, boolean look) {
+        this.said = stay;
+        this.saidTo = look ? p.getId() : -1;
+        this.getNavigation().stop();
+        this.playSound(ModSounds.MURMUR.get(), 0.9F, this.getVoicePitch());
+        Seats.say(p, this.who(), line);
     }
 
     @Override
@@ -220,6 +243,15 @@ public class HavenFolkEntity extends PathfinderMob {
             case OREN -> {
                 if (Journey.did(p, "met_oren") && HavenSite.isHere(level, this.blockPosition()) && Journey.once(p, "hill_oren")) return Component.translatable(me + "hill");
                 Journey.once(p, "met_oren");
+                if (Journey.hasFlown(p) && this.isNightForClouds(level) && Journey.today(p, "oren_clouds") && (Journey.once(p, "oren_clouds_1") || Journey.once(p, "oren_clouds_2"))) {
+                    this.said = 70;
+                    this.saidTo = UP;
+                    return Component.translatable(me + "clouds");
+                }
+                if (Journey.did(p, "trough_home") && Journey.once(p, "oren_bell")) {
+                    this.give(p, Supper.bell());
+                    return Component.translatable(me + "bell");
+                }
                 if (Journey.today(p, "oren_fish")) {
                     this.give(p, new ItemStack(this.random.nextBoolean() ? Items.SALMON : Items.COD, 6 + this.random.nextInt(5)));
                     return Component.translatable(me + "fish." + this.random.nextInt(2));
@@ -232,6 +264,7 @@ public class HavenFolkEntity extends PathfinderMob {
                 }
                 if (HavenSite.isHere(level, this.blockPosition()) && Journey.once(p, "hill_pip")) return Component.translatable(me + "hill");
                 DragonEntity near = this.nearestDragon(level, 14);
+                if (near != null && near.isOwnedBy(p) && Journey.once(p, "pip_paper")) return Component.translatable("pip.skyborne.wants", near.getDisplayName());
                 if (near != null && this.random.nextInt(2) == 0) {
                     return Component.translatable(me + "dragon." + near.getPersonality().name().toLowerCase(java.util.Locale.ROOT), near.getDisplayName());
                 }
@@ -252,13 +285,21 @@ public class HavenFolkEntity extends PathfinderMob {
                     if (Journey.did(p, "seen_her") && Journey.once(p, "hill_maren_after")) return Component.translatable(me + "hill.after");
                 }
                 if (stage >= 1 && !level.getEntitiesOfClass(DragonEntity.class, this.getBoundingBox().inflate(60), d -> d.getKeeper() != null).isEmpty()
-                        && Journey.once(p, "maren_stable")) return Component.translatable(me + "stable");
+                        && Journey.once(p, "maren_stable")) return dev.skyborne.world.FourNames.nests(level, p, me + "stable");
+                Component news = dev.skyborne.world.FourNames.news(level, p);
+                if (news != null) return news;
+                if (stage >= 2 && Journey.once(p, "maren_spare")) return Component.translatable(me + "spare");
                 if (stage == 4 && HollowRealm.KEY == level.dimension()) return Component.translatable(me + "4.0");
             }
         }
         // they're never going to stop talking about it, but each of them only needs to start once
         if (dev.skyborne.goatrun.GoatRun.caughtHer(p) && Journey.once(p, "marigold_" + this.who().id)) return Component.translatable(me + "marigold");
         return Component.translatable(me + stage + "." + this.random.nextInt(2));
+    }
+
+    /** One of those nights, or it will be when it gets dark: see {@link CloudNight}. */
+    private boolean isNightForClouds(ServerLevel level) {
+        return Math.floorMod(level.getOverworldClockTime(), 24000L) > 9000 && CloudNight.tonight(level, this.position());
     }
 
     /** Isla sees things from up there: somebody tied down, or land above the clouds. */
@@ -339,6 +380,9 @@ public class HavenFolkEntity extends PathfinderMob {
         @Override
         public void tick() {
             if (HavenFolkEntity.this.level().getEntity(HavenFolkEntity.this.saidTo) instanceof Player p) HavenFolkEntity.this.getLookControl().setLookAt(p, 30F, 30F);
+            if (HavenFolkEntity.this.saidTo != UP) return;
+            Vec3 up = HavenFolkEntity.this.getEyePosition().add(Vec3.directionFromRotation(0, HavenFolkEntity.this.yBodyRot).scale(20)).add(0, 26, 0);
+            HavenFolkEntity.this.getLookControl().setLookAt(up.x, up.y, up.z, 5F, 60F);
         }
     }
 

@@ -184,6 +184,17 @@ public final class HavenBuilder {
         return center.offset(new BlockPos(n.x(), n.y(), n.z()).rotate(Rotation.values()[turn & 3]));
     }
 
+    /** Somewhere in the village, and the number that goes with it: which way a dragon lies, or how far somebody roams. */
+    public record Place(BlockPos pos, int more, float yaw) {}
+
+    /** One particular thing in the plan. */
+    public static @Nullable Place place(BlockPos center, int turn, String kind, String name) {
+        for (HavenPlan.Note n : HavenPlan.get().notes) {
+            if (n.kind().equals(kind) && n.name().equals(name)) return new Place(center.offset(new BlockPos(n.x(), n.y(), n.z()).rotate(Rotation.values()[turn & 3])), n.more(), Mth.wrapDegrees(n.more() + (turn & 3) * 90F));
+        }
+        return null;
+    }
+
     // ================================================================ the plan, and where it is
 
     private byte kind(int x, int z) {

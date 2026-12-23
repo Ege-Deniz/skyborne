@@ -12,6 +12,12 @@
     ],
     "subtitle": "subtitles.skyborne.dragon.nightglide.roar"
   },
+  "dragon.nightglide.name": {
+    "sounds": [
+      "skyborne:dragon/nightglide_name"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.nightglide.name"
+  },
   "dragon.cinderhorn.call": {
     "sounds": [
       "skyborne:dragon/cinderhorn_call1",
@@ -24,6 +30,12 @@
       "skyborne:dragon/cinderhorn_roar1"
     ],
     "subtitle": "subtitles.skyborne.dragon.cinderhorn.roar"
+  },
+  "dragon.cinderhorn.name": {
+    "sounds": [
+      "skyborne:dragon/cinderhorn_name"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.cinderhorn.name"
   },
   "dragon.tidewyrm.call": {
     "sounds": [
@@ -38,6 +50,12 @@
     ],
     "subtitle": "subtitles.skyborne.dragon.tidewyrm.roar"
   },
+  "dragon.tidewyrm.name": {
+    "sounds": [
+      "skyborne:dragon/tidewyrm_name"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.tidewyrm.name"
+  },
   "dragon.rimeback.call": {
     "sounds": [
       "skyborne:dragon/rimeback_call1",
@@ -50,6 +68,12 @@
       "skyborne:dragon/rimeback_roar1"
     ],
     "subtitle": "subtitles.skyborne.dragon.rimeback.roar"
+  },
+  "dragon.rimeback.name": {
+    "sounds": [
+      "skyborne:dragon/rimeback_name"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.rimeback.name"
   },
   "dragon.twinstorm.call": {
     "sounds": [
@@ -64,6 +88,12 @@
     ],
     "subtitle": "subtitles.skyborne.dragon.twinstorm.roar"
   },
+  "dragon.twinstorm.name": {
+    "sounds": [
+      "skyborne:dragon/twinstorm_name"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.twinstorm.name"
+  },
   "dragon.thornquill.call": {
     "sounds": [
       "skyborne:dragon/thornquill_call1",
@@ -76,6 +106,12 @@
       "skyborne:dragon/thornquill_roar1"
     ],
     "subtitle": "subtitles.skyborne.dragon.thornquill.roar"
+  },
+  "dragon.thornquill.name": {
+    "sounds": [
+      "skyborne:dragon/thornquill_name"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.thornquill.name"
   },
   "dragon.duneskate.call": {
     "sounds": [
@@ -90,6 +126,12 @@
     ],
     "subtitle": "subtitles.skyborne.dragon.duneskate.roar"
   },
+  "dragon.duneskate.name": {
+    "sounds": [
+      "skyborne:dragon/duneskate_name"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.duneskate.name"
+  },
   "dragon.mirehood.call": {
     "sounds": [
       "skyborne:dragon/mirehood_call1",
@@ -103,6 +145,12 @@
     ],
     "subtitle": "subtitles.skyborne.dragon.mirehood.roar"
   },
+  "dragon.mirehood.name": {
+    "sounds": [
+      "skyborne:dragon/mirehood_name"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.mirehood.name"
+  },
   "dragon.lumenmoth.call": {
     "sounds": [
       "skyborne:dragon/lumenmoth_call1",
@@ -115,6 +163,12 @@
       "skyborne:dragon/lumenmoth_roar1"
     ],
     "subtitle": "subtitles.skyborne.dragon.lumenmoth.roar"
+  },
+  "dragon.lumenmoth.name": {
+    "sounds": [
+      "skyborne:dragon/lumenmoth_name"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.lumenmoth.name"
   },
   "dragon.purr": {
     "sounds": [

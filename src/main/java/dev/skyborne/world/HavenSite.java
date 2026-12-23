@@ -135,6 +135,17 @@ public final class HavenSite {
         return level.dimension() == Level.OVERWORLD && state(level).phase == STANDING;
     }
 
+    /** It has always been there, and nobody put it up. There are nests in it that nobody is using. */
+    public static boolean isOld(ServerLevel level) {
+        return isStanding(level) && state(level).by == null;
+    }
+
+    /** Where one of the things in the plan has ended up: a nest by its number, somebody's doorstep by their name. */
+    public static HavenBuilder.@Nullable Place place(ServerLevel level, String kind, String name) {
+        State s = state(level);
+        return s.at == null || !isStanding(level) ? null : HavenBuilder.place(s.at, s.turn, kind, name);
+    }
+
     /** Somewhere to come down, on the green by the bell. */
     public static BlockPos green(ServerLevel level) {
         State s = state(level);

@@ -54,6 +54,9 @@ public class ElderEntity extends Entity implements GeoEntity {
     private int songIn = 60;
     private double climb, low;
     private int lowFor;
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> DATA_LIGHT =
+            SynchedEntityData.defineId(ElderEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    private dev.skyborne.world.CloudNight.Pass pass;
 
     public ElderEntity(EntityType<? extends ElderEntity> type, Level level) {
         super(type, level);
@@ -67,11 +70,27 @@ public class ElderEntity extends Entity implements GeoEntity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {}
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_LIGHT, false);
+    }
+
+    /** Passing under the clouds on a night when they light up: there's nothing of it to see but that. */
+    public void asLight(dev.skyborne.world.CloudNight.Pass pass) {
+        this.pass = pass;
+        this.entityData.set(DATA_LIGHT, true);
+    }
+
+    public boolean isLight() {
+        return this.entityData.get(DATA_LIGHT);
+    }
 
     @Override
     public void tick() {
         super.tick();
+        if (this.isLight()) {
+            if (this.pass != null && this.level() instanceof ServerLevel level) this.pass.tick(this, level);
+            return;
+        }
         if (this.level() instanceof ServerLevel level) {
             this.wander(level);
             this.sing(level);

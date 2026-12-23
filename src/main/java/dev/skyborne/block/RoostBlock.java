@@ -5,7 +5,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import dev.skyborne.aerie.AerieScore;
 import dev.skyborne.entity.DragonEntity;
 import dev.skyborne.registry.ModBlockEntities;
 import net.minecraft.ChatFormatting;
@@ -29,14 +28,22 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * A dragon's bed. Right-click to read the aerie report; sneak + right-click to give it to your nearest dragon.
+ * A dragon's bed. Put it down and the one with you that has none moves in. Right-click to hear what its dragon thinks of the
+ * place; sneak + right-click to give it to another.
  * One dragon per roost, so a bigger flock needs a bigger aerie.
  */
 public class RoostBlock extends BaseEntityBlock {
     private static final VoxelShape SHAPE = BaseEntityBlock.box(0, 0, 0, 16, 6, 16);
+    /** A dragon lies in the straw, not on top of it. That's also what gets a big one in and out under a ceiling three blocks up. */
+    private static final VoxelShape SUNK = BaseEntityBlock.box(0, 0, 0, 16, 1, 16);
 
     public RoostBlock(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext c && c.getEntity() instanceof dev.skyborne.entity.DragonEntity ? SUNK : SHAPE;
     }
 
     @Override
@@ -59,12 +66,16 @@ public class RoostBlock extends BaseEntityBlock {
         if (!(level instanceof ServerLevel server) || !(level.getBlockEntity(pos) instanceof RoostBlockEntity roost)) {
             return InteractionResult.SUCCESS;
         }
+        if (!player.isShiftKeyDown() && roost.spare().hasGuest()) {
+            player.sendSystemMessage(Component.translatable("nest.skyborne.guest").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            return InteractionResult.SUCCESS;
+        }
         if (player.isShiftKeyDown() && !claim(server, pos, player, roost)) return InteractionResult.SUCCESS;
-        AerieScore score = roost.rescan();
+        roost.rescan();
         DragonEntity sleeper = roost.findDragon(server);
         MutableComponent words = sleeper != null ? Component.translatable("roost.skyborne.home", sleeper.getDisplayName())
                 : Component.translatable(roost.dragonId() != null ? "roost.skyborne.out" : "roost.skyborne.empty");
-        if (sleeper != null) words.append(" ").append(score.inWords());
+        if (sleeper != null) words.append(" ").append(roost.words((int) dev.skyborne.progress.Journey.day(level)));
         player.sendSystemMessage(words.withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         return InteractionResult.SUCCESS;
     }
@@ -97,6 +108,14 @@ public class RoostBlock extends BaseEntityBlock {
         roost.setKeeper(player.getUUID());
         dragon.setDragonHome(pos, roost.rescan().tier());
         level.playSound(null, pos, dev.skyborne.registry.ModSounds.FLAP.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
+        dev.skyborne.entity.LooksRound.shown(dragon, player, pos);
         return true;
+    }
+
+    /** Put down a bed, and whoever is with you and has none comes over to see what sort of place this is. */
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.@Nullable LivingEntity by, net.minecraft.world.item.ItemStack stack) {
+        super.setPlacedBy(level, pos, state, by, stack);
+        if (level instanceof ServerLevel server && by instanceof net.minecraft.server.level.ServerPlayer p) dev.skyborne.entity.LooksRound.invite(server, p, pos);
     }
 }

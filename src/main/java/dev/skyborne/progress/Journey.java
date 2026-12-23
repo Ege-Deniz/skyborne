@@ -255,6 +255,26 @@ public final class Journey {
         t.putLong("since", p.level().getGameTime());
     }
 
+    /** Whether that one has been back since. */
+    public static boolean cameBack(Player p, int i) {
+        return root(p).getListOrEmpty(FREED).getCompoundOrEmpty(i).getBooleanOr("back", false);
+    }
+
+    /** It lives with you now. Nobody can come back twice. */
+    public static void settled(Player p, int i) {
+        ListTag list = root(p).getListOrEmpty(FREED);
+        if (i >= 0 && i < list.size()) list.getCompoundOrEmpty(i).putBoolean("settled", true);
+    }
+
+    public static boolean hasSettled(Player p, int i) {
+        return root(p).getListOrEmpty(FREED).getCompoundOrEmpty(i).getBooleanOr("settled", false);
+    }
+
+    /** As if it had never come up. For testing. */
+    public static void forget(Player p, String what) {
+        for (String as : new String[] {"once_", "note_", "noted_", "day_", "dayat_"}) root(p).remove(as + what);
+    }
+
     /** Which dragon is with you, and where it was last. */
     public static CompoundTag companion(Player p) {
         CompoundTag root = root(p), t = root.getCompoundOrEmpty("companion");
@@ -276,6 +296,7 @@ public final class Journey {
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag t = list.getCompoundOrEmpty(i);
                 if (t.getBooleanOr("back", false) || level.getGameTime() - t.getLongOr("since", 0L) < AWAY || level.getRandom().nextInt(4) != 0) continue;
+                if (dev.skyborne.entity.SpareNest.sleptHere(p, i)) continue;
                 DragonEntity d = recall(level, p, i);
                 if (d == null) return;
                 t.putBoolean("back", true);
@@ -285,7 +306,7 @@ public final class Journey {
                 d.setServerFlight(true, dev.skyborne.flight.FlightPose.GLIDE);
                 d.returnTo(p, i);
                 level.addFreshEntity(d);
-                d.playSound(d.callSound(), 3.0F, d.getVoicePitch());
+                if (!d.yourName().back(p, i)) d.playSound(d.callSound(), 5.0F, d.getVoicePitch()); // it's nearly sixty blocks off
                 p.sendSystemMessage(Component.translatable("journey.skyborne.returns").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
                 return;
             }

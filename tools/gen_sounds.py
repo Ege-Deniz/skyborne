@@ -330,6 +330,33 @@ VOICES = dict(nightglide=nightglide, cinderhorn=cinderhorn, tidewyrm=tidewyrm, r
               duneskate=duneskate, mirehood=mirehood, lumenmoth=lumenmoth)
 
 
+# pitch of the note, partials, slope, growl, breath, throat, how long the room rings, and how dark it is
+SYLLABLES = dict(nightglide=(220.0, 16, 1.5, 0.12, 0.05, [([(0, 420), (0.3, 640), (1, 520)], 150, 1), (1500, 260, 0.3)], 0.45, 2600),
+                 cinderhorn=(110.0, 30, 1.0, 0.35, 0.10, [([(0, 170), (0.3, 300), (1, 230)], 90, 1.2), (640, 160, 0.5)], 0.4, 1500),
+                 tidewyrm=(440.0, 7, 2.1, 0.0, 0.03, [([(0, 430), (0.35, 520), (1, 470)], 240, 1), (1300, 300, 0.3)], 0.7, 1900),
+                 rimeback=(659.3, 4, 2.3, 0.0, 0.22, [(670, 110, 1.2), (2300, 500, 0.15)], 0.6, 4600),
+                 twinstorm=(164.8, 24, 1.1, 0.25, 0.08, [([(0, 460), (0.3, 720), (1, 540)], 160, 1), (1700, 300, 0.4)], 0.4, 2600),
+                 thornquill=(329.6, 18, 1.2, 0.18, 0.06, [([(0, 620), (0.3, 980), (1, 700)], 190, 1), (2200, 350, 0.4)], 0.3, 4600),
+                 duneskate=(220.0, 20, 1.2, 0.4, 0.14, [([(0, 640), (0.35, 1020), (1, 780)], 200, 1), (2500, 420, 0.35)], 0.25, 4000),
+                 mirehood=(110.0, 22, 1.1, 0.25, 0.04, [([(0, 180), (0.3, 340), (1, 220)], 90, 1.3), (820, 160, 0.35)], 0.45, 1500),
+                 lumenmoth=(880.0, 4, 2.3, 0.0, 0.05, [(890, 300, 1), (1900, 420, 0.2)], 0.8, 5000))
+
+
+def syllable(sp, rng):
+    """One small note, the way that kind would say it. The game plays three of them, and those three are somebody's name. They're all
+    tuned to an A or an E, so that two dragons who say the same name at once are saying it together."""
+    note, partials, slope, growl, breath, formants, ring, dark = SYLLABLES[sp]
+    n = secs(0.3)
+    f = note * curve(n, (0, 0.86), (0.16, 1), (0.8, 1), (1, 0.95))
+    env = curve(n, (0, 0), (0.1, 1), (0.5, 0.75), (1, 0))
+    x = buzz(f, rng, partials, slope, 0.005, growl=growl) * env + air(n, rng) * breath * env
+    if sp == "twinstorm":  # both of them know it
+        x += buzz(f * 1.5, rng, 14, 1.4, 0.005, growl=0.15) * curve(n, (0, 0), (0.25, 1), (0.6, 0.6), (1, 0)) * 0.6
+    if sp == "lumenmoth":
+        x += bells([note * 2], n, 0.12, rng, 0.4) * env * 0.12
+    return room(shape(x, throat(formants, low=min(60, note * 0.4)), 1024), rng, ring, 0.16, dark)
+
+
 # ------------------------------------------------------------------ everything else
 def purr(rng):
     n = secs(2.4)
@@ -1336,6 +1363,7 @@ def everything():
         for i in (1, 2):
             jobs[f"dragon/{sp}_call{i}"] = (lambda fn=fn, sp=sp, i=i: fn("call", rng_for(f"{sp}call{i}")), -19)
         jobs[f"dragon/{sp}_roar1"] = (lambda fn=fn, sp=sp: fn("roar", rng_for(f"{sp}roar1")), -14)
+        jobs[f"dragon/{sp}_name"] = (lambda sp=sp: syllable(sp, rng_for(f"{sp}name")), -20)
     jobs["dragon/purr"] = (lambda: purr(rng_for("purr")), -22)
     for i in (1, 2):
         jobs[f"dragon/hurt{i}"] = (lambda i=i: hurt(rng_for(f"hurt{i}")), -17)
@@ -1434,6 +1462,7 @@ def main():
     for sp in VOICES:
         event(f"dragon.{sp}.call", [f"dragon/{sp}_call1", f"dragon/{sp}_call2"], f"{sp.capitalize()} calls")
         event(f"dragon.{sp}.roar", [f"dragon/{sp}_roar1"], f"{sp.capitalize()} roars")
+        event(f"dragon.{sp}.name", [f"dragon/{sp}_name"], f"{sp.capitalize()} says something short")
     event("dragon.purr", ["dragon/purr"], "Dragon purrs")
     event("dragon.hurt", ["dragon/hurt1", "dragon/hurt2"], "Dragon hurts")
     event("dragon.flap", ["dragon/flap1", "dragon/flap2", "dragon/flap3"], "Wings beat")
