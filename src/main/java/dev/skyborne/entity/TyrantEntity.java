@@ -1,6 +1,7 @@
 package dev.skyborne.entity;
 
 import java.util.List;
+import java.util.UUID;
 
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -16,6 +17,7 @@ import dev.skyborne.registry.ModSounds;
 import dev.skyborne.world.Hollow;
 import dev.skyborne.world.HollowRealm;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -37,6 +39,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LinearInterpolationHandler;
@@ -271,7 +274,10 @@ public class TyrantEntity extends Mob implements GeoEntity {
             case FALL -> this.fall(level);
             case DOWN -> this.down(level);
             case FREE -> this.leave(level);
-            case LEAD -> this.goInFront(level);
+            case LEAD -> {
+                if (this.caller != null) this.callOn(level, this.caller);
+                else this.goInFront(level);
+            }
         }
     }
 
@@ -623,6 +629,10 @@ public class TyrantEntity extends Mob implements GeoEntity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 at) {
+        if (hand == InteractionHand.MAIN_HAND && this.state() == State.LEAD) {
+            if (this.level() instanceof ServerLevel level) this.touch(level, player);
+            return InteractionResult.SUCCESS;
+        }
         if (hand != InteractionHand.MAIN_HAND || this.state() != State.DOWN) return InteractionResult.PASS;
         if (this.level() instanceof ServerLevel level && this.time > 24) this.unchain(level, player);
         return InteractionResult.SUCCESS;
@@ -694,17 +704,114 @@ public class TyrantEntity extends Mob implements GeoEntity {
                 Achievements.grant(p, "unbound");
                 p.sendSystemMessage(Component.translatable("journey.skyborne.tyrant_free").withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC));
             }
-            this.orbit = Math.atan2(this.getZ(), this.getX());
         }
-        if (this.time < 150) return;
-        // once around the crystal, to see it lit, and then up the light and out
-        double rise = this.getY() + 16;
-        this.orbit += 0.9 / 48;
-        Vec3 goal = this.getY() < 172 ? new Vec3(Math.cos(this.orbit + 0.4) * 48, rise, Math.sin(this.orbit + 0.4) * 48) : new Vec3(Hollow.SHAFT_X, 300, Hollow.SHAFT_Z);
-        Vec3 d = goal.subtract(this.position());
-        this.drift(d.normalize().scale(1.0), 0.05);
+        if (this.time >= 150) this.rise();
+    }
+
+    private int rising;
+    private boolean out;
+
+    /** Around the crystal, to see it lit, higher all the time; and when the way out is on this side of it, up the light and gone. */
+    private void rise() {
+        this.rising++;
+        double ahead = Math.atan2(this.getZ(), this.getX()) + 0.4;
+        double side = (this.getX() * Hollow.SHAFT_X + this.getZ() * Hollow.SHAFT_Z) / Math.max(1, this.position().horizontalDistance() * Math.hypot(Hollow.SHAFT_X, Hollow.SHAFT_Z));
+        if (this.getY() > 172 && side > 0.3) this.out = true;
+        Vec3 goal = this.out ? new Vec3(Hollow.SHAFT_X, 300, Hollow.SHAFT_Z) : new Vec3(Math.cos(ahead) * 48, Math.min(this.getY() + 16, 190), Math.sin(ahead) * 48);
+        this.drift(goal.subtract(this.position()).normalize(), 0.05);
         this.turn(this.velocity, 4F);
-        if (this.getY() > 248 || this.time > 1500) this.discard();
+        // or out of the part of this world that is awake, where it would only hang in the air
+        boolean gone = this.rising > 40 && this.level() instanceof ServerLevel level && !level.isPositionEntityTicking(BlockPos.containing(this.position().add(this.velocity.scale(20))));
+        if (this.getY() > 248 || this.rising > 1400 || gone) this.discard();
+    }
+
+    // ================================================================ somebody who missed it
+
+    /** Who it has come back for: somebody who found their way here when it was already over. */
+    private @Nullable UUID caller;
+    /** When it got to them, and how long it stays. */
+    private int met = -1, stay = 460;
+    /** Which side of them it stops on: towards the crystal, or away from it if they're standing right under it. */
+    private boolean inward, touched;
+
+    /** It comes back down the light to have a look at someone. */
+    public static void visit(ServerLevel level, ServerPlayer p) {
+        TyrantEntity t = ModEntities.TYRANT.get().create(level, EntitySpawnReason.EVENT);
+        if (t == null) return;
+        // from as far up as this part of the world is awake
+        Vec3 top = new Vec3(Hollow.SHAFT_X, 226, Hollow.SHAFT_Z), over = p.position().add(0, 60, 0), at = top;
+        for (int i = 1; i < 10 && !level.isPositionEntityTicking(BlockPos.containing(at)); i++) at = top.lerp(over, i * 0.09);
+        if (!level.isPositionEntityTicking(BlockPos.containing(at))) return;
+        Vec3 d = p.position().subtract(at);
+        t.caller = p.getUUID();
+        t.inward = p.position().horizontalDistance() > 90;
+        t.entityData.set(DATA_CHAINS, (byte) 0);
+        t.entityData.set(DATA_CRACKS, (byte) 3);
+        t.go(State.LEAD);
+        t.snapTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), 0F);
+        if (!level.addFreshEntity(t)) return;
+        level.playSound(null, at.x, at.y, at.z, ModSounds.TYRANT_SONG.get(), SoundSource.NEUTRAL, 16.0F, 0.95F);
+        for (ServerPlayer o : level.players()) o.sendSystemMessage(Component.translatable("journey.skyborne.late").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+    }
+
+    /** It finds them, it looks at them, it sings; and if they're standing still it puts its head down next to them. */
+    private void callOn(ServerLevel level, UUID who) {
+        ServerPlayer p = level.getPlayerByUUID(who) instanceof ServerPlayer s && s.isAlive() && !s.isSpectator() ? s : null;
+        int here = this.met < 0 ? 0 : this.time - this.met;
+        if (this.rising > 0 || p == null || here > this.stay) {
+            if (this.rising == 0 && p != null) p.sendSystemMessage(Component.translatable("journey.skyborne.late_gone").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            this.rise();
+            return;
+        }
+        Entity body = p.getRootVehicle();
+        Vec3 at = body.position(), going = body.getKnownMovement(), way = at.multiply(1, 0, 1);
+        double r = way.length();
+        if (this.inward ? r < 75 : r > 110) this.inward = !this.inward;
+        way = r < 1 ? new Vec3(1, 0, 0) : way.scale((this.inward ? -1 : 1) / r);
+        boolean aloft = body instanceof DragonEntity d && d.isFlyingNow(), along = aloft && going.horizontalDistance() > 0.3, close = !aloft && here > 100;
+        Vec3 spot = at.add(way.scale(close ? 21 : along ? 26 : 34)).add(along ? going.scale(10) : Vec3.ZERO);
+        spot = new Vec3(spot.x, Math.max(at.y + (close ? 3 : 5), Math.max(Hollow.LAKE + 4, HollowRealm.floor(spot.x, spot.z) + 3)), spot.z);
+        Vec3 left = spot.subtract(this.position());
+        if (this.met < 0 && (left.length() < 14 || this.time > 600)) this.met = this.time;
+        this.fly(this.around(spot), 1.5, 0.06);
+        if (along || left.horizontalDistance() > 22) this.turn(this.velocity, 3F);
+        else {
+            this.turn(p.position().subtract(this.position()).multiply(1, 0, 1), 2.5F);
+            if (close) this.setXRot(Mth.approach(this.getXRot(), 30, 3)); // that brings its head down to about yours
+        }
+        if (here == 40) this.greet(level);
+        if (here == 80) {
+            for (ServerPlayer o : level.players()) {
+                if (Journey.beatTyrant(o)) continue;
+                Journey.markTyrant(o);
+                Achievements.grant(o, "unbound");
+                o.sendSystemMessage(Component.translatable("journey.skyborne.late_met").withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC));
+            }
+        }
+        if (here > 100 && here % 90 == 50) this.noise(level, ModSounds.TYRANT_BREATHE.get(), 2.5F, 1.2F);
+    }
+
+    /** Straight there, unless the crystal is in the way; then round the side of it. */
+    private Vec3 around(Vec3 to) {
+        Vec3 me = this.position(), d = to.subtract(me).multiply(1, 0, 1);
+        double len = d.length();
+        if (len < 1) return to;
+        double along = -(me.x * d.x + me.z * d.z) / (len * len);
+        if (along <= 0 || along >= 1) return to;
+        Vec3 near = me.add(d.scale(along));
+        double off = near.horizontalDistance();
+        if (off >= 38) return to;
+        Vec3 side = off < 0.5 ? new Vec3(-d.z / len, 0, d.x / len) : new Vec3(near.x / off, 0, near.z / off);
+        return new Vec3(side.x * 48, Mth.lerp(along, me.y, to.y), side.z * 48);
+    }
+
+    /** Nobody has to. But its nose is right there. */
+    private void touch(ServerLevel level, Player player) {
+        if (this.met < 0 || this.time - this.met <= 80 || this.touched || this.rising > 0) return;
+        this.touched = true;
+        this.stay = this.time - this.met + 90;
+        this.noise(level, ModSounds.TYRANT_BREATHE.get(), 3.0F, 1.3F);
+        player.sendOverlayMessage(Component.translatable("journey.skyborne.late_touch").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
 
     // ================================================================ what you see
@@ -793,7 +900,7 @@ public class TyrantEntity extends Mob implements GeoEntity {
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
-        output.putBoolean("Down", this.state() == State.FALL || this.state() == State.DOWN);
+        output.putBoolean("Down", this.state() == State.FALL || this.state() == State.DOWN || this.state() == State.FREE && this.time < 90); // not free until it says so
         output.putInt("Chains", this.chains());
     }
 
@@ -823,7 +930,7 @@ public class TyrantEntity extends Mob implements GeoEntity {
             case FALL -> GLIDE;
             case DOWN -> DOWN;
             case FREE -> this.time < 148 ? IDLE : FLY;
-            case LEAD -> this.tickCount / 80 % 3 == 2 ? GLIDE : FLY;
+            case LEAD -> this.position().subtract(this.xo, this.yo, this.zo).horizontalDistanceSqr() < 0.015 ? HOVER : this.tickCount / 80 % 3 == 2 ? GLIDE : FLY;
         })));
         controllers.add(new AnimationController<TyrantEntity>("action", 0, test -> com.geckolib.animation.object.PlayState.STOP).additiveAnimations()
                 .triggerableAnim("roar", RawAnimation.begin().thenPlay("animation.dragon.roar"))

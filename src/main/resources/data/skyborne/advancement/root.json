@@ -23,5 +23,11 @@
     [
       "done"
     ]
-  ]
+  ],
+  "rewards": {
+    "recipes": [
+      "skyborne:flower_garland",
+      "skyborne:dragon_codex"
+    ]
+  }
 }

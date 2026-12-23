@@ -21,5 +21,15 @@
     [
       "done"
     ]
-  ]
+  ],
+  "rewards": {
+    "recipes": [
+      "skyborne:dragon_saddle",
+      "skyborne:dragon_treat",
+      "skyborne:roost",
+      "skyborne:feeding_trough",
+      "skyborne:fish_trap",
+      "skyborne:dragon_codex"
+    ]
+  }
 }

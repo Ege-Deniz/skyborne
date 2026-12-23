@@ -115,7 +115,13 @@ for aid, parent, icon, title, desc, frame, crit in TREE:
     adv = {"criteria": criteria, "display": display, "requirements": reqs}
     if parent:
         adv = {"parent": f"skyborne:{parent}", **adv}
-    write_json(os.path.join(DATA, "advancement", aid + ".json"), adv)
+    old = os.path.join(DATA, "advancement", aid + ".json")
+    if os.path.exists(old):
+        with open(old, encoding="utf-8") as f:
+            was = json.load(f)
+        if "rewards" in was:
+            adv["rewards"] = was["rewards"]  # the recipes it unlocks are written by hand
+    write_json(old, adv)
     lang[f"advancements.skyborne.{aid}.title"] = title
     lang[f"advancements.skyborne.{aid}.description"] = desc
 

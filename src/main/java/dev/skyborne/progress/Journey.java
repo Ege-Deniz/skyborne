@@ -8,6 +8,7 @@ import dev.skyborne.entity.Personality;
 import dev.skyborne.registry.ModEntities;
 import dev.skyborne.world.TrappingsFeature;
 import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -18,13 +19,18 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
@@ -135,12 +141,18 @@ public final class Journey {
         return p.level().getGameTime() - root(p).getLongOr("noted_" + what, 0L);
     }
 
-    /** True once a day. */
+    /** Which day it is by the sun, so that a night slept through counts. In the Hollow too, where you can't see it. */
+    public static long day(Level level) {
+        return Math.floorDiv(level.getOverworldClockTime(), 24000L) + 1;
+    }
+
+    /** True once a day. Where the sun stands still, once in as long as a day would have been. */
     public static boolean today(Player p, String what) {
         CompoundTag root = root(p);
-        long day = p.level().getGameTime() / 24000L + 1;
-        if (root.getLongOr("day_" + what, 0L) == day) return false;
+        long day = day(p.level()), now = p.level().getGameTime();
+        if (root.getLongOr("day_" + what, 0L) == day && now - root.getLongOr("dayat_" + what, 0L) < 24000L) return false;
         root.putLong("day_" + what, day);
+        root.putLong("dayat_" + what, now);
         return true;
     }
 
@@ -173,41 +185,81 @@ public final class Journey {
 
     /**
      * How it begins. A few minutes into a new world, in daylight, something cries out close by, and there really is something
-     * there. It only happens once, and only to people who haven't met a dragon yet.
+     * there. It only happens once, and only to people who haven't met a dragon yet. Where there's no good place for it, it
+     * looks a little further every time.
      */
     private static boolean beginning(ServerLevel level, ServerPlayer p) {
         CompoundTag root = root(p);
         if (root.getBooleanOr("begun", false) || p.tickCount < 20 * 150 || !p.onGround() || stage(p) > 0) return false;
         RandomSource r = level.getRandom();
+        int missed = Math.min(8, root.getIntOr("missed", 0));
+        double near = 52 - missed * 1.5, wide = 34 + missed * 6.5;
         for (int i = 0; i < 24; i++) {
-            double a = r.nextDouble() * Math.PI * 2, d = 52 + r.nextDouble() * 34;
+            double a = r.nextDouble() * Math.PI * 2, d = near + r.nextDouble() * wide;
             int x = p.getBlockX() + (int) (Math.cos(a) * d), z = p.getBlockZ() + (int) (Math.sin(a) * d);
             if (!level.isPositionEntityTicking(new BlockPos(x, p.getBlockY(), z))) continue;
             BlockPos at = new BlockPos(x, TrappingsFeature.ground(level, x, z), z);
-            if (Math.abs(at.getY() - p.getBlockY()) > 24 || !wild(level, at)) continue;
+            if (Math.abs(at.getY() - p.getBlockY()) > 24 + missed * 4 || !wild(level, at)) continue;
             root.putBoolean("begun", true);
+            root.remove("missed");
             TrappingsFeature.build(level, r, at, "snare", null);
             Vec3 from = p.position().add(new Vec3(x - p.getX(), 0, z - p.getZ()).normalize().scale(20));
             level.playSound(null, from.x, p.getY() + 6, from.z, dev.skyborne.registry.ModSounds.HURT.get(), net.minecraft.sounds.SoundSource.NEUTRAL, 3.0F, 0.75F);
             p.sendSystemMessage(Component.translatable("journey.skyborne.cry", HavenFolkEntity.way(x - p.getX(), z - p.getZ())).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
             return true;
         }
+        root.putInt("missed", missed + 1);
         return false;
     }
 
+    /** How steep it may be, from the middle to the edge. */
+    private static final int SLOPE = 3;
+
     /** Nothing there that somebody might have built: only what grows, on only what lies there by itself. */
     private static boolean wild(ServerLevel level, BlockPos at) {
-        for (BlockPos b : BlockPos.betweenClosed(at.offset(-6, 0, -6), at.offset(6, 6, 6))) {
-            var s = level.getBlockState(b);
-            if (!s.isAir() && !s.canBeReplaced() && !s.is(BlockTags.LEAVES) && !s.is(BlockTags.LOGS) && !s.is(BlockTags.DIRT) && !s.is(BlockTags.FLOWERS) || !s.getFluidState().isEmpty()) return false;
-        }
+        // the ground first: that's only five looks, and it rules out most places that won't do
+        int wet = 0;
         for (int[] c : new int[][] {{0, 0}, {-4, -4}, {4, -4}, {-4, 4}, {4, 4}}) {
             int x = at.getX() + c[0], z = at.getZ() + c[1], y = TrappingsFeature.ground(level, x, z);
-            var s = level.getBlockState(new BlockPos(x, y - 1, z));
-            if (!s.is(BlockTags.DIRT) && !s.is(BlockTags.SAND) && !s.is(BlockTags.SNOW) && !s.is(BlockTags.BASE_STONE_OVERWORLD) && !s.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) && !s.is(net.minecraft.world.level.block.Blocks.GRAVEL)) return false;
-            if (Math.abs(y - at.getY()) > 3) return false;
+            BlockState s = level.getBlockState(new BlockPos(x, y - 1, z));
+            if (Math.abs(y - at.getY()) > SLOPE) return false;
+            // a corner of it may hang over the water: the edge of a beach, or a pool in a swamp
+            boolean water = c[0] != 0 && y <= at.getY() && s.getFluidState().is(FluidTags.WATER);
+            if (water ? ++wet > 2 : !lies(s)) return false;
+        }
+        for (BlockPos b : BlockPos.betweenClosed(at.offset(-6, -1, -6), at.offset(6, 6, 6))) {
+            int dx = b.getX() - at.getX(), dy = b.getY() - at.getY(), dz = b.getZ() - at.getZ();
+            if (dx * dx + dz * dz > 40) continue;
+            BlockState s = level.getBlockState(b);
+            if (dy < 0 ? s.is(Blocks.DIRT_PATH) || s.is(Blocks.FARMLAND) : !s.getFluidState().isEmpty() || !grows(s) && !(dy <= SLOPE && lies(s))) return false;
         }
         return true;
+    }
+
+    /** What the land is made of, from the beach to the mountains, where nobody has been at it. */
+    private static boolean lies(BlockState s) {
+        return s.is(BlockTags.SUBSTRATE_OVERWORLD) || s.is(BlockTags.SAND) || s.is(BlockTags.SNOW) || s.is(BlockTags.BASE_STONE_OVERWORLD)
+                || s.is(BlockTags.BADLANDS_TERRACOTTA) || s.is(Blocks.GRAVEL) || s.is(Blocks.CALCITE);
+    }
+
+    /** What stands on it by itself. Not what people grow in rows: cane, cactus, melons. */
+    private static boolean grows(BlockState s) {
+        return s.isAir() || s.canBeReplaced() || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS) || s.is(BlockTags.FLOWERS) || s.is(BlockTags.REPLACEABLE_BY_MUSHROOMS)
+                || s.is(Blocks.SWEET_BERRY_BUSH) || s.is(Blocks.MANGROVE_ROOTS) || s.is(Blocks.LILY_PAD) || s.is(Blocks.COCOA) || s.is(Blocks.BEE_NEST);
+    }
+
+    /** You were busy. It'll come round again. */
+    public static void notToday(Player p, int i) {
+        CompoundTag t = root(p).getListOrEmpty(FREED).getCompoundOrEmpty(i);
+        t.putBoolean("back", false);
+        t.putLong("since", p.level().getGameTime());
+    }
+
+    /** Which dragon is with you, and where it was last. */
+    public static CompoundTag companion(Player p) {
+        CompoundTag root = root(p), t = root.getCompoundOrEmpty("companion");
+        root.put("companion", t);
+        return t;
     }
 
     /** Some of them come back. In daylight, when you're standing under open sky and not already flying. */
@@ -216,8 +268,10 @@ public final class Journey {
         if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD || level.getGameTime() % 200 != 0) return;
         if (!level.isBrightOutside() || level.isThundering()) return;
         for (ServerPlayer p : level.players()) {
-            if (p.isSpectator() || p.isPassenger() || p.isInWater() || !level.canSeeSky(p.blockPosition())) continue;
-            if (beginning(level, p)) return;
+            if (p.isSpectator() || p.isPassenger() || p.isInWater()) continue;
+            // you hear it well enough from under the trees. The ones that come back need to see you
+            if (level.getBrightness(LightLayer.SKY, p.blockPosition()) > 7 && beginning(level, p)) return;
+            if (!level.canSeeSky(p.blockPosition())) continue;
             ListTag list = root(p).getListOrEmpty(FREED);
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag t = list.getCompoundOrEmpty(i);
@@ -229,12 +283,22 @@ public final class Journey {
                 Vec3 at = p.position().add(Math.cos(a) * 46, 34, Math.sin(a) * 46);
                 d.snapTo(at.x, at.y, at.z, (float) Math.toDegrees(a) + 90F, 0F);
                 d.setServerFlight(true, dev.skyborne.flight.FlightPose.GLIDE);
-                d.returnTo(p);
+                d.returnTo(p, i);
                 level.addFreshEntity(d);
                 d.playSound(d.callSound(), 3.0F, d.getVoicePitch());
                 p.sendSystemMessage(Component.translatable("journey.skyborne.returns").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
                 return;
             }
+        }
+    }
+
+    /** Whoever was further along than their recipe book when the book learned about dragons gets the pages they missed. */
+    @SubscribeEvent
+    static void onJoin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        for (AdvancementHolder a : p.level().getServer().getAdvancements().getAllAdvancements()) {
+            if (!a.id().getNamespace().equals(Skyborne.MODID) || a.value().rewards().recipes().isEmpty()) continue;
+            if (p.getAdvancements().getOrStartProgress(a).isDone()) p.awardRecipesByKey(a.value().rewards().recipes());
         }
     }
 }

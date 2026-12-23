@@ -23,14 +23,14 @@ public class HavenCharterItem extends Item {
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
         if (!player.isCreative()) {
-            player.sendOverlayMessage(Component.literal("The Haven Charter only works in creative mode (or use /skyborne haven).").withStyle(ChatFormatting.GRAY));
+            player.sendOverlayMessage(Component.translatable("haven.skyborne.charter.creative").withStyle(ChatFormatting.GRAY));
             return InteractionResult.FAIL;
         }
         if (!player.isSecondaryUseActive()) {
-            player.sendOverlayMessage(Component.literal("This levels the land around you and builds a whole village. Sneak + right-click to do it.").withStyle(ChatFormatting.GOLD));
+            player.sendOverlayMessage(Component.translatable("haven.skyborne.charter.how").withStyle(ChatFormatting.GOLD));
             return InteractionResult.SUCCESS;
         }
-        if (player instanceof net.minecraft.server.level.ServerPlayer p) HavenSite.raise(server, p);
-        return InteractionResult.SUCCESS;
+        // the charter is never used up, and least of all where there's no room for a village
+        return player instanceof net.minecraft.server.level.ServerPlayer p && HavenSite.raise(server, p) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 }

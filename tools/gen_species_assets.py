@@ -206,6 +206,7 @@ write_json(os.path.join(ASSETS, "models", "item", "dragon_codex.json"),
 write_json(os.path.join(ASSETS, "items", "dragon_codex.json"),
            {"model": {"type": "minecraft:model", "model": "skyborne:item/dragon_codex"}})
 write_json(os.path.join(DATA, "recipe", "dragon_codex.json"), {
+    "show_notification": False,  # everybody has it from the start; a pop-up then would spoil the first minute
     "type": "minecraft:crafting_shapeless",
     "category": "misc",
     "ingredients": ["minecraft:book", "minecraft:gold_ingot", "minecraft:feather"],

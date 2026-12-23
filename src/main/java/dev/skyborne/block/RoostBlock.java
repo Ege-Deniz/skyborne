@@ -11,6 +11,7 @@ import dev.skyborne.registry.ModBlockEntities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -58,38 +59,44 @@ public class RoostBlock extends BaseEntityBlock {
         if (!(level instanceof ServerLevel server) || !(level.getBlockEntity(pos) instanceof RoostBlockEntity roost)) {
             return InteractionResult.SUCCESS;
         }
-        if (player.isShiftKeyDown()) {
-            claim(server, pos, player, roost);
-        }
+        if (player.isShiftKeyDown() && !claim(server, pos, player, roost)) return InteractionResult.SUCCESS;
         AerieScore score = roost.rescan();
-        DragonEntity owner = roost.findDragon(server);
-        for (Component line : score.report(owner == null ? null : owner.getDisplayName())) {
-            player.sendSystemMessage(line);
-        }
+        DragonEntity sleeper = roost.findDragon(server);
+        MutableComponent words = sleeper != null ? Component.translatable("roost.skyborne.home", sleeper.getDisplayName())
+                : Component.translatable(roost.dragonId() != null ? "roost.skyborne.out" : "roost.skyborne.empty");
+        if (sleeper != null) words.append(" ").append(score.inWords());
+        player.sendSystemMessage(words.withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         return InteractionResult.SUCCESS;
     }
 
-    private static void claim(ServerLevel level, BlockPos pos, Player player, RoostBlockEntity roost) {
+    /** The one that's with you, if it's here; otherwise whichever has nowhere to sleep. False if nobody moves in. */
+    private static boolean claim(ServerLevel level, BlockPos pos, Player player, RoostBlockEntity roost) {
         List<DragonEntity> dragons = level.getEntitiesOfClass(DragonEntity.class, player.getBoundingBox().inflate(24),
                 d -> d.isTame() && d.isOwnedBy(player) && !pos.equals(d.getHomePos()));
         DragonEntity dragon = dragons.stream()
-                .min(Comparator.<DragonEntity>comparingInt(d -> d.getHomePos() == null ? 0 : 1).thenComparingDouble(d -> d.distanceToSqr(player)))
+                .min(Comparator.<DragonEntity>comparingInt(d -> d.isCompanion() ? 0 : d.getHomePos() == null ? 1 : 2).thenComparingDouble(d -> d.distanceToSqr(player)))
                 .orElse(null);
-        if (dragon == null) {
-            player.sendOverlayMessage(Component.literal("No dragon of yours nearby needs a home.").withStyle(ChatFormatting.GRAY));
-            return;
-        }
         DragonEntity previous = roost.findDragon(level);
+        // it lives here already, and nobody here needs the bed more
+        if (previous != null && previous.isOwnedBy(player) && (dragon == null || previous.isCompanion() || !dragon.isCompanion() && dragon.getHomePos() != null)) return true;
+        if (dragon == null) {
+            player.sendOverlayMessage(Component.translatable("roost.skyborne.nobody").withStyle(ChatFormatting.GRAY));
+            return false;
+        }
         if (previous != null && previous.getKeeper() != null) { // there are empty ones, and they were swept this morning
             player.sendOverlayMessage(Component.translatable("kept.skyborne.bed", previous.getDisplayName()).withStyle(ChatFormatting.GRAY));
-            return;
+            return false;
+        }
+        if (roost.dragonId() != null && roost.keeper() != null && !roost.keeper().equals(player.getUUID()) && !player.isCreative()) {
+            player.sendOverlayMessage(Component.translatable("roost.skyborne.taken").withStyle(ChatFormatting.GRAY));
+            return false;
         }
         if (previous != null && previous != dragon) previous.clearDragonHome();
+        if (dragon.getHomePos() != null) dragon.clearDragonHome();
         roost.setDragon(dragon.getUUID());
+        roost.setKeeper(player.getUUID());
         dragon.setDragonHome(pos, roost.rescan().tier());
         level.playSound(null, pos, dev.skyborne.registry.ModSounds.FLAP.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
-        player.sendSystemMessage(Component.literal("✦ ").withStyle(ChatFormatting.GOLD)
-                .append(dragon.getDisplayName().copy().withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(" has made this roost its home.").withStyle(ChatFormatting.GRAY)));
+        return true;
     }
 }

@@ -7,7 +7,7 @@ with jitter and growl) put through a moving set of resonances, plus breath and a
 Give it "tyrant" or "music/" to make only those again. One tune runs through all of it, the Elder's: up a fifth, down a step.
 The Lumenmoth hums it, it drifts about in the Hollow, and when the big one wakes it comes back on horns.
 
-Set BLENDER to its path if it isn't in /Applications.
+Set BLENDER to its path if it isn't in /Applications, and LANG_FILE to put the subtitles somewhere other than en_us.json.
 """
 import json, multiprocessing, os, subprocess, sys, tempfile, wave as wavefile
 import numpy as np
@@ -15,6 +15,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "src", "main", "resources", "assets", "skyborne")
 OUT = os.path.join(ASSETS, "sounds")
+LANG = os.environ.get("LANG_FILE", os.path.join(ASSETS, "lang", "en_us.json"))
 BLENDER = os.environ.get("BLENDER", "/Applications/Blender.app/Contents/MacOS/Blender")
 SR = 44100
 
@@ -378,6 +379,336 @@ def claws(rng):
     return room(x, rng, 0.25, 0.1, 2200)
 
 
+# ------------------------------------------------------------------ nine kinds of breath
+def lay(x, y, at, gain=1.0):
+    """Put one sound into another, this many seconds in."""
+    a = secs(at)
+    y = y[:max(0, len(x) - a)]
+    x[a:a + len(y)] += y * gain
+
+
+def specks(n, rng, count, env):
+    """Single sharp points, more of them where env is high. Through shape() they turn into ice, grit, sparks or drops."""
+    x = np.zeros(n)
+    at = rng.choice(n, count, p=env / env.sum())
+    x[at] = rng.uniform(0.25, 1, count) * rng.choice([-1, 1], count)
+    return x
+
+
+def bubble(f0, rise=7.0, fall=26.0, long=0.13):
+    """One of them, coming up through something. The thicker the stuff, the lower f0 and the slower the rise."""
+    t = np.arange(secs(long)) / SR
+    return np.sin(2 * np.pi * np.cumsum(f0 * (1 + rise * t)) / SR) * np.exp(-t * fall) * np.minimum(1, t / 0.004)
+
+
+def breath_frost(rng):
+    """A sip of air, and then everything in front of it freezes."""
+    n = secs(1.05)
+    sip = shape(air(n, rng) * curve(n, (0, 0.2), (0.085, 1), (0.1, 0.05), (1, 0)), throat([([(0, 900), (0.09, 3300)], 260, 1)]))
+    cold = shape(air(n, rng) * curve(n, (0, 0), (0.08, 0), (0.12, 1), (0.4, 0.42), (1, 0)), throat([([(0.08, 2600), (0.5, 5200), (1, 6400)], 1100, 1), (8800, 1800, 0.5)], low=900))
+    x = sip * 0.55 + cold * 0.55
+    crack = curve(n, (0, 0), (0.09, 0), (0.11, 1), (0.35, 0.5), (0.8, 0.12), (1, 0)) + 1e-9
+    x += shape(specks(n, rng, 90, crack) * 7, throat([(3600, 700, 1), (7100, 1500, 0.9)], low=900)) * 0.8
+    for at in 0.11 + 0.75 * rng.random(24) ** 1.9:  # panes of it, each about as big as a fingernail
+        lay(x, bells([rng.uniform(2300, 5600)], secs(0.22), rng.uniform(0.02, 0.055), rng, 1.3), at, rng.uniform(0.07, 0.22))
+    return room(x, rng, 0.7, 0.18, 7000)
+
+
+def breath_steam(rng):
+    """A kettle the size of a dragon. The lid goes, and the whistle runs down as the pressure does."""
+    n = secs(1.15)
+    env = curve(n, (0, 0.3), (0.05, 1), (0.3, 0.8), (0.7, 0.35), (1, 0))
+    hiss = shape(air(n, rng) * env, throat([([(0, 3000), (0.08, 5600), (1, 3900)], 1300, 1), (9000, 2500, 0.5)], low=1200))
+    f = curve(n, (0, 900), (0.1, 1750), (0.35, 1980), (0.7, 1700), (1, 1050)) * (1 + 0.012 * np.sin(2 * np.pi * 21 * np.arange(n) / SR))
+    whistle = buzz(f, rng, 3, 2.2, 0.006) * curve(n, (0, 0), (0.08, 0.3), (0.3, 1), (0.6, 0.6), (1, 0)) * (0.75 + drift(n, rng, 35, 0.22))
+    x = hiss * 0.95 + whistle * 0.2
+    for at in rng.uniform(0.0, 0.7, 7):  # and it spits
+        lay(x, bubble(rng.uniform(700, 1500), 11, 60, 0.05), at, 0.16)
+    return room(x, rng, 0.6, 0.16, 4200)
+
+
+def breath_sand(rng):
+    """Dry, from the bottom of the throat, and it goes on being gritty after it's over."""
+    n = secs(0.95)
+    env = curve(n, (0, 0.4), (0.07, 1), (0.45, 0.7), (1, 0))
+    ph = np.cumsum(curve(n, (0, 62), (0.3, 48), (1, 24)) * (1 + drift(n, rng, 25, 0.12))) / SR
+    rasp = shape(air(n, rng) * env * np.exp(-(ph % 1) * 4.5) * 2.2, throat([([(0, 1150), (0.25, 1700), (1, 820)], 330, 1.1), (2900, 600, 0.5)], low=300))
+    grit = shape(specks(n, rng, 700, env ** 0.5 + 0.03) * 6, throat([([(0, 3400), (1, 2300)], 900, 1), (5200, 1200, 0.3)], low=900))
+    voice = shape(buzz(curve(n, (0, 88), (0.2, 124), (1, 70)), rng, 40, 0.8, 0.06, growl=0.95) * env ** 1.5, throat([([(0, 560), (0.25, 980), (1, 480)], 240, 1.1), (2100, 450, 0.45)]))
+    return room(rasp * 1.3 + grit * 0.42 + voice * 0.7, rng, 0.3, 0.08, 3000)
+
+
+def breath_spores(rng):
+    """A wet mushroom, stepped on."""
+    n = secs(0.95)
+    puff = shape(air(n, rng) * curve(n, (0, 0), (0.05, 0.7), (0.1, 1), (0.28, 0.45), (0.6, 0.14), (1, 0)) * 2, throat([([(0, 260), (0.1, 620), (0.5, 380), (1, 240)], 210, 1.2), (1500, 700, 0.14)], low=70))
+    t = np.arange(secs(0.3)) / SR
+    x = puff
+    lay(x, np.sin(2 * np.pi * np.cumsum(150 * np.exp(-t * 9) + 58) / SR) * np.exp(-t * 13) * np.minimum(1, t / 0.012), 0.03, 0.55)
+    for at, f0 in ((0.0, 420), (0.05, 300), (0.13, 520), (0.27, 360), (0.42, 610), (0.6, 450)):  # lips, and what was behind them
+        lay(x, bubble(f0 * rng.uniform(0.85, 1.15), 9, 30, 0.11), at, 0.3)
+    dust = shape(air(n, rng) * curve(n, (0, 0), (0.12, 0.2), (0.35, 1), (1, 0)), throat([(2600, 900, 1)], low=900))
+    return room(x + dust * 0.1, rng, 0.5, 0.18, 1500)
+
+
+def breath_glimmer(rng):
+    """Light, if you could hear it arrive. Its notes are the Elder's: up a fifth, down a step."""
+    n = secs(1.35)
+    x = np.zeros(n)
+    m = secs(1.2)
+    t = np.arange(m) / SR
+    for i, f in enumerate((1318.5, 1975.5, 1760.0, 2637.0)):
+        swell = np.minimum(1, t / (0.07 + 0.05 * i)) ** 1.5
+        lay(x, (bells([f, f * 1.004], m, 0.42, rng, 0.7) + np.sin(2 * np.pi * f / 2 * t) * np.exp(-t / 0.3) * 0.3) * swell, i * 0.045, 0.8 - i * 0.12)
+    shimmer = shape(air(n, rng) * curve(n, (0, 0.1), (0.14, 1), (0.4, 0.4), (1, 0)), throat([([(0, 3200), (0.2, 7200), (1, 5200)], 700, 1)], low=1500))
+    return room(x + shimmer * 0.22 * (1 + 0.6 * np.sin(2 * np.pi * 19 * np.arange(n) / SR)), rng, 1.3, 0.28, 7000)
+
+
+def breath_lightning(rng):
+    """Two heads, so two cracks, close enough together to argue about who was first."""
+    n = secs(1.05)
+    x = np.zeros(n)
+    for at, g in ((0.012, 1.0), (0.075, 0.7)):
+        m = secs(0.07)
+        lay(x, shape(np.concatenate([rng.standard_normal(m) * np.exp(-np.arange(m) / SR * 95), np.zeros(secs(0.03))]), throat([(1500, 900, 1), (4800, 3200, 1.1)], low=250), 256), at, g * 2.6)
+    tail = curve(n, (0, 0), (0.1, 1), (0.35, 0.4), (1, 0)) + 1e-9
+    x += shape(specks(n, rng, 60, tail ** 2) * 8, throat([(3100, 1100, 1), (6200, 2400, 0.8)], low=700), 512) * 0.7
+    arc = np.exp(-(np.cumsum(np.full(n, 118.0) * (1 + drift(n, rng, 40, 0.2))) / SR % 1) * 7) * air(n, rng)
+    x += shape(arc * tail * 1.6, throat([([(0, 2600), (1, 1100)], 500, 1)], low=300)) * 0.6
+    roll = shape(air(n, rng) * curve(n, (0, 0), (0.08, 0.4), (0.22, 1), (0.4, 0.5), (0.55, 0.7), (1, 0)), throat([(95, 60, 2), (210, 90, 0.7)], low=35))
+    return room(x + roll * 0.75, rng, 0.45, 0.1, 2600)
+
+
+def breath_lava(rng):
+    """It clears its throat, and what was in there comes up."""
+    n = secs(1.3)
+    f = curve(n, (0, 74), (0.06, 118), (0.2, 72), (1, 46))
+    env = curve(n, (0, 0), (0.03, 1), (0.16, 0.75), (0.3, 0.3), (1, 0))
+    cough = buzz(f, rng, 50, 0.75, 0.06, growl=0.9) * env * 1.9 + air(n, rng) * 2.4 * curve(n, (0, 0.3), (0.04, 1), (0.16, 0.35), (0.4, 0.1), (1, 0))
+    x = shape(cough, throat([([(0, 220), (0.07, 620), (0.3, 260), (1, 170)], 150, 1.4), ([(0, 700), (0.07, 1250), (0.4, 640)], 300, 0.55)], low=35))
+    boil = 0.55 + 0.45 * np.sin(2 * np.pi * np.cumsum(13 + drift(n, rng, 9, 5)) / SR)
+    x += shape(buzz(np.full(n, 58.0), rng, 24, 0.95, 0.04, growl=0.6) * boil * curve(n, (0, 0), (0.12, 0), (0.3, 1), (0.65, 0.6), (1, 0)), throat([(150, 80, 1.2), (430, 140, 0.6)], low=35)) * 0.6
+    for at in np.concatenate([[0.16, 0.24], rng.uniform(0.28, 1.05, 9)]):  # thick, and slow to let go
+        lay(x, bubble(rng.uniform(95, 230), 5, 17, 0.19), at, rng.uniform(0.18, 0.34))
+    x += shape(specks(n, rng, 34, env + 0.05) * 8, throat([(1700, 900, 1)], low=400)) * 0.35
+    return room(x, rng, 0.6, 0.18, 1300)
+
+
+def breath_spines(rng):
+    """A rattle, then five of them on their way, one behind the other."""
+    n = secs(0.85)
+    ph = np.cumsum(curve(n, (0, 58), (0.14, 88), (0.3, 40), (1, 17)) * (1 + drift(n, rng, 20, 0.08))) / SR
+    x = shape(air(n, rng) * np.exp(-(ph % 1) * 10) * 2.4 * curve(n, (0, 0.6), (0.08, 1), (0.16, 0.25), (0.42, 0.42), (1, 0)), throat([(2500, 500, 1), (4300, 900, 0.8)], low=700), 512)
+    for i in range(5):
+        m = secs(0.15)
+        whip = shape(air(m, rng) * curve(m, (0, 0), (0.2, 1), (0.45, 0.3), (1, 0)) * 3, throat([([(0, 5200 - i * 300), (0.3, 2700), (1, 800)], 420, 1)], low=400), 512)
+        lay(x, whip, 0.05 + i * 0.03 + rng.uniform(0, 0.006), 0.8)
+        m = secs(0.05)
+        t = np.arange(m) / SR
+        lay(x, np.sin(2 * np.pi * np.cumsum(980 * np.exp(-t * 24) + 260) / SR) * np.exp(-t * 75), 0.055 + i * 0.03, 0.4)  # and the quill it left behind
+    return room(x, rng, 0.35, 0.1, 4200)
+
+
+def breath_plasma(rng):
+    """Low, and polite about it: a hum that fills up, and then lets go."""
+    n = secs(1.15)
+    f = curve(n, (0, 66), (0.12, 104), (0.2, 82), (1, 48))
+    hum = shape(buzz(f, rng, 14, 1.2, 0.006) + buzz(f * 1.5, rng, 8, 1.5, 0.006) * 0.6, throat([(150, 100, 1.1), (430, 160, 0.7)], low=35)) * curve(n, (0, 0.2), (0.1, 1), (0.16, 0.55), (0.5, 0.4), (1, 0))
+    let = curve(n, (0, 0), (0.1, 0), (0.135, 1), (0.3, 0.45), (1, 0))
+    rush = shape(air(n, rng) * let * 2, throat([([(0.1, 1700), (0.3, 760), (1, 230)], 320, 1.1)], low=60))
+    t = np.arange(secs(0.5)) / SR
+    x = hum * 0.8 + rush * 1.4
+    lay(x, np.sin(2 * np.pi * np.cumsum(105 * np.exp(-t * 8) + 44) / SR) * np.exp(-t * 7) * np.minimum(1, t / 0.008), 0.13, 0.36)
+    ring = np.sin(2 * np.pi * np.cumsum(f * 5.03) / SR) * (0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(curve(n, (0, 30), (1, 9))) / SR)) * let  # still fizzing as it goes
+    return room(x + ring * 0.24, rng, 1.0, 0.28, 1900)
+
+
+BREATHS = dict(plasma=(breath_plasma, "A hum lets go"), lava=(breath_lava, "Lava comes up"), steam=(breath_steam, "Steam whistles"),
+               frost=(breath_frost, "Air freezes"), lightning=(breath_lightning, "Lightning cracks"), spines=(breath_spines, "Quills fly"),
+               sand=(breath_sand, "Sand rasps"), spores=(breath_spores, "Spores puff"), glimmer=(breath_glimmer, "Light rings"))
+BREATH_LOUD = dict(plasma=-15, lava=-16, spores=-15, sand=-17, steam=-18, frost=-18, lightning=-18, spines=-19, glimmer=-20)  # high ones carry further than low ones
+
+
+# ------------------------------------------------------------------ having a body
+def snore(rng):
+    """Asleep: a slow one in with a catch in it, a slower one out."""
+    n = secs(3.3)
+    into, out = curve(n, (0, 0), (0.16, 0.8), (0.32, 0.55), (0.38, 0), (1, 0)), curve(n, (0, 0), (0.45, 0), (0.56, 1), (0.75, 0.5), (1, 0))
+    ph = np.cumsum(curve(n, (0, 19), (0.35, 26), (0.5, 17), (1, 11)) * (1 + drift(n, rng, 8, 0.08))) / SR
+    catch = np.exp(-(ph % 1) * 3.5)
+    x = shape(air(n, rng) * into * (0.35 + 0.65 * catch) * 1.6, throat([([(0, 420), (0.32, 640)], 170, 1), (1700, 500, 0.12)], low=70))
+    x += shape(air(n, rng) * out * 1.9, throat([([(0.4, 520), (1, 230)], 190, 1), (1250, 450, 0.12)], low=60))
+    x += shape(buzz(np.full(n, 52.0), rng, 18, 1.05, 0.03) * catch * (into * 0.9 + out * 0.45), throat([(125, 70, 1.4), (300, 110, 0.5)], low=30)) * 0.8
+    return room(x, rng, 0.4, 0.14, 1300)
+
+
+def wet_shake(rng):
+    """Head to tail in 1.2 seconds, ten slaps of loose skin to the second, and a great deal of water going elsewhere."""
+    n = secs(1.45)
+    env = np.interp(np.arange(n) / SR, np.linspace(0, 1.2, 40), np.sin(np.pi * np.linspace(0, 1, 40)) ** 0.8, right=0)
+    x = shape(air(n, rng) * env * 0.5, throat([(900, 500, 1), (3200, 1300, 0.4)]))
+    for i in range(1, 12):
+        m = secs(0.12)
+        slap = shape(rng.standard_normal(m) * np.exp(-np.arange(m) / SR * 42) * np.minimum(1, np.arange(m) / 90), throat([(rng.uniform(260, 420), 190, 1.3), (1500, 700, 0.45)], low=80), 512)
+        lay(x, slap, i * 0.1 - 0.02 + rng.uniform(-0.008, 0.008), 1.5 * env[secs(i * 0.1)])
+    for at in 0.12 + 1.15 * rng.random(46):  # drops
+        lay(x, bubble(rng.uniform(900, 2900), 14, 85, 0.045), at, rng.uniform(0.05, 0.2))
+    return room(x, rng, 0.3, 0.1, 3400)
+
+
+def sneeze(rng):
+    """Two tenths of a second of meaning to, and then it happens."""
+    n = secs(0.85)
+    a = rng.uniform(0.93, 1.08)
+    gasp = shape(air(n, rng) * curve(n, (0, 0), (0.1, 0.4), (0.2, 0.8), (0.225, 0), (1, 0)), throat([([(0, 650 * a), (0.22, 1500 * a)], 240, 1)]))
+    gasp += shape(buzz(curve(n, (0, 170 * a), (0.22, 330 * a), (1, 330 * a)), rng, 14, 1.5, 0.02) * curve(n, (0, 0), (0.12, 0.3), (0.2, 0.5), (0.225, 0), (1, 0)), throat([(700, 260, 1)])) * 0.6
+    out = curve(n, (0, 0), (0.232, 0), (0.25, 1), (0.4, 0.4), (0.6, 0.1), (1, 0))
+    x = air(n, rng) * out * 1.8 + buzz(curve(n, (0, 420 * a), (0.24, 420 * a), (0.42, 150 * a), (1, 90 * a)), rng, 24, 1.0, 0.04, growl=0.7) * out * 0.8
+    y = shape(x, throat([([(0.23, 1300 * a), (0.45, 560 * a), (1, 340 * a)], 260, 1.1), ([(0.23, 3600), (0.5, 2400)], 900, 0.6)]))
+    y += shape(specks(n, rng, 50, out + 1e-9) * 6, throat([(3800, 1500, 1)], low=900)) * 0.35  # better not to stand there
+    return room(gasp * 0.8 + y, rng, 0.35, 0.12, 2800)
+
+
+def chew(rng):
+    """Three bites, mouth open."""
+    n = secs(0.95)
+    x = np.zeros(n)
+    for i, at in enumerate((0.02, 0.29, 0.56)):
+        at += rng.uniform(-0.015, 0.02)
+        m = secs(0.17)
+        e = curve(m, (0, 0), (0.12, 1), (0.5, 0.4), (1, 0)) + 1e-9
+        crunch = shape(specks(m, rng, 60, e) * 7, throat([([(0, 1500), (1, 850)], 420, 1), (2900, 900, 0.5)], low=250), 512)
+        lay(x, crunch, at, 0.8 - 0.16 * i)
+        lay(x, shape(air(m, rng) * e * 2, throat([([(0, 380), (0.4, 720), (1, 330)], 190, 1.2)], low=90), 512), at + 0.035, 0.8)
+        t = np.arange(secs(0.08)) / SR
+        lay(x, np.sin(2 * np.pi * np.cumsum(120 * np.exp(-t * 20) + 85) / SR) * np.exp(-t * 34), at, 0.55)  # the jaw
+        lay(x, bubble(rng.uniform(330, 560), 8, 38, 0.09), at + rng.uniform(0.09, 0.13), 0.28)
+    return room(x, rng, 0.2, 0.08, 2200)
+
+
+def thud(rng):
+    """Front feet, back feet, everything else. Then the wings get put away."""
+    n = secs(1.25)
+    x = np.zeros(n)
+    t = np.arange(secs(0.4)) / SR
+    for at, g, f0 in ((0.0, 0.7, 88), (0.075, 1.0, 70)):
+        lay(x, np.sin(2 * np.pi * np.cumsum(f0 * np.exp(-t * 11) + 36) / SR) * np.exp(-t * 11) * np.minimum(1, t / 0.004), at, g * 0.75)
+        m = secs(0.22)
+        lay(x, shape(rng.standard_normal(m) * np.exp(-np.arange(m) / SR * 24), throat([(180, 110, 1.2), (640, 360, 0.7)], low=40), 1024), at, g * 1.1)
+    x += shape(specks(n, rng, 60, curve(n, (0, 0.4), (0.07, 1), (0.3, 0.12), (1, 0)) + 1e-9) * 6, throat([(1300, 700, 1)], low=300)) * 0.5  # turf
+    ph = np.cumsum(curve(n, (0, 16), (0.4, 24), (1, 9)) * (1 + drift(n, rng, 10, 0.15))) / SR
+    skin = air(n, rng) * (0.25 + 0.75 * np.exp(-(ph % 1) * 4)) * curve(n, (0, 0), (0.2, 0), (0.38, 1), (0.6, 0.65), (1, 0))
+    return room(x + shape(skin * 1.5, throat([([(0.2, 560), (0.45, 1050), (1, 420)], 320, 1), (2600, 900, 0.16)], low=150)) * 0.42, rng, 0.35, 0.12, 1500)
+
+
+def wing_snap(rng):
+    """Air, torn down the middle."""
+    n = secs(0.42)
+    top = rng.uniform(0.92, 1.1)
+    env = curve(n, (0, 0), (0.1, 0.45), (0.24, 1), (0.42, 0.45), (1, 0))
+    ph = np.cumsum(curve(n, (0, 85), (0.25, 170), (1, 70))) / SR
+    rip = shape(air(n, rng) * env * (0.35 + 0.65 * np.exp(-(ph % 1) * 3.5)) * 2.6, throat([([(0, 520), (0.24, 2700 * top), (0.5, 1300), (1, 420)], 520, 1), ([(0, 1500), (0.24, 5600)], 1500, 0.35)], low=140), 512)
+    m = secs(0.09)
+    lay(rip, shape(rng.standard_normal(m) * np.exp(-np.arange(m) / SR * 60), throat([(330, 220, 1.3), (1400, 700, 0.7)], low=70), 256), 0.085, 1.5)  # the skin going tight
+    return room(rip, rng, 0.3, 0.1, 2600)
+
+
+def dig_paws(rng):
+    """Two front feet, taking turns, in a hurry. Bits land behind it."""
+    n = secs(1.3)
+    x, at, i = np.zeros(n), 0.0, 0
+    while at < 0.98:
+        m = secs(rng.uniform(0.085, 0.11))
+        a = rng.uniform(0.85, 1.15) * (1.0 if i % 2 else 0.8)
+        e = curve(m, (0, 0), (0.25, 1), (0.6, 0.6), (1, 0)) + 1e-9
+        lay(x, shape(air(m, rng) * e * 1.6, throat([([(0, 700 * a), (0.6, 1500 * a), (1, 1000 * a)], 380, 1)], low=180), 512), at, 0.8)
+        lay(x, shape(specks(m, rng, 40, e) * 6, throat([(2400 * a, 1000, 1)], low=400), 512), at, 0.7)
+        t = np.arange(secs(0.06)) / SR
+        lay(x, np.sin(2 * np.pi * np.cumsum(95 * np.exp(-t * 20) + 70) / SR) * np.exp(-t * 45), at, 0.6)
+        at += rng.uniform(0.095, 0.125)
+        i += 1
+    x += shape(specks(n, rng, 70, curve(n, (0, 0), (0.15, 1), (0.8, 1), (1, 0.1)) + 1e-9) * 6, throat([(900, 450, 1)], low=200)) * 0.3
+    return room(x, rng, 0.2, 0.07, 1900)
+
+
+def peep(rng, tune, k=0.75):
+    """Very small, very sure of itself. tune: (time, pitch) points. Made a little low (k), because the game plays a hatchling's voice high."""
+    n = secs(0.34 / k)
+    f = k * curve(n, *tune) * rng.uniform(0.96, 1.04) * (1 + 0.02 * np.sin(2 * np.pi * 31 * np.arange(n) / SR))
+    env = curve(n, (0, 0), (0.1, 1), (0.55, 0.8), (1, 0))
+    x = buzz(f, rng, 7, 1.9, 0.01, growl=0.25) * env + air(n, rng) * 0.09 * env
+    return room(shape(x, throat([([(0, 1000 * k), (0.45, 1650 * k), (1, 1150 * k)], 420 * k, 1), (3100 * k, 600 * k, 0.22)], low=350 * k), 1024), rng, 0.25, 0.1, 5200)
+
+
+PEEPS = (((0, 780), (0.35, 1010), (1, 1390)), ((0, 1120), (0.3, 1420), (0.6, 1180), (1, 860)), ((0, 900), (0.25, 1300), (0.45, 940), (0.7, 1350), (1, 1180)))
+
+
+def hum(rng):
+    """One note, from the chest, held as long as it's meant. You feel it in the saddle before you hear it."""
+    n = secs(3.4)
+    f = curve(n, (0, 98), (0.16, 110), (0.8, 110), (1, 104)) * (1 + 0.004 * np.sin(2 * np.pi * 4.6 * np.arange(n) / SR))
+    env = curve(n, (0, 0), (0.2, 0.85), (0.45, 1), (0.7, 0.75), (1, 0))
+    x = buzz(f, rng, 16, 1.5, 0.004, growl=0.12) * env + buzz(f * 1.5, rng, 7, 2.0, 0.004) * env ** 2 * 0.4 + buzz(f * 2.003, rng, 5, 2.1, 0.004) * env ** 3 * 0.3
+    ph = np.cumsum(np.full(n, 24.0) * (1 + drift(n, rng, 6, 0.04))) / SR
+    x = x * (0.86 + 0.14 * np.exp(-(ph % 1) * 3)) + air(n, rng) * 0.05 * env
+    return room(shape(x, throat([([(0, 190), (0.4, 330), (1, 210)], 130, 1.3), (760, 240, 0.4)], low=45), 4096), rng, 1.6, 0.35, 1500)
+
+
+# ------------------------------------------------------------------ the egg
+def shell(f, g=1.0):
+    """A knock on something thin and round and nearly full."""
+    t = np.arange(secs(0.09)) / SR
+    return sum(np.sin(2 * np.pi * f * r * t + r) * k * np.exp(-t * d) for r, k, d in ((1, 1, 75), (2.3, 0.6, 110), (4.1, 0.35, 170))) * np.minimum(1, t / 0.0007) * g
+
+
+def egg_tick(rng):
+    """Something in there is awake."""
+    x = np.zeros(secs(0.4))
+    at = 0.01
+    for i in range(int(rng.integers(1, 4))):
+        lay(x, shell(rng.uniform(820, 1020)), at, 0.9 - 0.2 * i)
+        at += rng.uniform(0.075, 0.13)
+    return room(x, rng, 0.15, 0.08, 3200)
+
+
+def egg_crack(rng):
+    """A knock from inside, and a line that wasn't there before."""
+    n = secs(0.5)
+    x = np.zeros(n)
+    lay(x, shell(rng.uniform(620, 740)), 0.01, 1.1)
+    run = curve(n, (0, 0), (0.04, 0.6), (0.1, 1), (0.35, 0.35), (0.7, 0.05), (1, 0)) + 1e-9
+    x += shape(specks(n, rng, 55, run) * 8, throat([(2100, 700, 1), (4600, 1500, 0.8)], low=600), 512) * 0.9
+    for at in 0.05 + 0.2 * rng.random(4) ** 1.4:
+        lay(x, shell(rng.uniform(1300, 2300)), at, rng.uniform(0.3, 0.6))
+    return room(x, rng, 0.2, 0.08, 3600)
+
+
+def egg_hatch(rng):
+    """It gives in, the pieces come off, something wet falls out, and then it has a word to say about it."""
+    n = secs(2.0)
+    x = np.zeros(n)
+    for at in (0.0, 0.26, 0.44):
+        lay(x, egg_crack(rng), at, 0.8 + at * 0.5)
+    fall = curve(n, (0, 0), (0.24, 0), (0.3, 1), (0.5, 0.25), (0.62, 0), (1, 0)) + 1e-9
+    x += shape(specks(n, rng, 70, fall) * 8, throat([(1700, 600, 1), (3900, 1300, 0.7)], low=500), 512) * 0.6
+    for at in 0.52 + 0.45 * rng.random(9):  # shell on straw
+        lay(x, shell(rng.uniform(1100, 2600)), at, rng.uniform(0.12, 0.34))
+    m = secs(0.3)
+    lay(x, shape(air(m, rng) * curve(m, (0, 0), (0.25, 1), (1, 0)) * 2, throat([([(0, 340), (0.5, 760), (1, 300)], 200, 1.2)], low=90), 1024), 0.56, 0.6)
+    for at, f0 in ((0.6, 380), (0.68, 520), (0.8, 330)):
+        lay(x, bubble(f0, 8, 34, 0.1), at, 0.25)
+    first = peep(rng, PEEPS[0], 1.0)
+    lay(x, first / np.abs(first).max(), 1.3, 0.62)
+    return room(x, rng, 0.3, 0.1, 3200)
+
+
+# file, how it's made, how many of them, and how loud
+BODY = (("dragon/snore", snore, 2, -25), ("dragon/wet_shake", wet_shake, 2, -18), ("dragon/sneeze", sneeze, 2, -18), ("dragon/chew", chew, 3, -20), ("dragon/thud", thud, 2, -16),
+        ("dragon/wing_snap", wing_snap, 2, -17), ("dragon/dig", dig_paws, 2, -18), ("dragon/hum", hum, 1, -16),
+        ("egg/tick", egg_tick, 3, -22), ("egg/crack", egg_crack, 2, -20), ("egg/hatch", egg_hatch, 1, -18))
+
+
+# ------------------------------------------------------------------ the sky, and people
 def star_fall(rng):
     n = secs(2.6)
     env = curve(n, (0, 0), (0.35, 1), (0.6, 0.8), (1, 0))
@@ -1012,6 +1343,14 @@ def everything():
         jobs[f"dragon/flap{i}"] = (lambda i=i: flap(rng_for(f"flap{i}")), -19)
     for i in (1, 2):
         jobs[f"dragon/claws{i}"] = (lambda i=i: claws(rng_for(f"claws{i}")), -18)
+    for kind, (fn, _) in BREATHS.items():
+        for i in (1, 2):
+            jobs[f"dragon/breath_{kind}{i}"] = (lambda fn=fn, kind=kind, i=i: fn(rng_for(f"{kind}{i}")), BREATH_LOUD[kind])
+    for name, fn, count, loud in BODY:
+        for i in range(1, count + 1):
+            jobs[f"{name}{i}"] = (lambda name=name, fn=fn, i=i: fn(rng_for(f"{name}{i}")), loud)
+    for i, tune in enumerate(PEEPS):
+        jobs[f"dragon/peep{i + 1}"] = (lambda i=i, tune=tune: peep(rng_for(f"peep{i}"), tune), -20)
     jobs["ambient/crossing"] = (lambda: crossing(rng_for("crossing")), -18)
     jobs["tyrant/song"] = (lambda: tyrant_song(rng_for("freesong")), -14)
     jobs["star/fall"] = (lambda: star_fall(rng_for("fall")), -22)
@@ -1099,6 +1438,20 @@ def main():
     event("dragon.hurt", ["dragon/hurt1", "dragon/hurt2"], "Dragon hurts")
     event("dragon.flap", ["dragon/flap1", "dragon/flap2", "dragon/flap3"], "Wings beat")
     event("dragon.claws", ["dragon/claws1", "dragon/claws2"], "Claws close")
+    for kind, (_, words) in BREATHS.items():
+        event(f"dragon.breath.{kind}", [f"dragon/breath_{kind}{i}" for i in (1, 2)], words)
+    event("dragon.snore", ["dragon/snore1", "dragon/snore2"], "Dragon snores")
+    event("dragon.wet_shake", ["dragon/wet_shake1", "dragon/wet_shake2"], "Dragon shakes itself dry")
+    event("dragon.sneeze", ["dragon/sneeze1", "dragon/sneeze2"], "Dragon sneezes")
+    event("dragon.chew", ["dragon/chew1", "dragon/chew2", "dragon/chew3"], "Dragon chews")
+    event("dragon.thud", ["dragon/thud1", "dragon/thud2"], "Something big lands")
+    event("dragon.wing_snap", ["dragon/wing_snap1", "dragon/wing_snap2"], "Wings snap")
+    event("dragon.dig", ["dragon/dig1", "dragon/dig2"], "Paws dig")
+    event("dragon.peep", ["dragon/peep1", "dragon/peep2", "dragon/peep3"], "Hatchling peeps")
+    event("dragon.hum", ["dragon/hum1"], "Dragon hums")
+    event("egg.tick", ["egg/tick1", "egg/tick2", "egg/tick3"], "Something taps inside the egg")
+    event("egg.crack", ["egg/crack1", "egg/crack2"], "Egg cracks")
+    event("egg.hatch", ["egg/hatch1"], "Egg hatches")
     event("star.fall", ["star/fall"], "Star falls")
     event("star.chime", ["star/chime"], "Star rings")
     event("elder.song", ["elder/song1", "elder/song2"], "The Elder sings")
@@ -1123,10 +1476,9 @@ def main():
     event("music.goat_run", ["music/goat_run"], stream=True)
     event("music.tyrant", ["music/tyrant"], stream=True)
     json.dump(events, open(os.path.join(ASSETS, "sounds.json"), "w"), indent=2)
-    path = os.path.join(ASSETS, "lang", "en_us.json")
-    merged = json.load(open(path))
+    merged = json.load(open(LANG)) if os.path.exists(LANG) else {}
     merged.update(lang)
-    with open(path, "w") as f:
+    with open(LANG, "w") as f:
         json.dump(merged, f, indent=2, ensure_ascii=False)
         f.write("\n")
     print(len(todo), "sounds written")

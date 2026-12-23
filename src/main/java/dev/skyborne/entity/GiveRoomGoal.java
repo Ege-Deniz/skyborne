@@ -25,10 +25,10 @@ final class GiveRoomGoal extends Goal {
     public boolean canUse() {
         if (--this.wait > 0) return false;
         this.wait = 3;
-        if (!this.d.atEase() || this.d.isOrderedToSit() || this.d.isInSittingPose() || this.d.getRoof() != Shelter.NONE) return false;
+        if (!this.d.isTame() || this.d.isBusy() || !this.d.atEase() || this.d.isOrderedToSit() || this.d.isInSittingPose() || this.d.getRoof() != Shelter.NONE) return false;
         double half = this.d.getBbWidth() * 0.5;
         Player p = this.d.level().getNearestPlayer(this.d, half + 3.5);
-        if (p == null || p.isSpectator() || p.isPassenger()) return false;
+        if (p == null || p.isSpectator() || p.isPassenger() || p.isCrouching()) return false; // creeping up on it is allowed
         Vec3 way = flat(p.getKnownMovement()), from = flat(this.d.position().subtract(p.position()));
         boolean walking = way.lengthSqr() > 0.05 * 0.05;
         if (!this.d.getBoundingBox().intersects(p.getBoundingBox())) {

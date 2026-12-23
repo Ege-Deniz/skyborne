@@ -1,0 +1,10 @@
+{
+  "homepage": "https://github.com/Ege-Deniz/skyborne/releases",
+  "26.3": {
+    "0.1.0": "The first one anybody else can play."
+  },
+  "promos": {
+    "26.3-latest": "0.1.0",
+    "26.3-recommended": "0.1.0"
+  }
+}

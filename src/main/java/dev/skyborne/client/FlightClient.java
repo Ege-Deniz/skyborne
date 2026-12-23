@@ -5,11 +5,14 @@ import dev.skyborne.config.SkyborneClientConfig;
 import dev.skyborne.entity.DragonEntity;
 import dev.skyborne.flight.FlightInput;
 import dev.skyborne.flight.FlightPhysics;
+import dev.skyborne.flight.FlightPose;
 import dev.skyborne.flight.FlightState;
 import dev.skyborne.entity.DragonSkill;
 import dev.skyborne.network.BreathPayload;
 import dev.skyborne.network.SkillPayload;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
@@ -20,27 +23,42 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.util.context.ContextKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
+import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Everything that makes flying feel like flying, on the rider's screen: reading the controls, breathing fire,
- * the chase camera (pulled back with speed, leaning into turns, a smooth shake), the field of view stretching,
- * wind in your ears, speed lines, and a small HUD for stamina, flow, stunts and shots.
+ * the chase camera (drawn out of the saddle, pulled back with speed, leaning into turns, a smooth shake), the field of
+ * view stretching, wind in your ears, vapour off the wingtips, the air going past, and a small HUD that keeps out of the way
+ * when it has nothing to say. There's no gauge for flying well. The view opens, the wind lifts and the wings leave a trail.
  */
 @EventBusSubscriber(modid = Skyborne.MODID, value = Dist.CLIENT)
 public final class FlightClient {
@@ -55,6 +73,13 @@ public final class FlightClient {
     private static boolean wasFlying;
     private static boolean switchedCamera;
     private static WindSound wind;
+    private static int windAt;
+    /** How far the camera has come out of the saddle, 0 to 1, and how far it leans. */
+    private static float out = 1, outO = 1;
+    private static float camRoll, camRollO;
+    /** The HUD: how much of it there is to see, how long nothing has changed, and what it was like then. */
+    private static float shown, shownO;
+    private static int quiet, was;
     private static int skillLock;
     private static int mountedTicks;
 
@@ -157,8 +182,12 @@ public final class FlightClient {
             }
         }
         if (ticks % 5 == 0) hint = d == null || mc.player == null ? null : clawHint(mc, d);
-        autoCamera(mc, flying);
+        autoCamera(mc, flying, d != null);
         wasFlying = flying;
+        camRollO = camRoll;
+        camRoll += ((flying ? d.flight.bank : 0F) - camRoll) * 0.35F;
+        attention(d);
+        if (!mc.isPaused()) Air.tick(mc, flying ? d : null);
         if (d == null || mc.player == null) {
             FlightInput.local = FlightInput.NONE;
             if (LetGo.leading()) LetGo.stop();
@@ -188,10 +217,51 @@ public final class FlightClient {
         float camTarget = (flying ? 6.5F + (float) f.speed * 2.4F + (f.boosting ? 1.2F : 0F) + (f.surgeTicks > 0 ? 2.0F : 0F) + (LetGo.leading() ? 2.5F : 0F) : 5.5F) * (0.55F + 0.45F * size);
         f.camDist += (camTarget - f.camDist) * 0.1F;
 
-        if (flying && (wind == null || wind.isStopped())) {
+        // (a sound the game had no room for never starts and never stops either, so look again now and then)
+        if (flying && (wind == null || wind.isStopped() || ticks - windAt > 60 && !mc.getSoundManager().isActive(wind))) {
+            windAt = ticks;
             wind = new WindSound(d);
             mc.getSoundManager().play(wind);
         }
+        if (flying && !LetGo.leading()) landingHint(mc, d);
+        else lowFor = 0;
+    }
+
+    /** Ticks spent low over dry ground without coming down, and ticks the one line about it still has to run. */
+    private static int lowFor, telling;
+
+    /** Said once, ever: the first time you hang about just above the ground without knowing how to get onto it. */
+    private static void landingHint(Minecraft mc, DragonEntity d) {
+        if (telling == 0 && !SkyborneClientConfig.LANDING_HINT.get()) return;
+        FlightState f = d.flight;
+        if (telling > 0) {
+            if (f.settling) telling = 0; // there you go
+            else if (--telling % 50 == 0 && telling > 0) sayHowToLand(mc, d);
+            return;
+        }
+        double gap = FlightPhysics.gapBelow(d.level(), d.position(), 8);
+        boolean low = gap < 6 && f.launch == 0 && hint == null && d.level().getFluidState(BlockPos.containing(d.getX(), d.getY() - gap - 0.5, d.getZ())).isEmpty();
+        lowFor = low ? lowFor + 1 : 0;
+        if (!f.settling && lowFor < 40) return;
+        SkyborneClientConfig.LANDING_HINT.set(false);
+        SkyborneClientConfig.LANDING_HINT.save();
+        if (f.settling) return; // found it without being told
+        telling = 100;
+        sayHowToLand(mc, d);
+    }
+
+    private static void sayHowToLand(Minecraft mc, DragonEntity d) {
+        mc.gui.hud.setOverlayMessage(Component.translatable("ride.skyborne.landing", mc.options.keyUp.getTranslatedKeyMessage(), d.getDisplayName()), false);
+    }
+
+    /** The HUD shows itself when something on it changes or runs low, and goes away again after a while. */
+    private static void attention(@Nullable DragonEntity d) {
+        int now = d == null ? 0 : Objects.hash(d.getId(), d.getShots(), d.getTrust(), d.getSkillCooldown() > 0);
+        boolean busy = d != null && (d.flight.boosting || d.flight.stamina < d.staminaCapacity() * 0.97F || hint != null);
+        quiet = now != was || busy ? 0 : quiet + 1;
+        was = now;
+        shownO = shown;
+        shown += ((d != null && quiet < 140 ? 1F : 0F) - shown) * 0.12F;
     }
 
     public static void onSomewhere(dev.skyborne.network.SomewherePayload msg) {
@@ -208,7 +278,7 @@ public final class FlightClient {
         Component key = useKey(mc);
         boolean flying = d.flight.flying;
         if (dev.skyborne.entity.Claws.heldBy(d) != null) return clawsUsed < 60 && clawsUsed++ >= 0 ? Component.translatable("claws.skyborne.hint.drop", key) : null;
-        if (flying) return clawsUsed < 60 && dev.skyborne.entity.Claws.tempted(d, mc.player) ? Component.translatable("claws.skyborne.hint.grab", key) : null;
+        if (flying) return clawsUsed < 60 && dev.skyborne.entity.Claws.first(d, mc.player) ? Component.translatable("claws.skyborne.hint.grab", key) : null;
         var on = dev.skyborne.entity.Seats.friendOn(d);
         if (on != null) return Component.translatable("claws.skyborne.hint.off", key, on.getName());
         var near = dev.skyborne.entity.Seats.friendNear(d);
@@ -233,18 +303,25 @@ public final class FlightClient {
         ClientPacketDistributor.sendToServer(SkillPayload.INSTANCE);
     }
 
-    /** Takes you into third person when you take off and back to first person when you land, if you started there. */
-    private static void autoCamera(Minecraft mc, boolean flying) {
-        if (!SkyborneClientConfig.AUTO_THIRD_PERSON.get()) {
-            switchedCamera = false;
-            return;
-        }
-        if (flying && !wasFlying && mc.options.getCameraType() == CameraType.FIRST_PERSON) {
+    /** Draws you out into third person when you take off and back into the saddle when you land, if that's where you started. */
+    private static void autoCamera(Minecraft mc, boolean flying, boolean riding) {
+        outO = out;
+        if (!SkyborneClientConfig.AUTO_THIRD_PERSON.get()) switchedCamera = false;
+        if (SkyborneClientConfig.AUTO_THIRD_PERSON.get() && flying && !wasFlying && mc.options.getCameraType() == CameraType.FIRST_PERSON) {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             switchedCamera = true;
-        } else if (!flying && wasFlying && switchedCamera) {
-            if (mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK) mc.options.setCameraType(CameraType.FIRST_PERSON);
+            out = outO = 0;
+        }
+        if (switchedCamera && mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) switchedCamera = false; // you've picked your own
+        if (flying || !switchedCamera) {
+            out = Math.min(1, out + 0.05F);
+            return;
+        }
+        out = riding ? out - 0.08F : 0;
+        if (out <= 0) {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
             switchedCamera = false;
+            out = outO = 1;
         }
     }
 
@@ -267,7 +344,7 @@ public final class FlightClient {
         if (d.isBaby() || mc.player == null || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
         if (!flying && (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult || dev.skyborne.entity.Seats.friendOn(d) == null && dev.skyborne.entity.Seats.friendNear(d) == null)) return;
         if (Hands.busy(mc.player.getMainHandItem(), mc.player.getOffhandItem(), mc.player)) return;
-        boolean claws = !flying || dev.skyborne.entity.Claws.heldBy(d) != null || dev.skyborne.entity.Claws.tempted(d, mc.player);
+        boolean claws = !flying || dev.skyborne.entity.Claws.heldBy(d) != null || dev.skyborne.entity.Claws.first(d, mc.player);
         if (claws) ClientPacketDistributor.sendToServer(dev.skyborne.network.ClawPayload.INSTANCE);
         else if (d.getTrust() >= DragonSkill.TRUST) trySkill(mc, d);
         used = true;
@@ -300,11 +377,10 @@ public final class FlightClient {
     @SubscribeEvent
     static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         DragonEntity d = steeredDragon();
-        if (d == null || !d.flight.flying) return;
+        if (d == null) return; // on the ground too: that's where you feel the landing
         FlightState f = d.flight;
         float pt = (float) event.getPartialTick();
-        float bank = Mth.lerp(pt, f.bankO, f.bank);
-        event.setRoll(event.getRoll() + bank * SkyborneClientConfig.CAMERA_ROLL.get().floatValue());
+        event.setRoll(event.getRoll() + Mth.lerp(pt, camRollO, camRoll) * SkyborneClientConfig.CAMERA_ROLL.get().floatValue());
         if (SkyborneClientConfig.CAMERA_SHAKE.get() && f.shake > 0.02F) {
             // smooth noise, not random jitter: a few sine waves at unrelated rates
             float t = (d.tickCount + pt) * 1.3F;
@@ -320,7 +396,8 @@ public final class FlightClient {
         float target = 0;
         if (d != null && d.flight.flying && SkyborneClientConfig.SPEED_FOV.get()) {
             FlightState f = d.flight;
-            target = (float) Mth.clamp((f.speed - 0.7) * 0.1, 0.0, 0.24) + f.fovKick * 0.08F + (f.surgeTicks > 0 ? 0.06F : 0F);
+            target = (float) Mth.clamp((f.speed - 0.7) * 0.1, 0.0, 0.24) + f.fovKick * 0.08F + (f.surgeTicks > 0 ? 0.06F : 0F) + f.bliss * 0.05F;
+            target *= event.getFovScale(); // the game's own FOV Effects setting has the last word
         }
         fovExtra += (target - fovExtra) * 0.12F;
         if (fovExtra > 0.001F) event.setNewFovModifier(event.getNewFovModifier() * (1.0F + fovExtra));
@@ -331,7 +408,8 @@ public final class FlightClient {
         DragonEntity d = steeredDragon();
         if (d == null) return;
         float pt = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        event.setDistance(Math.max(event.getDistance(), Mth.lerp(pt, d.flight.camDistO, d.flight.camDist)));
+        float full = Math.max(event.getDistance(), Mth.lerp(pt, d.flight.camDistO, d.flight.camDist));
+        event.setDistance(Mth.lerp(Mth.smoothstep(Mth.clamp(Mth.lerp(pt, outO, out), 0F, 1F)), 1.4F, full));
     }
 
     // ------------------------------------------------------------------ HUD
@@ -351,21 +429,16 @@ public final class FlightClient {
         int w = g.guiWidth(), h = g.guiHeight();
         int cx = w / 2;
         int y = h - 62;
-
-        if (f.flying && SkyborneClientConfig.SPEED_LINES.get()) speedLines(g, f, w, h);
+        if (hint != null) g.text(font, hint, cx - font.width(hint) / 2, y - 36, 0xD0FFE9B8, true); // above the line the game itself writes on
+        float see = Mth.lerp(pt, shownO, shown);
+        if (see < 0.04F) return;
 
         // stamina (boost fuel): the bar is longer when the dragon's aerie and rest give it more
         float cap = d.staminaCapacity();
         int full = (int) (100 * cap);
         int x0 = cx - full / 2;
-        bar(g, x0, y, full, Mth.clamp(f.stamina / cap, 0, 1),
-                f.stamina / cap < 0.2F ? 0xFFE0573A : f.thermal > 0 ? 0xFFF4F3EE : f.boosting ? 0xFF9CC8FF : 0xFF6EA4EA);
-
-        // flow: fills as you fly well; full means Sprint fires a Surge
-        float flow = Mth.lerp(pt, f.flowO, f.flow);
-        boolean ready = flow >= 0.999F;
-        int flowCol = ready ? ((d.tickCount / 4) % 2 == 0 ? 0xFFFFE28A : 0xFFFFC44D) : 0xFFE8A93A;
-        bar(g, cx - 50, y - 6, 100, flow, flowCol);
+        int blue = f.stamina / cap < 0.2F ? 0xFFE0573A : f.thermal > 0 ? 0xFFF4F3EE : f.boosting ? 0xFF9CC8FF : 0xFF6EA4EA;
+        bar(g, x0, y, full, Mth.clamp(f.stamina / cap, 0, 1), lerpColor(blue, 0xFFF3D9A0, f.bliss * 0.7F), see); // it warms a little when it's all going right
 
         // breath: one pip per shot
         int shots = d.getShots();
@@ -373,14 +446,14 @@ public final class FlightClient {
         int hearts = Math.min(30, (int) (d.getMaxHealth() + 0.5F) / 2), px0 = hearts > 20 ? Math.min(cx - max * 4, cx + 6 - max * 8) : cx - max * 4; // out of the way of a third row of hearts
         for (int i = 0; i < max; i++) {
             int x = px0 + i * 8;
-            g.fill(x, y + 6, x + 5, y + 9, i < shots ? 0xFF7FD7FF : 0x50000000);
+            g.fill(x, y + 6, x + 5, y + 9, faded(i < shots ? 0xFF7FD7FF : 0x50000000, see));
         }
 
         // the bond: a small heart that glows warmer the closer you are. No numbers.
         int trust = d.getTrust();
         float warmth = Mth.clamp(trust / 100.0F, 0, 1);
         int heartCol = lerpColor(0xFF8A7F86, 0xFFFF7A9C, warmth);
-        g.text(font, "\u2764", x0 - 12, y - 2, heartCol, true);
+        g.text(font, "\u2764", x0 - 12, y - 2, faded(heartCol, see), true);
 
         // the species skill: its name glows when it's ready, and stays dim while it gathers itself
         DragonSkill skill = d.getSkill();
@@ -388,31 +461,16 @@ public final class FlightClient {
             int sx = x0 - 17 - font.width(skill.displayName().getString()); // on the left: a big dragon's hearts come up this high on the right
             if (d.getSkillCooldown() > 0) {
                 float back = 1 - d.getSkillCooldown() / (float) skill.cooldown;
-                g.text(font, skill.displayName().getString(), sx, y - 2, lerpColor(0x60FFFFFF, 0xB0FFFFFF, back), true);
+                g.text(font, skill.displayName().getString(), sx, y - 2, faded(lerpColor(0x60FFFFFF, 0xB0FFFFFF, back), see), true);
             } else {
                 float glow = 0.5F + 0.5F * Mth.sin((d.tickCount + pt) * 0.15F);
-                g.text(font, skill.displayName().getString(), sx, y - 2, lerpColor(0xFFFFC44D, 0xFFFFF0B8, glow), true);
-            }
-        }
-
-        if (hint != null) g.text(font, hint, cx - font.width(hint) / 2, y - 36, 0xD0FFE9B8, true); // above the line the game itself writes on
-        if (!f.flying) return;
-
-        // stunts: a quiet word that drifts up and fades, not a score
-        if (f.stuntTimer > 0 && !f.stunt.isEmpty()) {
-            float life = (f.stuntTimer - pt) / 45.0F;
-            int alpha = (int) (200 * Mth.clamp(life * 2.0F, 0, 1));
-            if (alpha > 8) {
-                String txt = sentenceCase(f.stunt);
-                float rise = (1.0F - life) * 8.0F;
-                g.text(font, txt, cx - font.width(txt) / 2, (int) (h / 2.0F + 22 - rise), (alpha << 24) | 0xFFF1D6, true);
+                g.text(font, skill.displayName().getString(), sx, y - 2, faded(lerpColor(0xFFFFC44D, 0xFFFFF0B8, glow), see), true);
             }
         }
     }
 
-    private static String sentenceCase(String s) {
-        String lower = s.toLowerCase(java.util.Locale.ROOT);
-        return lower.isEmpty() ? lower : Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    private static int faded(int color, float see) {
+        return Math.round((color >>> 24) * Mth.clamp(see, 0F, 1F)) << 24 | color & 0xFFFFFF;
     }
 
     private static int lerpColor(int a, int b, float t) {
@@ -424,31 +482,222 @@ public final class FlightClient {
         return out;
     }
 
-    private static void bar(GuiGraphicsExtractor g, int x0, int y, int width, float fill, int color) {
-        g.fill(x0 - 1, y - 1, x0 + width + 1, y + 4, 0x90000000);
-        g.fill(x0, y, x0 + Math.round(width * fill), y + 3, color);
+    private static void bar(GuiGraphicsExtractor g, int x0, int y, int width, float fill, int color, float see) {
+        g.fill(x0 - 1, y - 1, x0 + width + 1, y + 4, faded(0x90000000, see));
+        g.fill(x0, y, x0 + Math.round(width * fill), y + 3, faded(color, see));
     }
 
-    /** Thin streaks rushing in from the edges of the screen, stronger the faster you fly. */
-    private static void speedLines(GuiGraphicsExtractor g, FlightState f, int w, int h) {
-        float s = (float) f.speed + (f.surgeTicks > 0 ? 1.0F : 0F);
-        float strength = Mth.clamp((s - 1.2F) / 1.6F, 0.0F, 1.0F);
-        if (strength <= 0) return;
-        RandomSource r = RandomSource.create(ticks * 31L);
-        int lines = (int) (6 + 22 * strength);
-        float cx = w / 2.0F, cy = h / 2.0F;
-        float radius = Math.max(w, h) * 0.75F;
-        for (int i = 0; i < lines; i++) {
-            float a = r.nextFloat() * Mth.TWO_PI;
-            float start = 0.55F + r.nextFloat() * 0.25F, len = 0.08F + 0.2F * strength * r.nextFloat();
-            int alpha = (int) (25 + 70 * strength * r.nextFloat());
-            float dx = Mth.cos(a), dy = Mth.sin(a);
-            int segs = 10;
-            for (int k = 0; k < segs; k++) {
-                float t = start + len * k / segs;
-                int x = (int) (cx + dx * radius * t), y = (int) (cy + dy * radius * t * 0.75F);
-                g.fill(x, y, x + 2, y + 1, (alpha << 24) | 0xFFFFFF);
+    // ------------------------------------------------------------------ the air
+
+    @SubscribeEvent
+    static void onExtractLevel(ExtractLevelRenderStateEvent event) {
+        event.getRenderState().setRenderData(Air.KEY, Air.ribbons(event.getLevel(), event.getDeltaTracker().getGameTimeDeltaPartialTick(true)));
+    }
+
+    @SubscribeEvent
+    static void onSubmitGeometry(SubmitCustomGeometryEvent event) {
+        List<Air.Ribbon> ribbons = event.getLevelRenderState().getRenderData(Air.KEY);
+        if (ribbons == null || ribbons.isEmpty()) return;
+        Vec3 eye = event.getLevelRenderState().cameraRenderState.pos;
+        event.getSubmitNodeCollector().submitCustomGeometry(event.getPoseStack(), RenderTypes.debugQuads(), (pose, buffer) -> {
+            for (Air.Ribbon ribbon : ribbons) ribbon.draw(pose, buffer, eye);
+        });
+    }
+
+    /**
+     * Two things you can see the air by, both drawn as thin ribbons that stay where they are in the world while you fly on: the
+     * vapour every flying dragon trails from its wingtips, and wisps that hang in your way and go past, more of them the
+     * faster you are.
+     */
+    private static final class Air {
+        static final ContextKey<List<Ribbon>> KEY = new ContextKey<>(Identifier.fromNamespaceAndPath(Skyborne.MODID, "air"));
+        private static final int LONG = 28;
+        private static final Map<Integer, Trail> TRAILS = new HashMap<>();
+        private static final List<Wisp> WISPS = new ArrayList<>();
+        private static final RandomSource RANDOM = RandomSource.create();
+        private static @Nullable ClientLevel in;
+
+        /** A strip through these points, this wide to either side, this solid (0 to 255). It turns to face you. */
+        record Ribbon(Vec3[] at, float[] half, int[] solid) {
+            void draw(PoseStack.Pose pose, VertexConsumer buffer, Vec3 eye) {
+                Vec3 a0 = null, b0 = null;
+                for (int i = 0; i < this.at.length; i++) {
+                    Vec3 along = this.at[Math.min(i + 1, this.at.length - 1)].subtract(this.at[Math.max(i - 1, 0)]);
+                    Vec3 here = this.at[i].subtract(eye), side = along.cross(here).normalize().scale(this.half[i]);
+                    Vec3 a = here.add(side), b = here.subtract(side);
+                    if (a0 != null && (this.solid[i] > 0 || this.solid[i - 1] > 0)) {
+                        point(pose, buffer, a0, this.solid[i - 1]);
+                        point(pose, buffer, b0, this.solid[i - 1]);
+                        point(pose, buffer, b, this.solid[i]);
+                        point(pose, buffer, a, this.solid[i]);
+                    }
+                    a0 = a;
+                    b0 = b;
+                }
             }
+
+            private static void point(PoseStack.Pose pose, VertexConsumer buffer, Vec3 at, int solid) {
+                buffer.addVertex(pose, (float) at.x, (float) at.y, (float) at.z).setColor(244, 248, 255, solid);
+            }
+        }
+
+        /** Where a dragon's wingtips have been, newest first. */
+        private static final class Trail {
+            final Vec3[] left = new Vec3[LONG], right = new Vec3[LONG];
+            final float[] strong = new float[LONG];
+            int n, idle;
+            float fold, strength, yaw;
+            @Nullable Vec3 at;
+
+            void follow(DragonEntity d) {
+                this.idle = 0;
+                Vec3 now = d.position(), v = this.at == null ? Vec3.ZERO : now.subtract(this.at);
+                float turn = this.at == null ? 0 : Math.abs(Mth.wrapDegrees(d.getYRot() - this.yaw));
+                this.at = now;
+                this.yaw = d.getYRot();
+                double s = v.length();
+                if (s > 8) { // it didn't fly there
+                    this.n = 0;
+                    s = 0;
+                }
+                FlightState f = d.flight;
+                FlightPose pose = d.getFlightPose();
+                boolean mine = d.isLocallySteered();
+                float want = (float) Mth.clamp((s - 1.3) / 1.1, 0.0, 0.8);
+                if (s > 0.8) want = Math.max(want, Mth.clamp((turn - 3F) / 5F, 0F, 0.7F));
+                if (mine) want = Math.max(want, Math.max(Math.min(1F, f.wake / 20F), f.bliss * 0.5F));
+                if (pose == FlightPose.FLAP || pose == FlightPose.CLIMB) want *= 0.4F; // the tips are all over the place
+                if (mine && f.surgeTicks > 0) want = 1;
+                if (s < 0.5 || pose == FlightPose.HOVER || d.isInWater()) want = 0;
+                this.strength += (want - this.strength) * 0.2F;
+                this.fold += ((pose == FlightPose.DIVE ? 1F : 0F) - this.fold) * 0.25F;
+
+                // half its wingspan out to the side, less and further back with the wings drawn in, and round with it when it rolls
+                double span = d.getSpecies().halfSpan * d.getScale() * d.getAgeScale();
+                double across = span * Mth.lerp(this.fold, 1F, 0.56F), back = span * Mth.lerp(this.fold, 0.1F, 0.8F);
+                double yawRad = Math.toRadians(this.yaw), roll = Math.toRadians(f.bank + f.barrel);
+                Vec3 side = new Vec3(-Math.cos(yawRad), 0, -Math.sin(yawRad)), fwd = Vec3.directionFromRotation(d.getXRot(), this.yaw), up = side.cross(fwd);
+                Vec3 arm = side.scale(Math.cos(roll) * across).subtract(up.scale(Math.sin(roll) * across));
+                Vec3 mid = now.add(0, d.getBbHeight() * 0.62, 0).subtract(fwd.scale(back));
+                this.push(mid.subtract(arm), mid.add(arm), this.strength);
+            }
+
+            /** It has landed, or gone: what's in the air fades where it is. */
+            void drift() {
+                this.idle++;
+                this.at = null;
+                this.strength = 0;
+                if (this.n > 0) this.push(this.left[0], this.right[0], 0);
+            }
+
+            private void push(Vec3 l, Vec3 r, float strong) {
+                int keep = Math.min(this.n, LONG - 1);
+                System.arraycopy(this.left, 0, this.left, 1, keep);
+                System.arraycopy(this.right, 0, this.right, 1, keep);
+                System.arraycopy(this.strong, 0, this.strong, 1, keep);
+                this.left[0] = l;
+                this.right[0] = r;
+                this.strong[0] = strong;
+                this.n = keep + 1;
+            }
+
+            void add(List<Ribbon> to, ClientLevel level, float pt) {
+                float most = 0;
+                for (int i = 0; i < this.n; i++) most = Math.max(most, this.strong[i]);
+                if (this.n < 3 || most < 0.03F) return;
+                float light = light(level, this.left[0]);
+                float[] half = new float[this.n];
+                int[] solid = new int[this.n];
+                for (int i = 0; i < this.n; i++) {
+                    float age = i == 0 ? 0 : i - 1 + pt, left = 1 - age / (LONG - 1);
+                    half[i] = 0.02F + 0.007F * age; // it spreads as it goes
+                    solid[i] = (int) (105 * light * this.strong[i] * Mth.clamp(left, 0F, 1F) * Math.min(1F, 0.35F + age * 0.3F));
+                }
+                to.add(new Ribbon(this.path(this.left, pt), half, solid));
+                to.add(new Ribbon(this.path(this.right, pt), half, solid));
+            }
+
+            /** The dragon is drawn somewhere between the last tick and this one, so that's where its vapour has to start. */
+            private Vec3[] path(Vec3[] tips, float pt) {
+                Vec3[] path = new Vec3[this.n];
+                System.arraycopy(tips, 0, path, 0, this.n);
+                path[0] = tips[1].lerp(tips[0], pt);
+                return path;
+            }
+        }
+
+        /** A bit of air you can see. It doesn't move. You do. */
+        private static final class Wisp {
+            final Vec3 from, to;
+            final float strong;
+            float seen, seenO;
+
+            Wisp(Vec3 from, Vec3 to, float strong) {
+                this.from = from;
+                this.to = to;
+                this.strong = strong;
+            }
+        }
+
+        static void tick(Minecraft mc, @Nullable DragonEntity riding) {
+            if (mc.level != in) {
+                in = mc.level;
+                TRAILS.clear();
+                WISPS.clear();
+            }
+            if (mc.level == null) return;
+            Vec3 eye = mc.gameRenderer.mainCamera().position();
+            for (Trail t : TRAILS.values()) t.idle++;
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (e instanceof DragonEntity d && d.isFlyingNow() && d.distanceToSqr(eye) < 110 * 110) TRAILS.computeIfAbsent(d.getId(), id -> new Trail()).follow(d);
+            }
+            TRAILS.values().removeIf(t -> {
+                if (t.idle > 0) t.drift();
+                return t.idle > LONG * 2;
+            });
+            wisps(riding);
+        }
+
+        private static void wisps(@Nullable DragonEntity d) {
+            Vec3 v = d == null ? Vec3.ZERO : d.getDeltaMovement();
+            double s = v.length();
+            float strength = d == null || d.isInWater() || !SkyborneClientConfig.SPEED_LINES.get() ? 0 : (float) Mth.clamp((s - 1.15) / 1.6, 0.0, 1.0);
+            Vec3 way = s > 0.01 ? v.scale(1 / s) : Vec3.ZERO, from = d == null ? Vec3.ZERO : d.position().add(0, 1.5, 0);
+            for (var it = WISPS.iterator(); it.hasNext(); ) {
+                Wisp w = it.next();
+                Vec3 off = w.from.subtract(from);
+                double ahead = off.dot(way), aside = off.subtract(way.scale(ahead)).length();
+                boolean gone = strength == 0 || ahead < -10 || aside > 18;
+                w.seenO = w.seen;
+                w.seen += ((gone ? 0F : 1F) - w.seen) * (gone ? 0.35F : 0.2F);
+                if (gone && w.seen < 0.03F || d != null && off.lengthSqr() > 90 * 90) it.remove();
+            }
+            if (strength == 0 || WISPS.size() >= 4 + (int) (24 * strength)) return;
+            for (int i = 0; i < 1 + (int) (2 * strength); i++) {
+                // well ahead, so that it's there before you notice it, and never right in your face
+                Vec3 at = from.add(way.scale(12 + RANDOM.nextDouble() * 22 + s * 4)).add(FlightPhysics.perpendicular(way, RANDOM.nextDouble() * Math.PI * 2).scale(3.5 + RANDOM.nextDouble() * 9));
+                double length = (0.7 + 1.1 * RANDOM.nextDouble()) * s;
+                WISPS.add(new Wisp(at, at.add(way.scale(length)), (0.35F + 0.65F * RANDOM.nextFloat()) * (0.4F + 0.6F * strength)));
+            }
+        }
+
+        static List<Ribbon> ribbons(ClientLevel level, float pt) {
+            List<Ribbon> all = new ArrayList<>();
+            if (level != in) return all;
+            for (Trail t : TRAILS.values()) t.add(all, level, pt);
+            if (WISPS.isEmpty()) return all;
+            float light = light(level, WISPS.getFirst().from);
+            for (Wisp w : WISPS) {
+                int solid = (int) (80 * light * w.strong * Mth.lerp(pt, w.seenO, w.seen));
+                if (solid < 2) continue;
+                all.add(new Ribbon(new Vec3[] {w.from, w.from.lerp(w.to, 0.5), w.to}, new float[] {0.004F, 0.016F, 0.004F}, new int[] {0, solid, 0}));
+            }
+            return all;
+        }
+
+        /** White in the daytime, and hardly there at night. */
+        private static float light(ClientLevel level, Vec3 at) {
+            return 0.25F + 0.05F * level.getMaxLocalRawBrightness(BlockPos.containing(at));
         }
     }
 }

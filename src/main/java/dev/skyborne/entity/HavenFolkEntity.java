@@ -256,6 +256,8 @@ public class HavenFolkEntity extends PathfinderMob {
                 if (stage == 4 && HollowRealm.KEY == level.dimension()) return Component.translatable(me + "4.0");
             }
         }
+        // they're never going to stop talking about it, but each of them only needs to start once
+        if (dev.skyborne.goatrun.GoatRun.caughtHer(p) && Journey.once(p, "marigold_" + this.who().id)) return Component.translatable(me + "marigold");
         return Component.translatable(me + stage + "." + this.random.nextInt(2));
     }
 

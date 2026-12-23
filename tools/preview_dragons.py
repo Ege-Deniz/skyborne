@@ -1,7 +1,9 @@
 """
 Renders the generated dragons to PNG contact sheets so their shape and poses can be checked without the game.
 
-    python3 tools/preview_dragons.py [species ...] --out <folder>
+    python3 tools/preview_dragons.py [species ...] --out <folder>          # the whole dragon, a sheet for each
+    python3 tools/preview_dragons.py --faces --out <folder>                # everyone's face, from where you'd be standing
+    python3 tools/preview_dragons.py --act eat bow --out <folder>          # one-off movements, frame by frame, on top of idle
 
 It reads the same geo, texture, glowmask and animation files the mod loads, and applies GeckoLib's rules:
 Bedrock x is mirrored, bone and cube rotations negate x and y, rotations apply in Z, Y, X order about the
@@ -197,6 +199,46 @@ def render(geo, tex, glow, anim, t, yaw, pitch, size=420, scale=None, night=Fals
     return Image.fromarray(img.reshape(W, W, 3).clip(0, 255).astype("uint8")).resize((size, size), Image.LANCZOS)
 
 
+def seen(geo, tex, glow, anim, t, eye, at, size=300, screen=1080, fov=70, hide=("saddle",), ss=2, night=False):
+    """What somebody standing at `eye` and looking at `at` (both in model pixels, game space) sees on a screen this many pixels high."""
+    c0, du, dv, col, gl = texels(geo, tex, glow, anim, t, hide)
+    eye, at = np.array(eye, float), np.array(at, float)
+    fwd = (at - eye) / np.linalg.norm(at - eye)
+    right = np.cross([0.0, 1.0, 0.0], fwd)
+    right /= np.linalg.norm(right)
+    V = np.array([right, np.cross(fwd, right), fwd])
+    n = np.cross(du, dv)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    light = np.array([0.4, 0.85, -0.35]) / np.linalg.norm([0.4, 0.85, -0.35])
+    col = col * np.where(gl, 1.0, (0.55 + 0.45 * np.abs(n @ light)) * (0.45 if night else 1.0))[:, None]
+    c0, du, dv = (c0 - eye) @ V.T, du @ V.T, dv @ V.T
+    W, f = size * ss, screen / 2 / math.tan(math.radians(fov / 2)) * ss
+    mid = c0 + (du + dv) / 2
+    near = mid[:, 2] > 4
+    px = np.abs(mid[:, :2] / np.maximum(mid[:, 2:], 1) * f).max(1) < W * 0.5 + 40 * ss
+    c0, du, dv, col = (a[near & px] for a in (c0, du, dv, col))
+    img = np.empty((W * W, 3))
+    img[:] = (14, 18, 28) if night else (196, 210, 222)
+    if not len(c0):
+        return Image.fromarray(img.reshape(W, W, 3).astype("uint8")).resize((size, size))
+    depth = np.full(W * W, np.inf)
+    m = max(2, int(math.ceil(f / c0[:, 2].min() * 1.25)))
+    s = (np.arange(m) + 0.5) / m
+    for a in s:
+        for b in s:
+            p = c0 + du * a + dv * b
+            x, y = np.floor(W / 2 + p[:, 0] / p[:, 2] * f).astype(int), np.floor(W / 2 - p[:, 1] / p[:, 2] * f).astype(int)
+            ok = (x >= 0) & (x < W) & (y >= 0) & (y < W)
+            idx, z, cc = (y * W + x)[ok], p[ok, 2], col[ok]
+            order = np.argsort(-z)
+            idx, z, cc = idx[order], z[order], cc[order]
+            win = z < depth[idx]
+            idx, z, cc = idx[win], z[win], cc[win]
+            depth[idx] = z
+            img[idx] = cc
+    return Image.fromarray(img.reshape(W, W, 3).clip(0, 255).astype("uint8")).resize((size, size), Image.LANCZOS)
+
+
 def load(sid):
     geo = json.load(open(os.path.join(ROOT, "geckolib", "models", "entity", f"dragon_{sid}.geo.json")))["minecraft:geometry"][0]
     anims = json.load(open(os.path.join(ROOT, "geckolib", "animations", "entity", f"dragon_{sid}.animation.json")))["animations"]
@@ -233,11 +275,145 @@ def sheet(sid, out, views=VIEWS, size=360):
     return path
 
 
+# DragonSpecies.scale, and how many neck bones share the turn of the head (DragonRenderer.NECK_BONES)
+SCALE = dict(nightglide=1.0, cinderhorn=1.25, tidewyrm=1.1, rimeback=1.05, twinstorm=1.0, thornquill=0.9, duneskate=1.1, mirehood=1.15, lumenmoth=0.95)
+NECK_BONES = dict(nightglide=2, cinderhorn=1, tidewyrm=3, rimeback=3, twinstorm=1, thornquill=1, duneskate=1, mirehood=3, lumenmoth=1)
+
+
+def lids(anims, sid, how):
+    """The eyes are a layer of their own in the game: open, half or shut, whatever the rest is doing."""
+    return {b: {"scale": [1, how, 1]} for b in anims["animation.dragon.eyes_shut"]["bones"]}
+
+
+def eye_point(geo, anim, t):
+    mats = bone_matrices(geo, anim, t)
+    pts = [(mats[b["name"]] @ np.array([-c["origin"][0] - c["size"][0] / 2, c["origin"][1] + c["size"][1] / 2, c["origin"][2] + c["size"][2] / 2, 1]))[:3]
+           for b in geo["bones"] if b["name"].startswith("lids") for c in b["cubes"]]
+    return np.mean(pts, 0)
+
+
+def facing(sid, geo, base, t, blocks, open_, anims):
+    """Idle, with its head turned up or down to look at a player's eyes this many blocks away, as DragonRenderer does it."""
+    still = layered(base, {"bones": {}, "animation_length": 1}, t)
+    at = eye_point(geo, still, 0)
+    pitch = max(-35, min(35, -math.degrees(math.atan2(1.62 * 16 / SCALE[sid] - at[1], blocks * 16 / SCALE[sid]))))
+    n = NECK_BONES[sid]
+    turn = ["neck", "neck2", "neck3"][:2 if sid == "twinstorm" else n] + ["head", "head2"]
+    for b in turn:
+        if b in still["bones"] or any(x["name"] == b for x in geo["bones"]):
+            ch = still["bones"].setdefault(b, {})
+            r = sample(ch.get("rotation"), 0, 1) or [0, 0, 0]
+            ch["rotation"] = [r[0] + pitch / (n + 1), r[1], r[2]]
+    still["bones"].update(lids(anims, sid, open_))
+    return still
+
+
+def faces(sids, out, night=False, name="faces"):
+    """Straight ahead at 3 and 6 blocks (that one twice as large), three-quarter, half shut and shut."""
+    size, rows = 300, []
+    for sid in sids:
+        geo, anims, tex, glow = load(sid)
+        k, idle, tiles = SCALE[sid], anims["animation.dragon.idle"], []
+        for blocks, yaw, open_, zoom, label in ((3, 0, 0.01, 1, "3 blocks"), (6, 0, 0.01, 2, "6 blocks, x2"), (3, 38, 0.01, 1, "from the side"), (3, 0, 0.45, 1, "half shut"), (3, 0, 1, 1, "shut")):
+            pose = facing(sid, geo, idle, 0, blocks, open_, anims) if yaw == 0 else dict(idle, bones=dict(idle["bones"], **lids(anims, sid, open_)))
+            at = eye_point(geo, pose, 0)
+            d, a = blocks * 16 / k, math.radians(yaw)
+            eye = at + np.array([math.sin(a) * d, 0, -math.cos(a) * d])
+            eye[1] = 1.62 * 16 / k
+            im = seen(geo, tex, glow, pose, 0, eye, at, size // zoom, night=night)
+            im = im.resize((size, size), Image.NEAREST)
+            ImageDraw.Draw(im).text((6, 5), f"{sid} · {label}", fill=(255, 255, 255) if night else (20, 24, 32))
+            tiles.append(im)
+        rows.append(tiles)
+    os.makedirs(out, exist_ok=True)
+    paths = []
+    for i in range(0, len(rows), 3):
+        part = rows[i:i + 3]
+        sheet_ = Image.new("RGB", (size * len(part[0]), size * len(part)))
+        for r, tiles in enumerate(part):
+            for q, im in enumerate(tiles):
+                sheet_.paste(im, (q * size, r * size))
+        paths.append(os.path.join(out, f"{name}_{i // 3 + 1}.png"))
+        sheet_.save(paths[-1])
+    return paths
+
+
+def strip(sid, act, out, base="idle", frames=8, size=300, yaw=60, pitch=8, scale=None):
+    """One of the one-off movements, evenly sampled, added on top of idle the way the game does it. The line is the ground."""
+    geo, anims, tex, glow = load(sid)
+    one, under = anims["animation.dragon." + act], anims["animation.dragon." + base]
+    eyes_ = anims.get("animation.dragon.eyes_" + act)
+    L, tiles = one["animation_length"], []
+    for k in range(frames):
+        t = L * k / (frames - 1)
+        pose = layered(under, one, t)
+        open_ = [sample(ch["scale"], t, L) for ch in eyes_["bones"].values()][0][1] if eyes_ else 0.01
+        pose["bones"].update(lids(anims, sid, open_))
+        im = framed(geo, tex, glow, pose, yaw, pitch, size, scale or 4.4)
+        ImageDraw.Draw(im).text((6, 5), f"{sid} · {act} {t:.2f}s", fill=(20, 24, 32))
+        tiles.append(im)
+    return tiles
+
+
+def framed(geo, tex, glow, pose, yaw, pitch, size, scale, hide=("saddle",)):
+    """The model on a fixed frame with its feet on the ground, so the frames of a strip can be compared."""
+    ss, W = 2, size * 2
+    c0, du, dv, col, gl = texels(geo, tex, glow, pose, 0, hide)
+    a, b = math.radians(yaw), math.radians(-pitch)
+    V = np.array([[1, 0, 0], [0, math.cos(b), -math.sin(b)], [0, math.sin(b), math.cos(b)]]) @ np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+    n = np.cross(du, dv)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    light = np.array([0.4, 0.85, -0.35]) / np.linalg.norm([0.4, 0.85, -0.35])
+    col = col * np.where(gl, 1.0, 0.55 + 0.45 * np.abs(n @ light))[:, None]
+    under = c0[:, 1] + np.minimum(0, du[:, 1]) + np.minimum(0, dv[:, 1]) < -0.35      # below the ground: red, so it shows
+    col[under] = (230, 40, 40)
+    mid = V @ np.array([0, 9.0, -4.0])
+    c0, du, dv = c0 @ V.T, du @ V.T, dv @ V.T
+    img = np.empty((W * W, 3))
+    img[:] = (196, 210, 222)
+    depth = np.full(W * W, np.inf)
+    sc = scale * ss * size / 300
+    m = max(2, int(math.ceil(sc * 1.25)))
+    s = (np.arange(m) + 0.5) / m
+    for p_ in s:
+        for q_ in s:
+            p = c0 + du * p_ + dv * q_
+            x, y = np.floor(W / 2 + (p[:, 0] - mid[0]) * sc).astype(int), np.floor(W * 0.6 - (p[:, 1] - mid[1]) * sc).astype(int)
+            ok = (x >= 0) & (x < W) & (y >= 0) & (y < W)
+            idx, z, cc = (y * W + x)[ok], p[ok, 2], col[ok]
+            order = np.argsort(-z)
+            idx, z, cc = idx[order], z[order], cc[order]
+            win = z < depth[idx]
+            idx, z, cc = idx[win], z[win], cc[win]
+            depth[idx] = z
+            img[idx] = cc
+    im = Image.fromarray(img.reshape(W, W, 3).clip(0, 255).astype("uint8"))
+    ImageDraw.Draw(im).line([(0, W * 0.6 + mid[1] * sc), (W, W * 0.6 + mid[1] * sc)], fill=(120, 130, 120))
+    return im.resize((size, size), Image.LANCZOS)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("species", nargs="*")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--faces", action="store_true", help="faces only, from where a player stands")
+    ap.add_argument("--night", action="store_true")
+    ap.add_argument("--act", nargs="+", default=[], help="one-off movements to draw frame by frame")
+    ap.add_argument("--frames", type=int, default=8)
+    ap.add_argument("--yaw", type=float, default=60)
     a = ap.parse_args()
     sids = a.species or list(__import__("coats").COATS)
-    for s in sids:
-        print(sheet(s, a.out))
+    if a.faces:
+        print(*faces(sids, a.out, a.night, "faces_night" if a.night else "faces"), sep="\n")
+    for act in a.act:
+        rows = [strip(s, act, a.out, frames=a.frames, yaw=a.yaw) for s in sids]
+        canvas = Image.new("RGB", (300 * a.frames, 300 * len(rows)))
+        for r, tiles in enumerate(rows):
+            for q, im in enumerate(tiles):
+                canvas.paste(im, (300 * q, 300 * r))
+        os.makedirs(a.out, exist_ok=True)
+        canvas.save(os.path.join(a.out, f"act_{act}.png"))
+        print(os.path.join(a.out, f"act_{act}.png"))
+    if not a.faces and not a.act:
+        for s in sids:
+            print(sheet(s, a.out))

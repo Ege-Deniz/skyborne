@@ -18,7 +18,9 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -177,7 +179,7 @@ public final class SkillEffects {
         // the wave puts out fires and soothes your side
         BlockPos cp = d.blockPosition();
         for (BlockPos p : BlockPos.betweenClosed(cp.offset(-6, -3, -6), cp.offset(6, 4, 6))) {
-            if (level.getBlockState(p).is(BlockTags.FIRE)) level.removeBlock(p, false);
+            if (level.getBlockState(p).is(BlockTags.FIRE) && !DragonBlastEntity.hearth(level, p)) level.removeBlock(p, false);
         }
         for (LivingEntity ally : level.getEntitiesOfClass(LivingEntity.class, d.getBoundingBox().inflate(10), e -> isFriend(d, e))) {
             ally.heal(6.0F);
@@ -326,10 +328,17 @@ public final class SkillEffects {
         return e instanceof OwnableEntity pet && pet.getOwner() == owner;
     }
 
+    /** Whoever means you harm. Not the cows and not the neighbours: it's one button, and it gets pressed by accident. */
     private static List<LivingEntity> enemies(DragonEntity d, ServerLevel level, AABB box) {
         Entity owner = d.getOwner();
-        return level.getEntitiesOfClass(LivingEntity.class, box, e -> e.isAlive() && !isFriend(d, e)
-                && !(e instanceof Player p && (p.isSpectator() || (owner instanceof Player op && !op.canHarmPlayer(p)))));
+        return level.getEntitiesOfClass(LivingEntity.class, box, e -> e.isAlive() && !isFriend(d, e) && meansHarm(d, owner, e));
+    }
+
+    private static boolean meansHarm(DragonEntity d, Entity owner, LivingEntity e) {
+        if (e instanceof Player p) return !p.isSpectator() && !(owner instanceof Player op && !op.canHarmPlayer(p));
+        if (owner instanceof LivingEntity o && (o.getLastHurtMob() == e || o.getLastHurtByMob() == e)) return true; // you two have started already
+        if (e == d.getTarget() || e instanceof Mob m && m.getTarget() != null && isFriend(d, m.getTarget())) return true;
+        return e instanceof TrapperEntity || e instanceof Enemy && !(e instanceof NeutralMob); // endermen and the like only if they're after you
     }
 
     private static void sound(ServerLevel level, Vec3 at, net.minecraft.sounds.SoundEvent s, float vol, float pitch) {

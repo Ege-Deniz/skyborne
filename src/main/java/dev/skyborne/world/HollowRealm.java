@@ -15,8 +15,11 @@ import dev.skyborne.progress.Achievements;
 import dev.skyborne.progress.Journey;
 import dev.skyborne.registry.ModBlocks;
 import dev.skyborne.registry.ModEntities;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -77,6 +80,15 @@ public final class HollowRealm {
 
     public static boolean isFree(ServerLevel hollow) {
         return state(hollow).free;
+    }
+
+    /** People who got here after the end of it, and since when. */
+    private static final Map<UUID, Long> LATE = new HashMap<>();
+    /** Half a minute to look round first. */
+    private static final int LOOK_ROUND = 20 * 30;
+
+    static void forget() {
+        LATE.clear();
     }
 
     /** The last chain is off. */
@@ -185,7 +197,26 @@ public final class HollowRealm {
                 level.addFreshEntity(tyrant);
             }
         }
+        if (s.free) late(level);
         populate(level, s);
+    }
+
+    /** Whoever comes down here when it's all over, or had to leave before the end, gets to meet it as well. */
+    private static void late(ServerLevel level) {
+        LATE.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
+        long now = level.getGameTime();
+        for (ServerPlayer p : level.players()) {
+            if (Journey.beatTyrant(p) || p.isSpectator() || !p.isAlive()) continue;
+            if (now - LATE.computeIfAbsent(p.getUUID(), id -> now) < LOOK_ROUND || TyrantEntity.find(level) != null) continue;
+            LATE.remove(p.getUUID()); // if they miss it this time as well, it'll come again
+            TyrantEntity.visit(level, p);
+            return;
+        }
+    }
+
+    /** How high the ground is, which may be the bottom of the lake. */
+    public static double floor(double x, double z) {
+        return Hollow.floor(x, z);
     }
 
     public static double lairHeight() {

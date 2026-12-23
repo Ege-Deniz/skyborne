@@ -37,17 +37,17 @@ public final class SkyborneCommands {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     var c = dev.skyborne.world.Isles.nearest(ctx.getSource().getLevel().getSeed(), player.getX(), player.getZ());
                     if (c == null) {
-                        ctx.getSource().sendFailure(Component.literal("No sky isle near here."));
+                        ctx.getSource().sendFailure(Component.translatable("command.skyborne.no_isle"));
                         return 0;
                     }
                     int x = (int) c.main().x(), y = c.main().y() + 40, z = (int) c.main().z();
-                    ctx.getSource().sendSuccess(() -> Component.literal("The nearest sky isle (" + c.kind().name().toLowerCase(java.util.Locale.ROOT) + ") is at " + x + " " + (y - 40) + " " + z)
+                    ctx.getSource().sendSuccess(() -> Component.translatable("command.skyborne.isle", c.kind().name().toLowerCase(java.util.Locale.ROOT), x, y - 40, z)
                             .withStyle(st -> st.withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.SuggestCommand("/tp @s " + x + " " + y + " " + z))), false);
                     return 1;
                 }))
                 .then(Commands.literal("starfall").executes(ctx -> {
                     dev.skyborne.world.Starfall.force(ctx.getSource().getLevel(), 20 * 180);
-                    ctx.getSource().sendSuccess(() -> Component.literal("Look up."), false);
+                    ctx.getSource().sendSuccess(() -> Component.translatable("command.skyborne.starfall"), false);
                     return 1;
                 }))
                 .then(Commands.literal("lanterns").executes(ctx -> {
@@ -96,7 +96,7 @@ public final class SkyborneCommands {
         DragonSpecies species = null;
         for (DragonSpecies s : DragonSpecies.values()) if (s.id.equalsIgnoreCase(id)) species = s;
         if (species == null) {
-            source.sendFailure(Component.literal("No species called " + id));
+            source.sendFailure(Component.translatable("command.skyborne.no_species", id));
             return 0;
         }
         DragonEntity dragon = ModEntities.DRAGON.get().create(source.getLevel(), EntitySpawnReason.COMMAND);
@@ -110,7 +110,7 @@ public final class SkyborneCommands {
         dragon.setPersistenceRequired();
         source.getLevel().addFreshEntity(dragon);
         DragonSpecies finalSpecies = species;
-        source.sendSuccess(() -> Component.literal("A tamed ").append(finalSpecies.displayName()).append(" is yours."), false);
+        source.sendSuccess(() -> Component.translatable("command.skyborne.dragon", finalSpecies.displayName()), false);
         return 1;
     }
 

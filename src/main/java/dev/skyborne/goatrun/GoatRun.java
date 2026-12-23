@@ -21,10 +21,12 @@ import dev.skyborne.registry.ModItems;
 import dev.skyborne.registry.ModSounds;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -35,10 +37,12 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.goat.Goat;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -60,14 +64,15 @@ import org.jspecify.annotations.Nullable;
 /**
  * The goat run. Ring a bell near the baskets twice, and somebody lets the goats out. Get them into your basket, from the air,
  * before Isla, Tobb and Pip get them into theirs. When there are none left on the hill, Old Marigold comes down it, and
- * whoever gets her into a basket has won, whatever happened before that. Nobody ever has.
+ * whoever gets her into a basket has won, whatever happened before that. Nobody ever has, until you do; and then they all
+ * remember it, and so does she.
  *
  * There's no score on the screen. The goats are in the baskets, looking out. You can count them if you like.
  */
 @EventBusSubscriber(modid = Skyborne.MODID)
 public final class GoatRun {
     private static final String TAG = "skyborne_run";
-    private static final int GOATS = 12, RING_AGAIN = 200, LONGEST = 20 * 60 * 8, WRIGGLE = 170;
+    private static final int GOATS = 12, RING_AGAIN = 200, LONGEST = 20 * 60 * 8, WRIGGLE = 170, WRIGGLE_KNOWN = 135;
     static final int[] COLORS = {0xF2C230, 0x3C6FD0, 0xE8862E, 0xE77FB0};
     private static final List<GoatRun> ACTIVE = new ArrayList<>();
     private static final Map<UUID, Long> RUNG = new HashMap<>();
@@ -79,9 +84,12 @@ public final class GoatRun {
     final List<Rival> rivals = new ArrayList<>();
     private final Map<Goat, Integer> penned = new HashMap<>(), thrownBy = new HashMap<>();
     private final Set<UUID> crew = new HashSet<>();
+    /** Whoever here has had her in a basket before, and whoever of them she has already seen today. */
+    private final Set<UUID> known = new HashSet<>(), spotted = new HashSet<>();
     @Nullable Goat marigold;
     int age, over;
-    private int heldFor, lonely, winner = -1;
+    private int heldFor, lonely, winner = -1, glaring;
+    private @Nullable UUID glaredAt;
 
     private GoatRun(ServerLevel level, Map<Integer, BlockPos> baskets) {
         this.level = level;
@@ -97,6 +105,16 @@ public final class GoatRun {
 
     public static boolean isRunGoat(Entity e) {
         return e instanceof Goat && e.entityTags().contains(TAG);
+    }
+
+    /** Whether this person has ever got Old Marigold in. */
+    public static boolean caughtHer(Player p) {
+        if (Journey.did(p, "marigold")) return true;
+        if (!(p instanceof ServerPlayer sp)) return false;
+        AdvancementHolder done = sp.level().getServer().getAdvancements().get(Identifier.fromNamespaceAndPath(Skyborne.MODID, "old_marigold"));
+        if (done == null || !sp.getAdvancements().getOrStartProgress(done).isDone()) return false;
+        Journey.once(p, "marigold"); // that was before anybody thought of writing it down
+        return true;
     }
 
     /** Somebody has just had a goat taken out of their claws. */
@@ -229,6 +247,7 @@ public final class GoatRun {
     private boolean tick() {
         this.age++;
         this.goats.removeIf(g -> g.isRemoved() || !g.isAlive());
+        if (this.glaring > 0 && this.marigold != null) this.stare(this.marigold);
         if (this.over > 0) return this.windDown();
         List<ServerPlayer> crowd = this.crowd();
         this.lonely = crowd.isEmpty() ? this.lonely + 1 : 0;
@@ -237,7 +256,7 @@ public final class GoatRun {
             return true;
         }
         if (this.age % 100 == 1) for (ServerPlayer p : crowd) PacketDistributor.sendToPlayer(p, new RunPayload(160));
-        if (this.age == 70) this.tell(Who.OREN, "oren.start");
+        if (this.age == 70) for (ServerPlayer p : crowd) this.tell(p, Who.OREN, caughtHer(p) ? "oren.start.again" : "oren.start");
 
         for (Goat g : List.copyOf(this.goats)) this.watch(g);
         if (this.marigold == null) {
@@ -246,6 +265,7 @@ public final class GoatRun {
             if (left <= 1 || this.age > 20 * 60 * 4) this.bringMarigold();
         } else {
             this.wriggle(this.marigold);
+            if (this.age % 10 == 0 && !this.penned.containsKey(this.marigold)) this.glare(this.marigold);
         }
         return true;
     }
@@ -323,10 +343,53 @@ public final class GoatRun {
         this.level.playSound(null, this.gold(), SoundEvents.GOAT_SCREAMING_PREPARE_RAM, SoundSource.NEUTRAL, 6.0F, 0.6F);
         this.tell(Who.MAREN, "marigold.0");
         Vec3 to = this.marigold.position().subtract(Vec3.atCenterOf(this.gold()));
-        this.tell(Who.ISLA, "marigold.1", dev.skyborne.entity.HavenFolkEntity.way(to.x, to.z));
+        Component way = dev.skyborne.entity.HavenFolkEntity.way(to.x, to.z);
+        List<ServerPlayer> crowd = this.crowd();
+        ServerPlayer champion = null;
+        for (ServerPlayer p : crowd) {
+            if (!caughtHer(p)) continue;
+            this.known.add(p.getUUID());
+            if (champion == null) champion = p;
+        }
+        for (ServerPlayer p : crowd) {
+            String by = Journey.noted(p, "marigold_by"); // one of the other three, if it was one of them
+            if (this.known.contains(p.getUUID())) this.tell(p, Who.ISLA, "marigold.1.you", way);
+            else if (champion != null) this.tell(p, Who.ISLA, "marigold.1.friend", way, champion.getDisplayName());
+            else if (by.equals(Who.ISLA.id)) this.tell(p, Who.ISLA, "marigold.1.isla", way);
+            else if (!by.isEmpty()) this.tell(p, Who.ISLA, "marigold.1.other", way, Component.translatable("folk.skyborne." + by));
+            else this.tell(p, Who.ISLA, "marigold.1", way);
+        }
     }
 
-    /** Holding on to her is the hard part. A roll makes her forget what she was doing. */
+    /** She doesn't forget a face. If yours is the one that got her in last time, she knows it. */
+    private void glare(Goat g) {
+        if (g.isPassenger() || this.known.isEmpty() || this.glaring > 0) return;
+        for (ServerPlayer p : this.level.players()) {
+            if (!this.known.contains(p.getUUID()) || p.distanceToSqr(g) > 24 * 24) continue;
+            if (!this.spotted.add(p.getUUID())) continue;
+            g.getNavigation().stop();
+            this.level.broadcastEntityEvent(g, EntityEvent.START_RAM); // head down
+            this.glaring = 50;
+            this.glaredAt = p.getUUID();
+            this.level.playSound(null, g.blockPosition(), SoundEvents.GOAT_SCREAMING_PREPARE_RAM, SoundSource.NEUTRAL, 3.0F, 0.75F);
+            p.sendOverlayMessage(Component.translatable("run.skyborne.remembers").withStyle(ChatFormatting.GOLD));
+            return;
+        }
+    }
+
+    /** Stock still, head down, and not taking her eyes off you. */
+    private void stare(Goat g) {
+        if (--this.glaring == 0 || g.isPassenger() || this.over > 0) {
+            this.glaring = 0;
+            this.level.broadcastEntityEvent(g, EntityEvent.END_RAM); // and head up again
+            return;
+        }
+        g.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.WALK_TARGET);
+        g.getNavigation().stop();
+        if (this.glaredAt != null && this.level.getPlayerByUUID(this.glaredAt) instanceof ServerPlayer p) g.getLookControl().setLookAt(p, 40F, 40F);
+    }
+
+    /** Holding on to her is the hard part, and harder if she knows you. A roll makes her forget what she was doing. */
     private void wriggle(Goat g) {
         if (!(g.getVehicle() instanceof DragonEntity d)) {
             this.heldFor = 0;
@@ -339,7 +402,7 @@ public final class GoatRun {
         }
         this.heldFor++;
         boolean rival = d.getPilot() instanceof Rival;
-        int longest = rival ? 110 : WRIGGLE;
+        int longest = rival ? 110 : d.getFirstPassenger() != null && this.known.contains(d.getFirstPassenger().getUUID()) ? WRIGGLE_KNOWN : WRIGGLE;
         if (this.heldFor % 24 == 0) {
             d.playSound(SoundEvents.GOAT_SCREAMING_AMBIENT, 1.6F, 0.7F);
             d.act("shake");
@@ -388,13 +451,20 @@ public final class GoatRun {
         this.level.playSound(null, b, ModSounds.HORN.get(), SoundSource.NEUTRAL, 4.0F, 1.5F);
         if (team != GoatBasketBlock.GOLD) {
             this.tell(Rival.WHO[team], Rival.WHO[team].id + (her ? ".won_her" : ".won"));
+            if (her) for (ServerPlayer p : this.crowd()) Journey.note(p, "marigold_by", Rival.WHO[team].id);
             return;
         }
-        this.tell(Who.MAREN, her ? "maren.won_her" : "maren.won");
+        for (ServerPlayer p : this.crowd()) {
+            boolean seen = !this.known.isEmpty() || !Journey.noted(p, "marigold_by").isEmpty();
+            this.tell(p, Who.MAREN, !her ? "maren.won" : seen ? "maren.won_her.again" : "maren.won_her");
+        }
         for (UUID id : this.crew) {
             if (!(this.level.getPlayerByUUID(id) instanceof ServerPlayer p)) continue;
             Achievements.grant(p, "goat_run");
-            if (her) Achievements.grant(p, "old_marigold");
+            if (her) {
+                Achievements.grant(p, "old_marigold");
+                Journey.once(p, "marigold");
+            }
             this.crown(p);
         }
     }
@@ -469,7 +539,11 @@ public final class GoatRun {
     }
 
     void tell(Who who, String line, Object... args) {
-        for (ServerPlayer p : this.crowd()) Seats.say(p, who, Component.translatable("run.skyborne." + line, args));
+        for (ServerPlayer p : this.crowd()) this.tell(p, who, line, args);
+    }
+
+    private void tell(ServerPlayer p, Who who, String line, Object... args) {
+        Seats.say(p, who, Component.translatable("run.skyborne." + line, args));
     }
 
     boolean isPenned(Goat g) {

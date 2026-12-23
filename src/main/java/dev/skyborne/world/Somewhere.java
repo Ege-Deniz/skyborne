@@ -63,7 +63,8 @@ public final class Somewhere {
         BlockPos haven = HavenSite.where(level);
         if (haven != null && !Journey.did(p, "haven_found")) return new Spot("haven", Vec3.atBottomCenterOf(HavenSite.green(level)), 50F, null); // on the grass, by the bell
         Vec3 flock = WildFlock.near(level, me, 260);
-        if (flock != null && !Journey.did(p, "led_flock_" + level.getGameTime() / 24000L)) return new Spot("flock", flock, 38F, "led_flock_" + level.getGameTime() / 24000L);
+        String today = "led_flock_" + Journey.day(level);
+        if (flock != null && !Journey.did(p, today)) return new Spot("flock", flock, 38F, today);
         Isles.Cluster isle = unseen(level, p, me);
         if (isle != null) return new Spot("isle", new Vec3(isle.main().x(), isle.main().y() + 6, isle.main().z()), (float) isle.main().radius() + 20F, mark(isle));
         // it's been everywhere it can smell from here, so it goes and looks at the sun
@@ -166,7 +167,9 @@ public final class Somewhere {
 
     private static void tell(ServerLevel level, ServerPlayer p, DragonEntity d, int seconds) {
         if (seconds % 5 != 0) return;
-        if (seconds >= 35 && !Journey.did(p, "let_go") && !Journey.did(p, "told_let_go")) {
+        // better to say it once there's a village to be taken to. If nobody can find one a place, the sky isles will do
+        boolean ready = seconds >= 180 || seconds >= 35 && (Journey.did(p, "haven_found") || !HavenSite.isLooking(level));
+        if (ready && !Journey.did(p, "let_go") && !Journey.did(p, "told_let_go")) {
             Vec3 to = pick(level, p, d).at().subtract(d.position());
             if (Journey.once(p, "told_let_go")) whisper(p, Component.translatable("tell.skyborne.let_go", d.getDisplayName(), HavenFolkEntity.way(to.x, to.z)));
         } else if (seconds >= 60 && d.feeling() >= 3 && !d.getStory().has("leap") && dev.skyborne.flight.FlightPhysics.gapBelow(level, d.position(), 60) > 55 && Journey.once(p, "told_leap")) {

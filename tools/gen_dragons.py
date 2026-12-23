@@ -6,7 +6,7 @@ Generates every dragon species: a GeckoLib model, skins, glow, saddle textures a
 
 The anatomy (jointed legs, folding wings) and the movement live in rig.py; this file is what makes each one itself:
 
-    Nightglide   sleek, curious night hunter: big bat wings, ear fins, twin tail fins, a glowing plasma line
+    Nightglide   sleek, curious night hunter: big bat wings, tall tufted ears, moon-coloured eyes, a row of stars down its back and a crescent moon on the end of its tail
     Cinderhorn   grumpy walking boulder: rock plates with lava cracks, huge horns, tusks, a club tail, stubby wings
     Tidewyrm     graceful sea serpent: long neck and tail, sail fins, glowing spots, a paddle tail
     Rimeback     calm old glider: the widest feathered wings, antlers, a fur ruff and an ice-crystal mane
@@ -16,11 +16,11 @@ The anatomy (jointed legs, folding wings) and the movement live in rig.py; this 
     Mirehood     a swamp ambusher: cobra hood, crocodile back with a garden on it, a throat that glows
     Lumenmoth    shy and soft: four painted moth wings, a fur collar, feather antennae, a lantern tail
 """
-import math, os, random, sys
+import json, math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dragonkit import (Model, kf, const, wave, limb, loft, mix, shade, write_json, write_png)
 from coats import COATS, cube_pos, mark
-from rig import Anim, Base, Wing, chain, eyes, feather_fan, jaw_teeth, leg, merge, mirrored, tack, tube
+from rig import Anim, Base, Wing, chain, ear, eyes, feather_fan, jaw_teeth, leg, merge, mirrored, same_px, tack, tube
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "assets", "skyborne")
 
@@ -45,48 +45,65 @@ def nightglide():
     m.cube("neck2", [-0.5, 15.2, -17], [1, 1.4, 2.4], "spine", pivot=[0, 15.2, -17], rot=[-12, 0, 0])
     m.bone("head", "neck2", [0, 13.2, -17.4], [22, 0, 0])
     loft(m, "head", [(-29, 12.3, 3.8, 2.2), (-26.5, 12.5, 5.2, 3.2), (-23.5, 13.1, 8.0, 4.8), (-19.5, 13.4, 8.2, 5.4), (-16.5, 13.3, 5, 4.6)], step=2.4)
-    m.pair("head", [2.1, 15.0, -23.4], [2.2, 1.0, 4.6], "plate", pivot=[3, 15.4, -21], rot=[-8, 0, -14])   # brow
+    m.pair("head", [1.5, 15.5, -23.0], [2.2, 1.0, 4.6], "plate", pivot=[2.6, 15.9, -21], rot=[-8, 0, -14])   # brow
     m.pair("head", [2.9, 11.2, -20.6], [1.4, 2.4, 3.4], "hide", yr=(10, 17))                               # cheek
-    eyes(m, "head", 4.0, 12.9, -23.2, 2.3, 3.0)
-    for (o, sz, r) in (([2.4, 15, -18.6], [0.7, 6.4, 5.2], [-38, 0, 24]), ([3.6, 13.8, -18], [0.7, 4.4, 4.4], [-24, 0, 58]),
-                       ([3.4, 11.4, -17.6], [0.7, 3, 3.2], [-20, 0, 96])):                                  # ear fins, three a side
-        m.pair("head", o, sz, "fin", pivot=[o[0] + 0.3, o[1], o[2]], rot=r, waves=1, taper="back")
-    m.pair("head", [0.9, 13.2, -29.3], [0.8, 0.7, 0.9], "dark")
+    eyes(m, "head", (3.35, 13.6, -24.9), (1.8, 2.8, 2.9), ("dii|iiid", "ip*|*pii", "ipp|ppio", "oio|oioo"), yaw=26)
+    ear(m, "head", [2.8, 15.2, -18.6], [([1.6, 14.8, -19.2], [2.4, 3.4, 1.3], "ear", [-16, 0, 20]), ([1.9, 18.1, -19.1], [1.7, 2.6, 1.0], "ear", [-16, 0, 20]),
+                                        ([2.4, 20.5, -18.9], [0.8, 2.6, 0.6], "tuft", [-16, 0, 20])])        # tall ears with a tuft of light, like an owl's
+    m.pair("head", [3.4, 11.4, -17.6], [0.7, 3.4, 3.6], "fin", pivot=[3.7, 11.4, -17.6], rot=[-20, 0, 82], waves=1, taper="back")
+    m.pair("head", [0.9, 13.2, -29.3], [0.8, 0.7, 0.9], "nostril")
     m.bone("jaw", "head", [0, 11.4, -20])
     loft(m, "jaw", [(-28.4, 10.7, 3.4, 1.2), (-24, 10.6, 5.6, 1.6), (-19.6, 11, 5.4, 2.2)], step=3, yr_=1)
     m.cube("jaw", [-1.6, 11.2, -27.4], [3.2, 0.5, 6], "tongue")
     jaw_teeth(m, "head", (1.3, 2.0), 11.4, (-28.2, -26), 0.8, up=False)
     names = ["tail1", "tail2", "tail3", "tail4", "tail_end"]
     tube(m, names, "body", [9, 16, 23, 30, 36, 41], [(5, 5), (3.9, 4), (3, 3.1), (2.3, 2.4), (1.7, 1.8), (1.1, 1.2)], 12.6, stripe=True)
-    m.pair("tail2", [1.4, 12.2, 17], [4.6, 1, 6], "fin_flat", inflate=-0.3)
-    m.pair("tail_end", [0.3, 12.2, 34.5], [9, 1, 9.5], "fin_flat", inflate=-0.3)
+    # a crescent moon, lying flat so that you see it from below and from the saddle: thick in the middle, thin at the horns
+    for k in range(-4, 5):
+        a, thick = math.radians(k * 25), 5.0 - 0.95 * abs(k)
+        x, z = (6.4 - 0.1 * thick) * math.sin(a), 46.4 - (6.4 - 0.1 * thick) * math.cos(a)
+        m.cube("tail_end", [x - 1.6, 12.0, z - thick / 2], [3.2, 1.2, thick], "moon", pivot=[x, 12.6, z], rot=[0, -k * 25, 0])
     for b, z in (("tail1", 11), ("tail1", 13.6), ("tail2", 18), ("tail3", 25)):
         m.cube(b, [-0.5, 14.4 - (z - 11) * 0.05, z], [1, 1.3, 2.2], "spine", pivot=[0, 14.4, z], rot=[-14, 0, 0])
     leg(m, "front", (4.1, 11.2, -6.4), (4.5, 6.8, -4.4), (4.4, 1.7, -6.2), 0, ((3.2, 4.2), (2.3, 2.8), (1.8, 2)), (2.8, 2.8))
     leg(m, "back", (3.7, 11.6, 6), (4.6, 7.2, 2.6), (4.4, 4.0, 8.2), 0, ((3.4, 6), (2.6, 3.2), (1.7, 1.9)), (2.7, 2.8))
     w = Wing(m, (3.7, 15.3, -6.5), (9, 14), (12, -16), [(27, 3), (26, 27), (22, 51), (16, 76)], (3.4, 8.5), dip=0.2)
     tack(m, 16.2, 4.5, -1.2, 7, 7.6, neck=("neck", 13.2, -13, 5.2, 5.8), muzzle=("head", 12, -27.6, 5.4, 4.2))
-    P = dict(idle_len=3.2, breath=0.02, neck_amp=2, look=14, tilt=10, yawn=14, tail_amp=5, blink=3.8, gape=40,
+    P = dict(manner=dict(tempo=0.95, weight=0.8, crouch=0.35, bite=13, sway=5, tilt=20, digs=6, wag=5, lean=9, peer=7), ear=(-46, 0, 18),
+             idle_len=3.2, breath=0.02, neck_amp=2, tail_amp=5, blink=3.8, gape=40,
              tail_rest=[[0, 0, 0], [0, 0, 0], [-4, 0, 0], [-7, 0, 0], [-8, 0, 0]], sit_drop=7.2,
-             stride=26, bob=0.5, flap_len=0.72, flap_up=56, flap_down=-38, glide_dihedral=6, neck_fly=[[10, 0, 0], [8, 0, 0]],
+             bob=0.5, flap_len=0.72, flap_up=56, flap_down=-38, glide_dihedral=6, neck_fly=[[10, 0, 0], [8, 0, 0]],
              tail_curl=[[0, 14, 0], [0, 20, 0], [0, 26, 0], [0, 28, 0], [0, 20, 0]],
-             idle_extra=lambda a, L: {
-                 # the tail tip flicks: a curious cat
-                 "tail_end": {"rotation": kf((0, [-8, 0, 0]), (L * 0.6, [-8, 0, 0]), (L * 0.65, [-8, 25, 0]), (L * 0.72, [-8, -20, 0]), (L * 0.8, [-8, 0, 0]), (L, [-8, 0, 0]))}})
+             # a curious cat: it has to look at everything, and the tip of its tail gives it away
+             glances=((0.06, 2, 15, 9), (0.25, -4, 13, 0), (0.42, 0, -5, 0), (0.57, 3, -17, -13), (0.88, 0, 0, 0)), quick=0.28, flicks=((0.27, 26), (0.68, -22)))
 
     class Paint(Base):
         p = dict(hide=(38, 45, 78), dark=(17, 21, 42), under=(50, 60, 102), belly=(70, 80, 124), plate=(24, 29, 54),
                  horn=(70, 80, 120), horn_tip=(180, 196, 255), spine=(40, 60, 120), spine_tip=(150, 180, 255),
                  spine_glow=(120, 170, 255), membrane=(36, 42, 82), membrane_edge=(78, 90, 166), wingbone=(19, 23, 46),
-                 eye=(140, 225, 80), fin=(30, 38, 70), fin_edge=(90, 120, 200), fin_glow=(110, 160, 255), claw=(170, 176, 200),
+                 eye=(250, 226, 146), fin=(30, 38, 70), fin_edge=(90, 120, 200), fin_glow=(110, 160, 255), claw=(170, 176, 200),
                  glow=(120, 170, 255), mouth=(70, 30, 60))
 
         def pattern(self, c, f, fx, fy, i, j, w, h, col):
             if f == "up" and c.data.get("stripe") and c.data.get("core") and i == w // 2:
-                return shade(self.p["glow"], 0.8), self.p["glow"]            # the plasma line
+                if j % 4 == 0: return mix(self.p["glow"], (255, 255, 255), 0.5), self.p["glow"]   # stars, all the way down its back
+                return shade(self.p["dark"], 1.1 * self.noise(0.05)), None
             if f != "down" and self.rng.random() < 0.02:
                 return mix(col, self.p["glow"], 0.45), None                   # star speckles
             return col, None
+
+        def style_ear(self, c, f, fx, fy, i, j, w, h):
+            if f == "north" and 0 < i < w - 1:
+                return shade(mix(self.p["under"], self.p["mouth"], 0.45), self.noise(0.05))
+            return shade(self.p["dark"], 1.25 * self.noise(0.06))
+
+        def style_tuft(self, c, f, fx, fy, i, j, w, h):
+            return shade(self.p["glow"], 0.85), shade(self.p["glow"], 0.4 + 0.6 * (1 - fy))
+
+        def style_moon(self, c, f, fx, fy, i, j, w, h):
+            pale = mix(self.p["glow"], (255, 252, 240), 0.72)
+            if self.rng.random() < 0.12: pale = shade(pale, 0.86)                 # seas
+            return shade(pale, self.noise(0.03)), shade(pale, 0.85)
 
         def web_pattern(self, c, f, x, z, t, ed, i, j, col):
             return mix(col, self.p["glow"], 0.35) if self.rng.random() < 0.012 else col
@@ -109,12 +126,12 @@ def cinderhorn():
     m.cube("neck", [-3.8, 16.2, -16], [7.6, 2.2, 5.4], "rock", pivot=[0, 16.2, -13], rot=[6, 0, 0])
     m.bone("head", "neck", [0, 12.4, -15.4], [4, 0, 0])
     loft(m, "head", [(-27, 10.2, 6.4, 4.2), (-23.5, 10.9, 8.2, 6), (-20.5, 11.9, 11, 8), (-14.5, 12.4, 10, 8)], step=3)     # a skull like an anvil
-    m.cube("head", [-5.8, 15, -22], [11.6, 2.4, 5], "rock", pivot=[0, 15, -20], rot=[-6, 0, 0])
+    m.cube("head", [-5.8, 15, -22], [11.6, 2.4, 5], "rock", pivot=[0, 15, -20], rot=[-6, 0, 0], cold=True)   # nothing up here to outshine its eyes
     m.cube("head", [-3.4, 16.4, -17.6], [6.8, 1.8, 4], "rock")
     m.cube("head", [-1.3, 12.4, -26.6], [2.6, 2, 2.6], "horn", t=(0, 0.4))
     m.cube("head", [-0.8, 14, -27.2], [1.6, 2.6, 1.6], "horn", pivot=[0, 14, -26.4], rot=[-14, 0, 0], t=(0.4, 1))
-    m.pair("head", [1.6, 10.4, -27.4], [1.1, 1, 0.8], "glowline")                                         # smouldering nostrils
-    eyes(m, "head", 5.3, 12.4, -21.4, 1.5, 2.2, tilt=10)
+    m.pair("head", [1.6, 10.4, -27.4], [1.1, 1, 0.8], "ember")                                            # smouldering nostrils
+    eyes(m, "head", (4.5, 12.4, -24.3), (2.0, 2.0, 2.6), ("de*|*dde", "oip|pioi", "oip|pioi"), yaw=24, brow=(16, 1.3, 0.35))
     for o, sz, r, t in (([4.8, 13, -19.4], [4.2, 3.4, 3.6], [0, 0, 8], (0, 0.25)), ([8.4, 13.6, -19.6], [3.2, 4.2, 3.2], [0, 0, -16], (0.2, 0.5)),
                         ([9.8, 17, -20.4], [2.4, 4, 2.6], [-26, 0, 4], (0.45, 0.8)), ([9.6, 20.2, -23], [1.6, 3.4, 1.8], [-52, 0, 14], (0.75, 1))):
         m.pair("head", o, sz, "horn", pivot=[o[0], o[1], o[2] + sz[2] / 2], rot=r, t=t)                     # great bull horns: out, up, forward
@@ -137,13 +154,14 @@ def cinderhorn():
     w = Wing(m, (6.4, 17.4, -6), (7, 10), (8, -16), [(18, 4), (17, 34), (13, 68)], (5.6, 7.5), bone=2.8, dip=0.13, squash=0.5)   # stubby: it flies on spite
     tack(m, 21.4, 6.4, -1, 7, 5.8, seat=(6, 6), neck=("neck", 12.4, -15, 9, 9), muzzle=("head", 9.6, -25.4, 8.6, 6.4),
          garland=[("neck", 12.6, -14.6, 11.8, 11.6, 0)])
-    P = dict(idle_len=5.0, breath=0.04, neck_amp=1.5, look=6, yawn=22, tail_amp=2.5, tail_growth=1.1, blink=6.2, gape=34,
-             stride=15, lift=22, bob=0.8, waddle=4, walk_len=1.35, run_len=0.8, gallop=3, flap_len=0.44, flap_up=64, flap_down=-42, glide_dihedral=4,
+    P = dict(manner=dict(tempo=1.35, weight=1.25, nod=16, bow_nod=6, bite=11, snap=0.55, grind=5, sway=2, toss=7, gulp=0.1, digs=4, rock=4, tail_up=4, wag=1.5, sneeze=1.1, tilt=8, peer=6, doubt=0.22),
+             idle_len=5.0, breath=0.04, neck_amp=1.5, tail_amp=2.5, tail_growth=1.1, blink=6.2, gape=34,
+             bob=0.8, waddle=4, gallop=3, flap_len=0.44, flap_up=64, flap_down=-42, glide_dihedral=4,
              sit_drop=5.6, lie_front=(-70, -8, 76), lie_back=(-64, 74, -12), reach=14, whip=0.8,
-             idle_extra=lambda a, L: {
-                 # a grumpy snort-and-headshake halfway through every idle loop
-                 "head": {"rotation": kf((0, [0, 0, 0]), (L * 0.45, [0, 0, 0]), (L * 0.5, [-4, 0, 9]), (L * 0.55, [-4, 0, -9]),
-                                         (L * 0.6, [-2, 0, 6]), (L * 0.67, [0, 0, 0]), (L, [0, 0, 0]))}})
+             # as little as possible, and now and then a snort and a shake of the head
+             glances=((0.12, 3, 7, 0), (0.62, 1, -8, 0), (0.9, 0, 0, 0)), quick=0.9,
+             habit=lambda L: dict(tilt=[(0, 0), (7.0, 0), (7.2, 8), (7.45, -9), (7.7, 7), (7.95, -3), (8.2, 0), (L, 0)], nod=[(0, 0), (6.4, 0), (6.9, -6), (7.3, 3), (8.2, 0), (L, 0)],
+                                  jaw=[(0, 0), (6.9, 0), (7.1, 7), (7.5, 0), (L, 0)], brow=[(0, 0), (6.8, 0), (7.1, -0.4), (9, -0.4), (10, 0), (L, 0)]))
 
     class Paint(Base):
         p = dict(hide=(82, 66, 58), dark=(44, 35, 31), under=(104, 76, 62), belly=(150, 86, 52), plate=(66, 59, 56),
@@ -165,10 +183,13 @@ def cinderhorn():
                 self.cracks[key] = pts
             return self.cracks[key]
 
+        def style_ember(self, c, f, fx, fy, i, j, w, h):
+            return shade(self.p["glow"], 0.55), shade(self.p["glow"], 0.55)
+
         def style_rock(self, c, f, fx, fy, i, j, w, h):
             base = shade(self.p["plate"], (1.28 if f == "up" else 1.0) * self.noise(0.12))
             base = mark(base, self.p.get("marks"), c, f, fx, fy, lambda a, b, t: mix(a, shade(b, 0.92 * self.noise(0.1)), t * 0.85))
-            if f != "down" and (i, j) in self.crack_set(c, f, w, h):
+            if f != "down" and not c.data.get("cold") and (i, j) in self.crack_set(c, f, w, h):
                 return shade(self.p["lava"], 0.9), self.p["lava"]
             return base
 
@@ -200,11 +221,11 @@ def tidewyrm():
     m.bone("head", "neck3", [0, 12.2, -25.4], [32, 0, 0])
     loft(m, "head", [(-39.5, 11.3, 2.2, 1.6), (-35, 11.5, 2.9, 2.3), (-31.5, 12.2, 5, 4), (-27, 12.5, 5.4, 4.8), (-24.6, 12.4, 4, 4)], step=2.6)
     m.cube("head", [-0.35, 14.4, -32], [0.7, 6, 9], "fin", waves=3, pivot=[0, 14.4, -32], rot=[-10, 0, 0])
-    for o, sz, r in (([2.4, 13, -28], [0.6, 5.6, 5.6], [-30, 0, 30]), ([2.5, 11.8, -27.6], [0.6, 5, 5], [-24, 0, 72]), ([2.2, 10.8, -27], [0.6, 3.8, 4], [-20, 0, 112])):
-        m.pair("head", o, sz, "fin", pivot=[o[0] + 0.3, o[1], o[2]], rot=r, waves=1, taper="back")             # gill frills
+    ear(m, "head", [2.5, 12.4, -27.6], [([2.4, 13, -28], [0.6, 5.6, 5.6], "fin", [-30, 0, 30]), ([2.5, 11.8, -27.6], [0.6, 5, 5], "fin", [-24, 0, 72]),
+                                        ([2.2, 10.8, -27], [0.6, 3.8, 4], "fin", [-20, 0, 112])])              # gill frills
     m.pair("head", [1.2, 14.4, -29.4], [0.9, 0.9, 5], "horn", pivot=[1.6, 14.6, -29.4], rot=[26, 14, 0], along="z")
-    eyes(m, "head", 2.6, 12.4, -31, 1.7, 2.3)
-    m.pair("head", [0.4, 12, -39.8], [0.6, 0.6, 0.8], "dark")
+    eyes(m, "head", (2.1, 12.2, -32.4), (1.4, 1.9, 2.7), ("i*|*iid", "ip|pioi", "op|pooi"), yaw=30)
+    m.pair("head", [0.4, 12, -39.8], [0.6, 0.6, 0.8], "nostril")
     m.bone("jaw", "head", [0, 10.8, -29])
     loft(m, "jaw", [(-39, 10.1, 1.9, 0.9), (-33, 10.1, 3, 1.3), (-28.4, 10.5, 3.8, 1.8)], step=3.4)
     jaw_teeth(m, "head", (0.7, 0.9, 1.1), 10.6, (-39, -36.8, -34.6), 0.8, up=False)
@@ -221,11 +242,13 @@ def tidewyrm():
         m.cube(b, [s * 4.6 - 2.5, 0.1, z - 0.6], [5, 0.7, 3.6], "webfoot")
     w = Wing(m, (3.6, 14.4, -5), (6, 6), (8, -8), [(26, 4), (25.5, 20), (24, 36), (21, 52), (17, 70)], (3.2, 7), bone=1.5, dip=0.07, claw=False, squash=0.34)
     tack(m, 15.8, 3.7, -1.2, 6.4, 8, seat=(4.4, 5.4), neck=("neck", 12.2, -13.4, 5.2, 5.4), muzzle=("head", 11, -35.6, 3.6, 3.4))
-    P = dict(idle_len=5.0, breath=0.02, neck_amp=4, neck_axis=1, neck_lag=0.18, look=10, tilt=6, yawn=12, blink=5.4, gape=30,
-             tail_amp=5, tail_growth=1.12, tail_lag=0.16, stride=18, lift=28, bob=0.3, waddle=0, walk_len=1.2, neck_fly=[[24, 0, 0], [12, 0, 0], [-8, 0, 0]],
+    P = dict(manner=dict(tempo=1.15, weight=0.7, chews=2, bite=9, lift=0.2, toss=30, gulp=0.2, sway=4, digs=4, wag=5, tilt=12, peer=4, lean=6), ear=(0, -30, 0),
+             idle_len=5.0, breath=0.02, neck_amp=4, neck_axis=1, neck_lag=0.18, blink=5.4, gape=30,
+             tail_amp=5, tail_growth=1.12, tail_lag=0.16, bob=0.3, waddle=0, neck_fly=[[24, 0, 0], [12, 0, 0], [-8, 0, 0]],
              flap_len=1.0, flap_up=52, flap_down=-38, glide_dihedral=8, sit_drop=7.6, tail_curl=[[0, 25, 0]] * 6, whip=1.5,
              sleep_neck=[[30, 40, 0], [16, 40, 0], [-12, 36, 0]], sleep_head=[-22, 10, 4], sleep_tail=[[0, 34, 0]] * 6,
-             walk_extra=lambda a, L: {"body": {"rotation": wave(L, 5, 1)}})   # slithers as it walks
+             walk_yaw=5,                                                                 # slithers as it walks
+             glances=((0.1, -3, 13, 6), (0.45, 0, -12, -5), (0.72, 3, 3, 0), (0.92, 0, 0, 0)), quick=0.7)
 
     class Paint(Base):
         p = dict(hide=(28, 104, 124), dark=(13, 58, 80), under=(44, 138, 146), belly=(200, 230, 216),
@@ -274,13 +297,13 @@ def rimeback():
     m.bone("head", "neck3", [0, 17, -25], [48, 0, 0])
     loft(m, "head", [(-37.4, 15.8, 2.8, 2.2), (-33.4, 16, 3.6, 3), (-30, 16.8, 5.6, 4.6), (-26, 17.2, 5.6, 5), (-24, 17.1, 4, 4)], step=2.6)
     m.pair("head", [1.3, 18.6, -30.4], [1.9, 0.9, 4], "plate", pivot=[2, 18.6, -29], rot=[-6, 0, -10])
-    eyes(m, "head", 2.8, 17, -30, 1.6, 2.2)
-    m.pair("head", [2.4, 18, -25.6], [0.8, 1.6, 4], "fur", pivot=[2.6, 18.6, -25.6], rot=[14, 34, 0])          # soft ears
+    eyes(m, "head", (2.35, 16.7, -30.9), (1.5, 2.0, 2.5), ("d*|*dd", "ip|pii", "op|poi"), yaw=30, brow=(-14, 0.8, 0.3))
+    ear(m, "head", [2.6, 18.6, -25.6], [([2.4, 18, -25.6], [0.8, 1.6, 4], "fur", [14, 34, 0])])                 # soft ears
     for o, sz, r, t in (([1.6, 19, -27.2], [1.2, 5.4, 1.2], [-34, 0, 20], (0, 0.35)), ([3.4, 23, -24.6], [1.1, 5.6, 1.1], [-14, 0, 26], (0.35, 0.65)),
                         ([5.8, 27.8, -23.4], [0.9, 5, 0.9], [18, 0, 8], (0.65, 1)), ([3.2, 22.6, -25.4], [0.8, 4, 0.8], [46, 0, 10], (0.5, 1)),
                         ([5.4, 27, -23.8], [0.8, 3.6, 0.8], [58, 0, 30], (0.6, 1)), ([5.2, 26.4, -23.6], [0.7, 3.2, 0.7], [-60, 0, 30], (0.6, 1))):
         m.pair("head", o, sz, "horn", pivot=[o[0] + sz[0] / 2, o[1], o[2] + 0.5], rot=r, t=t)                  # branching antlers
-    m.pair("head", [0.8, 16.4, -37.7], [0.6, 0.6, 0.7], "dark")
+    m.pair("head", [0.8, 16.4, -37.7], [0.6, 0.6, 0.7], "nostril")
     m.bone("jaw", "head", [0, 15.4, -28])
     loft(m, "jaw", [(-36.8, 14.5, 2.4, 1), (-32, 14.6, 3.2, 1.4), (-27.4, 15, 4, 1.8)], step=3.2)
     m.cube("jaw", [-1.2, 10.8, -33.4], [2.4, 3.8, 2.4], "fur")                                             # an old one's beard
@@ -304,13 +327,14 @@ def rimeback():
                                    ("fore", 6, (18, 16), (74, 86), 4.4, 0), ("arm", 4, (15, 13), (88, 96), 4.6, 0),
                                    ("f1", 3, (13, 13), (8, 30), 4, 1), ("fore", 5, (9, 8), (72, 84), 4.4, 1), ("arm", 4, (8, 7), (84, 92), 4.4, 1)]))
     tack(m, 20, 4.6, -1, 7, 11, neck=("neck2", 17, -20, 5, 5.4), muzzle=("head", 15.6, -34.4, 4.2, 4))
-    P = dict(idle_len=6.5, breath=0.015, neck_amp=1.5, look=6, tilt=4, yawn=6, tail_amp=2.5, tail_growth=1.2, blink=7.0, gape=28,
-             stride=22, bob=0.4, waddle=1, walk_len=1.4, flap_len=1.2, flap_up=52, flap_down=-40, whip=1.3,
+    P = dict(manner=dict(tempo=1.4, weight=0.75, bite=7, snap=0.5, toss=12, sway=2, digs=4, rock=1.5, tail_up=4, wag=1.5, sneeze=0.85, tilt=9, bow_nod=12), ear=(6, -30, 0),
+             idle_len=6.5, breath=0.015, neck_amp=1.5, tail_amp=2.5, tail_growth=1.2, blink=7.0, gape=28,
+             bob=0.4, waddle=1, flap_len=1.2, flap_up=52, flap_down=-40, whip=1.3,
              glide_dihedral=8, glide_tip=11, glide_bend=-3, sit_drop=10.4, hover_len=0.75, neck_fly=[[34, 0, 0], [10, 0, 0], [-6, 0, 0]],
              sleep_neck=[[40, 36, 0], [16, 38, 0], [-12, 36, 0]], sleep_head=[-34, 8, 4], neck_sit=[[6, 0, 0], [4, 0, 0], [0, 0, 0]],
-             idle_extra=lambda a, L: {
-                 # lifts its head and surveys the horizon, slowly
-                 "neck2": {"rotation": kf((0, [0, 0, 0]), (L * 0.3, [-6, 0, 0]), (L * 0.7, [-6, 0, 0]), (L, [0, 0, 0]))}})
+             # lifts its head and surveys the horizon, slowly
+             breaths=2, glances=((0.08, -2, -13, 0), (0.4, -2, 12, 3), (0.78, 0, 0, 0)), quick=1.8,
+             habit=lambda L: dict(neck=[(0, 0), (0.06 * L, 0), (0.2 * L, -9), (0.7 * L, -9), (0.88 * L, 0), (L, 0)]))
 
     class Paint(Base):
         p = dict(hide=(204, 220, 234), dark=(136, 164, 194), under=(182, 204, 226), belly=(240, 245, 251),
@@ -348,27 +372,29 @@ def twinstorm():
     loft(m, "neck", [(-19.4, 13.4, 3.8, 4.2), (-14, 13.4, 4.4, 4.8), (-7.6, 13.4, 5.2, 5.6)], cx=2.4)
     for z in (-18, -15, -12):
         m.cube("neck", [1.9, 15.4, z], [1, 2.4, 1.5], "spine", pivot=[2.4, 15.4, z + 1], rot=[26, 0, 0])
-    m.bone("head", "neck", [2.4, 13.4, -18.8], [28, 6, 0])
-    loft(m, "head", [(-30, 12.2, 2.8, 2.2), (-26.4, 12.5, 3.8, 3.2), (-23.4, 13.4, 5.6, 5), (-18.6, 13.6, 5.2, 5)], step=2.6, cx=2.4)
+    m.bone("head", "neck", [2.4, 13.4, -18.8], [27.9, 21, 9.9])                                                 # the necks part ways, but both of them look at you
+    loft(m, "head", [(-30, 12.2, 2.8, 2.2), (-26.4, 12.5, 3.8, 3.2), (-23.4, 13.4, 5.6, 5), (-18.6, 13.6, 5.2, 5)], step=2.6, cx=2.4, quiet=True)
     m.cube("head", [1.9, 15.6, -24], [1, 3.6, 1.6], "spine", pivot=[2.4, 15.6, -23], rot=[-22, 0, 0])
     m.cube("head", [1.9, 15.6, -21.8], [1, 4.4, 1.6], "spine", pivot=[2.4, 15.6, -21], rot=[14, 0, 0])
     m.cube("head", [1.9, 15.4, -19.6], [1, 3, 1.6], "spine", pivot=[2.4, 15.4, -19], rot=[38, 0, 0])
     for x, s in ((4.4, 1), (0.4, -1)):
         m.cube("head", [x - 0.6, 14.6, -21], [1.2, 1.2, 4], "horn", pivot=[x, 15, -21], rot=[22, 18 * s, 0], along="z", t=(0, 0.5))
         m.cube("head", [x - 0.4 + 1.2 * s, 16.2, -17.6], [0.9, 0.9, 4], "horn", pivot=[x + 1.2 * s, 16.6, -17.6], rot=[46, 6 * s, 0], along="z", t=(0.5, 1))
-        m.cube("head", [x + (0.55 if s > 0 else -1.35), 13.4, -23], [0.8, 1.6, 2.3], "eye")
-    m.bone("lids", "head", [2.4, 15.3, -23])
-    for x in (4.95 - 0.1, -0.95 - 0.1):
-        m.cube("lids", [x, 13.2, -23.2], [1.0, 2.1, 2.7], "lid")
+    eyes(m, "head", (2.4, 13.5, -24.3), (1.6, 2.2, 2.5), ("i*|*id", "ip|pio", "op|pio"), yaw=28, brow=(16, 0.9, 0.25), cx=2.4)
     m.bone("jaw", "head", [2.4, 11.6, -21])
     loft(m, "jaw", [(-29.4, 10.7, 2.4, 1), (-25, 10.8, 3.4, 1.4), (-20.6, 11.2, 4, 1.8)], step=3, cx=2.4)
     for x in (1.2, 3):
         m.cube("head", [x, 10.4, -29.6], [0.6, 1.1, 0.6], "tooth")
         m.cube("jaw", [x + 0.1, 11.2, -27.6], [0.6, 1.1, 0.6], "tooth")
-    for a, b, par in (("neck", "neck2", "body"), ("head", "head2", "neck2"), ("lids", "lids2", "head2"), ("jaw", "jaw2", "head2")):
+    for a, b, par in (("neck", "neck2", "body"), ("head", "head2", "neck2"), ("lids", "lids2", "head2"), ("brows", "brows2", "head2"), ("jaw", "jaw2", "head2")):
         m.mirror_bone(a, b, par)
-    for c in m.by_name["head2"].cubes:
+        same_px(m, a, b)
+    for c in m.by_name["head2"].cubes + m.by_name["brows2"].cubes:
         c.data["alt"] = True
+        if c.style == "gaze":
+            c.data["art"] = ("ii|iid", "o*|poi", "oo|ooi")                                                  # the other one is easily surprised
+        elif c.style == "brow":
+            c.rot = [c.rot[0], c.rot[1], -c.rot[2] * 0.7]
     names = ["tail1", "tail2", "tail3", "tail4", "tail_end"]
     tube(m, names, "body", [7.4, 13.4, 19.4, 25.4, 30.4, 33], [(5.8, 5.8), (4.6, 4.7), (3.5, 3.7), (2.6, 2.8), (2, 2.1), (1.6, 1.6)], 12.2)
     for b, z in (("tail1", 8.6), ("tail1", 11.4), ("tail2", 15), ("tail3", 21)):
@@ -384,19 +410,15 @@ def twinstorm():
     for b, x in (("head", 2.4), ("head2", -2.4)):
         m.cube(b, [x - 2.3, 9.6, -27.4], [4.6, 5, 1.1], "rope")
 
-    def bicker(a, L):
-        # the heads never agree: one looks around while the other dozes, then they snap at each other
-        return {
-            "head": {"rotation": kf((0, [0, 10, 0]), (L * 0.2, [-6, 25, 8]), (L * 0.45, [0, 5, 0]), (L * 0.55, [4, -25, 0]), (L * 0.62, [4, -12, 0]), (L, [0, 10, 0]))},
-            "head2": {"rotation": kf((0, [6, 0, 0]), (L * 0.3, [10, -6, -10]), (L * 0.5, [6, 0, 0]), (L * 0.55, [2, 28, 0]), (L * 0.65, [4, 14, 0]), (L * 0.8, [-8, -18, 6]), (L, [6, 0, 0]))},
-            "jaw": {"rotation": kf((0, [0, 0, 0]), (L * 0.52, [0, 0, 0]), (L * 0.56, [30, 0, 0]), (L * 0.6, [0, 0, 0]), (L, [0, 0, 0]))},
-            "jaw2": {"rotation": kf((0, [0, 0, 0]), (L * 0.54, [0, 0, 0]), (L * 0.58, [28, 0, 0]), (L * 0.63, [0, 0, 0]), (L * 0.85, [0, 0, 0]), (L * 0.9, [12, 0, 0]), (L, [0, 0, 0]))},
-            "body": {"rotation": kf((0, [0, 0, 0]), (L * 0.55, [0, 0, 0]), (L * 0.58, [0, 0, 3]), (L * 0.62, [0, 0, -2]), (L * 0.7, [0, 0, 0]), (L, [0, 0, 0]))}}
-
-    P = dict(idle_len=3.2, breath=0.025, neck_amp=4, neck_lag=0.37, look=0, yawn=0, tail_amp=6, tail_growth=1.25, two_heads=True, blink=3.4, gape=40,
-             stride=26, bob=0.6, waddle=3, walk_len=0.9, flap_len=0.6, flap_up=60, flap_down=-42, glide_dihedral=6, sit_drop=7.4,
+    P = dict(manner=dict(tempo=0.9, bite=17, snap=0.3, toss=10, sway=6, digs=6, wag=5, tilt=14, lean=4),
+             idle_len=3.2, breath=0.025, neck_amp=4, neck_lag=0.37, tail_amp=6, tail_growth=1.25, two_heads=True, blink=3.4, gape=40,
+             bob=0.6, waddle=3, flap_len=0.6, flap_up=60, flap_down=-42, glide_dihedral=6, sit_drop=7.4,
              neck_fly=[[14, 8, 0], [14, -8, 0]], sleep_neck=[[34, 16, 0], [38, 26, 0]], sleep_head=[-10, 6, 0], tail_curl=[[0, 22, 0]] * 5,
-             idle_extra=bicker,
+             # the heads never agree: one looks around while the other dozes, then they snap at each other, and both pretend it never happened
+             glances=((0.05, -5, 16, 8), (0.3, 0, 3, 0), (0.52, 4, -23, 0), (0.6, 3, -9, 0), (0.74, 0, 6, 0), (0.92, 0, 0, 0)),
+             glances2=((0.04, 8, -6, -9), (0.51, 1, 24, 0), (0.6, 4, 12, 0), (0.78, -8, -18, 6), (0.94, 0, 0, 0)), quick=0.22,
+             habit=lambda L: dict(jaw=[(0, 0), (0.525 * L, 0), (0.545 * L, 28), (0.565 * L, 0), (L, 0)], roll=[(0, 0), (0.54 * L, 0), (0.56 * L, 2.5), (0.585 * L, -1.5), (0.62 * L, 0), (L, 0)],
+                                  second=dict(jaw=[(0, 0), (0.54 * L, 0), (0.56 * L, 26), (0.585 * L, 0), (L, 0)])),
              fly_extra=lambda a, L: {"head2": {"rotation": wave(L, 6, 1)}, "head": {"rotation": wave(L, -5, 1, phase=0.3)}})
 
     class Paint(Base):
@@ -406,17 +428,17 @@ def twinstorm():
                  horn=(60, 56, 80), horn_tip=(230, 220, 120), crystal=(255, 240, 120), crystal_glow=(255, 235, 90),
                  eye=(255, 230, 80), eye2=(120, 230, 255), glow=(255, 235, 90), claw=(200, 190, 120), mouth=(90, 40, 70))
 
-        def style_eye(self, c, f, fx, fy, i, j, w, h):
+        def style_gaze(self, c, f, fx, fy, i, j, w, h):
             saved = self.p
             if c.data.get("alt"):
                 self.p = dict(self.p, eye=self.p["eye2"])
-            out = super().style_eye(c, f, fx, fy, i, j, w, h)
+            out = super().style_gaze(c, f, fx, fy, i, j, w, h)
             self.p = saved
             return out
 
         def pattern(self, c, f, fx, fy, i, j, w, h, col):
-            # one jagged seam of lightning runs the length of each flank, across every slice
-            if f in ("east", "west") and c.data.get("yr") and not c.data.get("limb"):
+            # one jagged seam of lightning runs the length of each flank, across every slice, and stops short of the eyes
+            if f in ("east", "west") and c.data.get("yr") and not c.data.get("limb") and not c.data.get("quiet"):
                 x, y, z = cube_pos(c, f, fx, fy)
                 t = self.level(c, f, fx, fy)
                 zig = 0.46 + 0.2 * (abs(((z * 0.16) % 1.0) * 2 - 1) * 2 - 1)
@@ -450,8 +472,8 @@ def thornquill():
     m.bone("head", "neck", [0, 11.2, -9.2])
     loft(m, "head", [(-21.6, 10, 3.6, 3), (-19.4, 10.4, 5.6, 4.6), (-17.6, 11.8, 9.6, 8), (-12, 12.2, 10.2, 9.2), (-8.8, 11.8, 6.6, 7)], step=2.6, cut=0.28)
     m.cube("head", [-1.1, 11.4, -22.1], [2.2, 1.2, 1], "dark")                                              # button nose
-    eyes(m, "head", 5.0, 11.6, -17, 3.2, 3.6)
-    m.pair("head", [2.6, 15.8, -13.4], [2.4, 3.4, 1.4], "ear", pivot=[3.6, 15.8, -12.8], rot=[-14, 0, -24])
+    eyes(m, "head", (4.35, 11.4, -18.5), (2.6, 3.3, 3.4), ("diii|iiidd", "ipp*|*ppid", "ippp|pppid", "opip|ppioo", "ooio|oiooo"), yaw=30)
+    ear(m, "head", [3.6, 15.8, -12.8], [([2.6, 15.8, -13.4], [2.4, 3.4, 1.4], "ear", [-14, 0, 24])])
     for x, L, r in ((-0.45, 6, 36), (1.4, 5.4, 34), (-2.3, 5.4, 34)):
         m.cube("head", [x, 16.2, -14.6], [0.9, 0.9, L], "quill", pivot=[x + 0.45, 16.6, -14.6], rot=[r, 0, x * 8])
         m.cube("head", [x, 16, -11.6], [0.9, 0.9, L], "quill", pivot=[x + 0.45, 16.4, -11.6], rot=[r - 6, 0, x * 9])
@@ -471,31 +493,22 @@ def thornquill():
     leg(m, "back", (4, 8.2, 3.6), (4.8, 5, 1.8), (4.6, 1.8, 3.8), 0, ((3.6, 5), (2.8, 3.2), (2.4, 2.4)), (3.2, 3), toe=(1.1, 1.2), claw=1)
     w = Wing(m, (4.6, 13.6, -3.4), (4, 8), (5, -14), [(12, 2), (12, 34), (9, 70)], (4.2, 4.6), bone=1.3, dip=0.12, claw=False, squash=0.5)
     tack(m, 15.2, 5.6, -0.4, 6, 4.8, seat=(4.6, 5), neck=("neck", 11, -9, 6.4, 6.8), muzzle=("head", 9.6, -20.4, 5.6, 5))
-    P = dict(idle_len=1.8, breath=0.05, neck_amp=4, look=18, tilt=20, yawn=20, tail_amp=12, tail_growth=1.3, blink=2.9, gape=36,
-             stride=30, bob=1.3, waddle=4, walk_len=0.55, run_len=0.38, flap_len=0.28, flap_up=66, flap_down=-46, glide_dihedral=10,
+    P = dict(manner=dict(tempo=0.62, weight=0.8, crouch=0.4, nod=24, chews=4, bite=24, snap=0.3, toss=9, sway=7, gulp=0.12, digs=10, rock=4, tail_up=12, wag=10, sneeze=1.25, tilt=24, peer=3), ear=(-50, 0, 24),
+             idle_len=1.8, breath=0.05, neck_amp=4, tail_amp=12, tail_growth=1.3, blink=2.9, gape=36,
+             bob=1.3, waddle=4, flap_len=0.28, flap_up=66, flap_down=-46, glide_dihedral=10,
              sit_drop=4.4, hover_len=0.3, whip=0.6, lie_front=(-66, -10, 76), lie_back=(-60, 70, -12), reach=16,
              sleep_neck=[[16, 20, 0]], sleep_head=[12, 16, 10], roar_len=1.4,
-             idle_extra=lambda a, L: {
-                 # can't keep still: little hops and a wagging tail
-                 "body": {"position": kf((0, [0, 0, 0]), (L * 0.2, [0, 1.2, 0]), (L * 0.4, [0, 0, 0]), (L * 0.55, [0, 0.6, 0]), (L * 0.7, [0, 0, 0]), (L, [0, 0, 0]))}})
+             # can't keep still: looks at this, no, at that, and then wriggles all over
+             breaths=5, glances=((0.03, 0, 18, 16), (0.13, 0, 18, -10), (0.24, -6, -15, 0), (0.36, 6, -4, 0), (0.62, 2, 17, -20), (0.76, 0, -8, 12), (0.92, 0, 0, 0)), quick=0.14, tail_beats=4,
+             flicks=((0.4, 24), (0.8, -20)),
+             habit=lambda L: dict(yaw=[(0, 0), (0.42 * L, 0), (0.45 * L, 3.5), (0.48 * L, -3.5), (0.51 * L, 3), (0.54 * L, -2), (0.57 * L, 0), (L, 0)],
+                                  drop=[(0, 0), (0.38 * L, 0), (0.42 * L, 1.1), (0.54 * L, 1.1), (0.57 * L, -0.9), (0.61 * L, 0), (L, 0)]))
 
     class Paint(Base):
         p = dict(hide=(104, 158, 68), dark=(60, 98, 42), under=(128, 178, 84), belly=(232, 212, 156),
                  plate=(86, 120, 56), membrane=(130, 170, 80), membrane_edge=(210, 228, 128), wingbone=(60, 90, 40),
                  horn=(230, 214, 170), horn_tip=(120, 80, 50), claw=(80, 60, 40), eye=(255, 190, 60),
                  quill=(240, 228, 196), quill_band=(70, 56, 44), quill_tip=(180, 64, 52), glow=(255, 200, 80), mouth=(190, 80, 90))
-
-        def style_eye(self, c, f, fx, fy, i, j, w, h):
-            # big, round, shiny: an amber ring, a huge dark pupil and a sparkle
-            if f not in ("east", "west"):
-                return shade(self.p["dark"], 0.8)
-            if (i in (0, w - 1)) and j in (0, h - 1):
-                return shade(self.p["hide"], 0.9)
-            if (i, j) == (1, 0) or (i, j) == (1, 1) and h > 3:
-                return (255, 255, 255), (255, 255, 255)
-            if j == h - 1 or i in (0, w - 1):
-                return self.p["eye"], self.p["eye"]
-            return (22, 18, 16)
 
         def style_ear(self, c, f, fx, fy, i, j, w, h):
             if f == "north" and 0 < i < w - 1 and j > 0:
@@ -521,11 +534,12 @@ def duneskate():
     tube(m, ["neck"], "body", [-11.5, -14.5], [(10, 4.2), (10.6, 4)], 7)
     m.bone("head", "neck", [0, 7, -14])
     loft(m, "head", [(-21, 6.9, 7, 2.2), (-18.6, 7, 10.4, 3.2), (-15.6, 7.1, 11.6, 4), (-13, 7.1, 9.6, 4)], step=2, cut=0.3)
+    m.bone("right_ear", "head", [4.7, 6.9, -18.2])                                                            # the two scoops either side of the mouth
     for o, sz, r in (([3.6, 5.8, -23.4], [2.2, 2.4, 5.6], [0, 10, 0]), ([3.8, 5.4, -26.4], [1.8, 1.9, 4], [22, 18, 0])):
-        m.pair("head", o, sz, "horn_fin", pivot=[o[0] + 1, o[1] + 1, o[2] + sz[2]], rot=r)                      # the two scoops either side of the mouth
-    eyes(m, "head", 5.7, 7.2, -18, 1.5, 2.6)
-    m.pair("head", [4.6, 8.6, -18.6], [1.8, 0.9, 4], "plate", pivot=[5.4, 8.6, -17], rot=[0, 0, -12])
-    m.pair("head", [1.2, 8.3, -20], [0.7, 0.6, 1.2], "dark")
+        m.cube("right_ear", o, sz, "horn_fin", pivot=[o[0] + 1, o[1] + 1, o[2] + sz[2]], rot=r)
+    m.mirror_bone("right_ear", "left_ear", "head")
+    eyes(m, "head", (4.5, 8.0, -19.6), (1.9, 1.8, 2.7), ("d*|*idd", "ip|pioi", "oo|oiio"), yaw=30, brow=(8, 0.8, 0.35))
+    m.pair("head", [1.2, 8.1, -20], [0.7, 0.6, 1.2], "nostril")
     m.bone("jaw", "head", [0, 5.8, -15])
     loft(m, "jaw", [(-20.6, 5.3, 6.4, 1), (-15, 5.4, 9, 1.4)], step=3)
     names = ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6", "tail_end"]
@@ -539,11 +553,13 @@ def duneskate():
     w = Wing(m, (7.6, 8.2, -7), (11, -6), (12, 6), [(12, 20), (17, 52), (17, 82)], (5.4, 9), bone=1.8, dip=0.04, claw=False, squash=0.6, drape=0.9, drape2=0.85,
              fold=dict(arm=-6, fore=22, first=30, spread=12, lean=74, flare=46), membrane="skate")
     tack(m, 10.8, 6.6, -1, 6.4, 3.8, seat=(4.8, 5.4), neck=("neck", 7, -13.6, 11, 4.6), muzzle=("head", 6.6, -18.6, 10.8, 4.4))
-    P = dict(idle_len=4.2, breath=0.03, neck_amp=1.5, neck_axis=1, look=10, yawn=8, tail_amp=7, tail_growth=1.12, tail_lag=0.1, blink=5, gape=24,
-             stride=24, lift=22, bob=0.25, waddle=3, walk_len=0.8, flap_len=1.05, flap_up=34, flap_down=-30, whip=2.2, glide_dihedral=2, glide_bend=2, glide_tip=5,
-             sit_drop=3.6, lie_front=(-40, 10, 30), lie_back=(-30, 30, 0), dive_close=0.7, reach=10, flare_up=20,
+    P = dict(manner=dict(tempo=0.9, weight=0.35, wing_up=42, wing_whole=True, crouch=0.3, nod=9, bow_nod=3, bite=8, toss=4, sway=3, gulp=0.08, ear_chew=1.0, digs=8, rock=1.2, tail_up=5, wag=5, sneeze=0.7, tilt=9, peer=2), ear=(0, 15, 0),
+             idle_len=4.2, breath=0.03, neck_amp=1.5, neck_axis=1, tail_amp=7, tail_growth=1.12, tail_lag=0.1, blink=5, gape=24,
+             bob=0.25, waddle=3, flap_len=1.05, flap_up=34, flap_down=-30, whip=2.2, glide_dihedral=2, glide_bend=2, glide_tip=5,
+             sit_drop=3.6, lie_wings=9, lie_front=(-40, 10, 30), lie_back=(-30, 30, 0), dive_close=0.7, reach=10, flare_up=20,
              tail_curl=[[0, 20, 0]] * 7, sleep_neck=[[4, 6, 0]], sleep_head=[4, 0, 0], sleep_tail=[[0, 26, 0]] * 7, tuck_front=(50, 10, 40), tuck_back=(64, 10, 30),
-             walk_extra=lambda a, L: {"body": {"rotation": wave(L, 6, 1)}},
+             walk_yaw=6, unhurried=1.9,                                                   # nobody sees its feet under those wings
+             glances=((0.14, 0, 11, 0), (0.42, -2, -10, 4), (0.8, 0, 0, 0)), quick=0.4,
              # flat out just under the sand: nothing to see but its eyes and the ridge of its back, breathing
              own_poses=lambda a: {"buried": (5.0, merge(
                  {"body": {"position": kf((0, [0, -11.3, 0]), (2.5, [0, -10.9, 0]), (5, [0, -11.3, 0])), "rotation": const([-12, 0, 0])}},
@@ -620,7 +636,7 @@ def mirehood():
     m.bone("head", "neck3", [0, 10, -25], [52, 0, 0])
     loft(m, "head", [(-37.6, 9.5, 5.2, 2.2), (-33.4, 9.6, 5.8, 2.8), (-30, 10.3, 7.6, 4.2), (-26, 10.6, 7.6, 4.6), (-23.8, 10.4, 5.6, 4.2)], step=2.6)
     m.pair("head", [1.7, 11.8, -30.4], [2.6, 1.9, 3.4], "hide", yr=(8, 13.6))                                     # eyes on turrets, to see over the water
-    eyes(m, "head", 4.2, 11.9, -30, 1.6, 2.6)
+    eyes(m, "head", (3.95, 11.8, -31.1), (1.8, 1.9, 2.9), ("dd*|*ddd", "oip|pioi", "iip|piid"), yaw=30, brow=(6, 0.9, 0.5))
     m.pair("head", [1.2, 10.5, -37.4], [1, 1, 1.4], "hide")
     m.pair("head", [3.4, 8.8, -31], [0.6, 0.6, 7], "reed", pivot=[3.6, 9, -31], rot=[34, -30, 0])                  # barbels
     m.pair("head", [2.6, 8.6, -36], [0.5, 0.5, 5], "reed", pivot=[2.8, 8.8, -36], rot=[44, -22, 0])
@@ -640,11 +656,13 @@ def mirehood():
     leg(m, "back", (5, 8.4, 5.4), (7.6, 5.6, 3.2), (7.8, 2, 6), 0, ((3.6, 5.6), (3, 3.4), (2.3, 2.4)), (3.4, 3), toe=(1.1, 2.8), claw=1.4, spread=30)
     w = Wing(m, (5, 12.4, -5.4), (7, 12), (9, -14), [(20, 2), (21, 26), (18, 50), (13, 74)], (4.6, 7.6), bone=1.9, dip=0.12, squash=0.4)
     tack(m, 13.2, 5.8, -0.6, 6.6, 4.8, neck=("neck", 10, -14.4, 6, 5.8), muzzle=("head", 9.2, -34.6, 6.6, 4.4))
-    P = dict(idle_len=5.6, breath=0.025, neck_amp=4, neck_axis=1, neck_lag=0.14, look=8, tilt=6, yawn=10, tail_amp=6, tail_growth=1.12, tail_lag=0.14,
-             blink=6.6, gape=36, stride=20, lift=26, bob=0.3, waddle=5, walk_len=1.3, flap_len=0.85, flap_up=54, flap_down=-40, glide_dihedral=5, sit_drop=4.6,
+    P = dict(manner=dict(tempo=1.15, weight=1.0, chews=2, bite=26, snap=0.25, toss=24, gulp=0.2, sway=5, digs=4, rock=3, tilt=10, wag=4, doubt=0.1),
+             idle_len=5.6, breath=0.025, neck_amp=4, neck_axis=1, neck_lag=0.14, tail_amp=6, tail_growth=1.12, tail_lag=0.14,
+             blink=6.6, gape=36, bob=0.3, waddle=5, flap_len=0.85, flap_up=54, flap_down=-40, glide_dihedral=5, sit_drop=4.6,
              lie_front=(-50, -4, 54), lie_back=(-42, 50, -8), tail_curl=[[0, 24, 0]] * 6, neck_fly=[[44, 0, 0], [18, 0, 0], [-18, 0, 0]],
              neck_sit=[[10, 0, 0], [6, 0, 0], [-4, 0, 0]], sleep_neck=[[50, 20, 0], [20, 30, 0], [-22, 30, 0]], sleep_head=[-48, 6, 0], sleep_tail=[[0, 30, 0]] * 6,
-             walk_extra=lambda a, L: {"body": {"rotation": wave(L, 6, 1)}},
+             # sly: nothing for a long time, then its head comes round
+             walk_yaw=6, unhurried=1.5, glances=((0.2, 3, 14, 8), (0.58, 4, -11, -6), (0.86, 0, 0, 0)), quick=1.5,
              own_poses=lambda a: {"hood_up": (2.4, {h: {"scale": kf((0, [1, 1, 1]), (1.2, [1.07, 1, 1]), (2.4, [1, 1, 1]))} for h in ("hood1", "hood2", "hood3")}),
                              "hood_down": (2.4, {h: {"scale": const([s, 1, 0.94])} for h, s in (("hood1", 0.5), ("hood2", 0.36), ("hood3", 0.4))})})
 
@@ -725,9 +743,8 @@ def lumenmoth():
     tube(m, ["neck"], "body", [-6, -9.4], [(5, 5), (4.6, 4.6)], 13, [[-14, 0, 0]], style="fuzz")
     m.bone("head", "neck", [0, 13.4, -9], [14, 0, 0])
     loft(m, "head", [(-17.6, 12.8, 2.6, 2.4), (-15.4, 13.2, 4.6, 3.8), (-13.4, 14, 6.4, 5.4), (-9.6, 14.2, 5.8, 5.6)], "fuzz", step=2, cut=0.3)
-    eyes(m, "head", 3.1, 13.2, -14, 3.2, 3.4)
-    for o, sz, r in (([1.2, 16.4, -12], [0.8, 10, 4], [-26, 0, -26]),):
-        m.pair("head", o, sz, "antenna", pivot=[1.6, 16.4, -10.6], rot=r)
+    eyes(m, "head", (2.45, 13.0, -15.9), (2.0, 3.0, 3.1), ("epp|pppe", "ip*|*ppi", "ipp|pppi", "oip|ppio", "ooi|iioo"), yaw=32, brow=(-13, 0.8, 0.1))
+    ear(m, "head", [1.6, 16.4, -10.6], [([1.2, 16.4, -12], [0.8, 10, 4], "antenna", [-26, 0, -26])])
     m.cube("head", [-1, 12.4, -17.9], [2, 0.9, 0.8], "dark")
     m.pair("head", [2, 15.8, -10.6], [1.6, 2.2, 1.4], "ruff", pivot=[2.6, 16, -10], rot=[10, 0, -30])
     m.bone("jaw", "head", [0, 12, -13])
@@ -744,10 +761,14 @@ def lumenmoth():
     hind = Wing(m, (3.2, 14.6, 0.6), (4, 28), (5, 34), [(15, 30), (20, 56), (14, 82)], (2.8, 5), prefix="right_hindwing",
                 fold=dict(arm=6, fore=6, first=0, spread=15, lean=40, flare=10), **kw)
     tack(m, 16.2, 4.4, 0.2, 5.4, 8, seat=(4, 4.6), neck=("neck", 13, -9, 5, 5), muzzle=("head", 12.6, -16.4, 4.4, 3.8))
-    P = dict(idle_len=3.6, breath=0.04, neck_amp=3, look=12, tilt=14, yawn=6, tail_amp=3, tail_growth=1.1, blink=3.2, gape=26,
-             stride=24, bob=0.6, waddle=2, walk_len=0.75, flap_len=0.46, flap_up=64, flap_down=-34, whip=0.7, glide_dihedral=14, glide_bend=0, glide_tip=4,
+    P = dict(manner=dict(tempo=0.85, weight=0.45, crouch=0.5, chews=5, bite=6, snap=0.45, toss=4, sway=3, gulp=0.1, digs=6, rock=1.5, sneeze=0.75, tilt=22, peer=5, lean=8, doubt=0.12), ear=(-30, 0, 10),
+             idle_len=3.6, breath=0.04, neck_amp=3, tail_amp=3, tail_growth=1.1, blink=3.2, gape=26,
+             bob=0.6, waddle=2, flap_len=0.46, flap_up=64, flap_down=-34, whip=0.7, glide_dihedral=14, glide_bend=0, glide_tip=4,
              sit_drop=6.6, hover_len=0.34, reach=20, dive_close=0.5, tail_curl=[[6, 10, 0]] * 5, sleep_neck=[[24, 10, 0]], sleep_head=[14, 8, 6],
-             sleep_tail=[[2, 18, 0]] * 5, flare_up=40)
+             sleep_tail=[[2, 18, 0]] * 5, flare_up=40,
+             # shy: a look, and away again. Its feelers never stop
+             glances=((0.08, 5, -12, 9), (0.24, 0, 4, 0), (0.48, 7, 13, 13), (0.7, -4, 0, 0), (0.9, 0, 0, 0)), quick=0.3,
+             habit=lambda L: dict(ears=lambda t: 0.16 * math.sin(2 * math.pi * 5 * t / L), ear_flick=lambda t: 0.2 * math.sin(2 * math.pi * 7 * t / L)))
 
     class Paint(Base):
         p = dict(hide=(250, 230, 188), dark=(206, 160, 126), under=(255, 240, 210), belly=(255, 248, 230), plate=(200, 170, 146),
@@ -831,17 +852,6 @@ def lumenmoth():
                     return p["spot2"]
             return shade(col, self.noise(0.06) * (0.96 if f == "down" else 1.0))
 
-        def style_eye(self, c, f, fx, fy, i, j, w, h):
-            if f not in ("east", "west"):
-                return shade(self.p["spot2"], 0.6)
-            if (i in (0, w - 1)) and j in (0, h - 1):
-                return shade(self.p["hide"], 0.95)
-            if (i, j) in ((1, 0), (1, 1)):
-                return (255, 255, 255), (255, 255, 255)
-            if j == h - 1:
-                return self.p["eye"], self.p["eye"]
-            return mix((30, 20, 40), self.p["eye"], 0.12 + 0.3 * fy)
-
     return m, Paint, P, [fore, hind], ["neck"], names
 
 
@@ -854,7 +864,8 @@ def build(fn):
     m, PaintCls, P, wings, necks, tails = fn()
     used = m.layout()
     write_json(os.path.join(ROOT, "geckolib", "models", "entity", f"dragon_{m.sid}.geo.json"), m.geo_json())
-    write_json(os.path.join(ROOT, "geckolib", "animations", "entity", f"dragon_{m.sid}.animation.json"), Anim(m, wings, necks, tails, P).build())
+    with open(os.path.join(ROOT, "geckolib", "animations", "entity", f"dragon_{m.sid}.animation.json"), "w") as out:
+        json.dump(Anim(m, wings, necks, tails, P).build(), out, separators=(",", ":"))                          # half a megabyte each: no room for spaces
     folder = os.path.join(ROOT, "textures", "entity")
     # coat 0 keeps the plain name; the others are dragon_<species>_<coat>.png
     skin = None

@@ -1,6 +1,7 @@
 package dev.skyborne.registry;
 
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 
 import dev.skyborne.Skyborne;
@@ -18,17 +19,41 @@ public final class ModSounds {
     /** A quiet call and a full roar for every species. */
     public static final Map<DragonSpecies, DeferredHolder<SoundEvent, SoundEvent>> CALLS = new EnumMap<>(DragonSpecies.class);
     public static final Map<DragonSpecies, DeferredHolder<SoundEvent, SoundEvent>> ROARS = new EnumMap<>(DragonSpecies.class);
+    private static final Map<DragonSpecies.Breath, DeferredHolder<SoundEvent, SoundEvent>> BREATHS = new EnumMap<>(DragonSpecies.Breath.class);
 
     static {
         for (DragonSpecies sp : DragonSpecies.values()) {
             CALLS.put(sp, sound("dragon." + sp.id + ".call"));
             ROARS.put(sp, sound("dragon." + sp.id + ".roar"));
         }
+        for (DragonSpecies.Breath kind : DragonSpecies.Breath.values()) {
+            BREATHS.put(kind, sound("dragon.breath." + kind.name().toLowerCase(Locale.ROOT)));
+        }
     }
 
     public static final DeferredHolder<SoundEvent, SoundEvent> PURR = sound("dragon.purr");
     public static final DeferredHolder<SoundEvent, SoundEvent> HURT = sound("dragon.hurt");
     public static final DeferredHolder<SoundEvent, SoundEvent> FLAP = sound("dragon.flap");
+    /** Asleep: one slow breath in, one out. A little over three seconds. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SNORE = sound("dragon.snore");
+    /** Loose skin and drops, as long as the shake itself. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> WET_SHAKE = sound("dragon.wet_shake");
+    /** Breathes in first. The sneeze is five ticks after the start. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SNEEZE = sound("dragon.sneeze");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CHEW = sound("dragon.chew");
+    /** All of it arriving at once, and then the wings being put away. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> THUD = sound("dragon.thud");
+    /** Air torn by a wing, for a stunt. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> WING_SNAP = sound("dragon.wing_snap");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DIG_PAWS = sound("dragon.dig");
+    /** A hatchling. Play it at the dragon's voice pitch, like any other call. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> PEEP = sound("dragon.peep");
+    /** One low note, for the moment it truly trusts you. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> HUM = sound("dragon.hum");
+    /** Something tapping in there, the first cracks, and out. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> EGG_TICK = sound("egg.tick");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EGG_CRACK = sound("egg.crack");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EGG_HATCH = sound("egg.hatch");
     public static final DeferredHolder<SoundEvent, SoundEvent> STAR_FALL = sound("star.fall");
     public static final DeferredHolder<SoundEvent, SoundEvent> STAR_CHIME = sound("star.chime");
     public static final DeferredHolder<SoundEvent, SoundEvent> ELDER_SONG = sound("elder.song");
@@ -62,6 +87,11 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> LANTERN_MUSIC = sound("music.lanterns");
     /** Quiet music for high, unhurried flying. */
     public static final DeferredHolder<SoundEvent, SoundEvent> HIGH_AIR = sound("music.high_air");
+
+    /** What this kind of breath sounds like as it leaves the mouth. Made for the animal that has it, so play it around pitch 1. */
+    public static SoundEvent breath(DragonSpecies.Breath kind) {
+        return BREATHS.get(kind).get();
+    }
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(Skyborne.MODID, name)));

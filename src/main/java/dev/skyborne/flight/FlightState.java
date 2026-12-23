@@ -23,6 +23,13 @@ public final class FlightState {
     public double momentum;
     public boolean boosting;
     public int surgeTicks;
+    /** Taking off: which tick of it this is, or 0. And whether it had a run-up. */
+    public int launch;
+    public boolean running;
+    /** Letting itself down onto the ground, wings open. */
+    public boolean settling;
+    /** How far it wants to lean, in degrees, right wing down. It knows before it has begun to turn. */
+    public float lean;
     /** How long it has been going up something it flew into. */
     public int wallTicks;
     /** And which way it goes along it when there's no going up: 1 left, -1 right, 0 straight up. */
@@ -44,10 +51,19 @@ public final class FlightState {
 
     // ---- flow: earned by flying well, makes the dragon faster, and when full unlocks a Surge
     public float flow, flowO;
+    /** It's all going right: flow has been full and hasn't ebbed far since. Sprint spends it. */
+    public boolean brim;
+    /** The same thing as a feeling, 0 to 1, slow to come and go. The view, the wind and the vapour follow it. */
+    public float bliss, blissO;
+    /** The last thing worth doing, so that twice running counts for less. */
     public String stunt = "";
     public int stuntTimer;
-    public int combo;
-    public int comboTimer;
+    /** Ticks of vapour still to come off the wingtips after something worth seeing. */
+    public int wake;
+    /** Its answer to a stunt: ticks until it calls, how loud, and how long until it has anything more to say. */
+    public int voiceIn, voiceRest;
+    public float voiceLoud;
+    public int snapRest;
     public int skimTicks;
     public int hardTurnTicks;
     public int nearMissCooldown;
@@ -57,6 +73,10 @@ public final class FlightState {
     public int syncTimer;
     public boolean sentFlying;
     public FlightPose sentPose = FlightPose.GROUNDED;
+
+    // ---- a dragon nobody is riding: where its nose points, and when that was last true
+    public float nose;
+    public int noseAt;
 
     // ---- camera feel, read by the client camera hooks
     public float shake;
@@ -74,6 +94,8 @@ public final class FlightState {
         this.speed = Math.max(this.speed, Math.max(0.9, horizontal));
         this.momentum = Math.max(this.momentum, 0.5);
         this.pitchVel = -3.0F;
+        this.launch = 0;
+        this.settling = false;
         this.shake = 0.7F;
         this.fovKick = 0.8F;
     }
@@ -82,7 +104,13 @@ public final class FlightState {
         this.flowO = this.flow;
         if (this.surgeTicks > 0) this.surgeTicks--;
         if (this.stuntTimer > 0) this.stuntTimer--;
-        if (this.comboTimer > 0 && --this.comboTimer == 0) this.combo = 0;
+        if (this.wake > 0) this.wake--;
+        if (this.voiceRest > 0) this.voiceRest--;
+        if (this.snapRest > 0) this.snapRest--;
+        if (this.flow > 0.995F) this.brim = true;
+        else if (this.flow < 0.75F) this.brim = false;
+        this.blissO = this.bliss;
+        this.bliss += ((this.brim && this.flying ? 1.0F : 0.0F) - this.bliss) * 0.05F;
         if (this.nearMissCooldown > 0) this.nearMissCooldown--;
         if (this.ringChainTimer > 0 && --this.ringChainTimer == 0) this.ringChain = 0;
         this.shake *= 0.86F;

@@ -46,7 +46,7 @@ public final class ModEntities {
     /** Paper and a candle, going up. */
     public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.SkyLanternEntity>> SKY_LANTERN = ENTITIES.registerEntityType(
             "sky_lantern", dev.skyborne.entity.SkyLanternEntity::new, MobCategory.MISC,
-            builder -> builder.sized(0.8F, 1.0F).clientTrackingRange(14).updateInterval(5).noSave().fireImmune());
+            builder -> builder.sized(0.8F, 1.0F).clientTrackingRange(14).updateInterval(10).noSave().fireImmune());
 
     /** Catches dragons for a living. */
     public static final DeferredHolder<EntityType<?>, EntityType<dev.skyborne.entity.TrapperEntity>> TRAPPER = ENTITIES.registerEntityType(

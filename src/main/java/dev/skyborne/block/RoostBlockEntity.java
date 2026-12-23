@@ -22,6 +22,8 @@ public class RoostBlockEntity extends BlockEntity {
     private static final int RESCAN_TICKS = 1200;
 
     private @Nullable UUID dragon;
+    /** Whose dragon it is, so that nobody else can turn it out of bed. */
+    private @Nullable UUID keeper;
     private AerieScore score = AerieScore.NONE;
     private int timer;
 
@@ -34,7 +36,9 @@ public class RoostBlockEntity extends BlockEntity {
         roost.timer = 0;
         AerieScore score = roost.rescan();
         DragonEntity d = roost.findDragon((ServerLevel) level);
-        if (d != null) d.setDragonHome(pos, score.tier());
+        if (d == null) return;
+        if (d.getHomePos() != null && !pos.equals(d.getHomePos())) roost.setDragon(null); // it has moved house
+        else d.setDragonHome(pos, score.tier());
     }
 
     public AerieScore rescan() {
@@ -51,6 +55,16 @@ public class RoostBlockEntity extends BlockEntity {
 
     public void setDragon(@Nullable UUID id) {
         this.dragon = id;
+        if (id == null) this.keeper = null;
+        this.setChanged();
+    }
+
+    public @Nullable UUID keeper() {
+        return this.keeper;
+    }
+
+    public void setKeeper(@Nullable UUID player) {
+        this.keeper = player;
         this.setChanged();
     }
 
@@ -68,6 +82,7 @@ public class RoostBlockEntity extends BlockEntity {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.storeNullable("Dragon", UUIDUtil.CODEC, this.dragon);
+        output.storeNullable("Keeper", UUIDUtil.CODEC, this.keeper);
         output.putIntArray("Score", this.score.parts());
     }
 
@@ -75,6 +90,7 @@ public class RoostBlockEntity extends BlockEntity {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         this.dragon = input.read("Dragon", UUIDUtil.CODEC).orElse(null);
+        this.keeper = input.read("Keeper", UUIDUtil.CODEC).orElse(null);
         int[] p = input.getIntArray("Score").orElse(new int[0]);
         if (p.length == 7) this.score = new AerieScore(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
     }

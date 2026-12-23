@@ -8,7 +8,7 @@ file (gen_dragons.py) only says how long, how thick and where.
 Bones the game relies on: root, body, neck*, head*, jaw*, lids*, tail1..N, tail_end, {front,back}_{right,left}_leg /
 _shin / _foot, {right,left}_wing / _forearm / _finger1..N / _arm_web / _fore_web, saddle.
 """
-import math, os, sys
+import cmath, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dragonkit import (Painter, edge_distance, euler, inside, kf, const, limb, loft, loop, merge, mirrored, mix, shade, wave)
 from coats import cube_pos, mark
@@ -79,15 +79,54 @@ def leg(m, which, hip, knee, ankle, ground, widths, foot=(3.0, 3.0), toes=3, toe
     m.mirror_bone(f"{r}_foot", f"{left}_foot", f"{left}_shin")
 
 
-def eyes(m, head, x, y, z, h=2.0, d=2.6, lids="lids", side_only=None, tilt=0):
-    """A pair of eyes set into the skull, and lids that come down over them to blink."""
+def eyes(m, head, corner, size, art, yaw=28, tilt=0, lids="lids", brow=None, cx=0.0):
+    """
+    A pair of eyes that look at you. Each one is a box set into the skull with its outer front edge towards you, and is
+    painted round that edge, with the pupil on it: so there is one pupil, and it can be seen from the front, from the side and
+    from everywhere in between. The lids are the same box a little larger, and come down from its top edge.
+
+    corner: (x, y, z) of the lower end of that edge, on the right. size: (across the front, height, back along the side).
+    art: one string per row, the front from the nose out, a "|" where the edge is, then the side towards the back (see style_gaze).
+    brow: (roll, thickness, how far it hangs over the eye): the ridge above it, which is most of its expression. Roll > 0 frowns.
+    cx: the middle of the head, for one that is not in the middle of the body; the corner counts from there.
+    """
+    (x, y, z), (w, h, d) = corner, size
     if lids not in m.by_name:
-        m.bone(lids, head, [0, y + h + 0.3, z])
-    add = m.pair if side_only is None else (lambda b, o, s, st, pivot=None, rot=None, **k: m.cube(b, o, s, st, pivot, rot, **k))
-    rot = [tilt, 0, 0] if tilt else None
-    pv = [x, y + h / 2, z + d / 2] if tilt else None
-    add(head, [x - 0.5, y, z], [0.8, h, d], "eye", pivot=pv, rot=rot)
-    add(lids, [x - 0.45, y - 0.2, z - 0.2], [0.95, h + 0.5, d + 0.4], "lid", pivot=pv, rot=rot)
+        m.bone(lids, head, [cx, y + h + 0.15, z])
+    front, back = art[0].split("|")
+
+    def add(bone, lo, dims, style, roll=0.0, px=None, **data):
+        """lo: from the edge: how far in towards the nose, up, and back."""
+        for s in (1, -1):
+            ox = cx + s * (x - lo[0]) - (0 if s > 0 else dims[0])
+            c = m.cube(bone, [ox, y + lo[1], z + lo[2]], dims, style, pivot=[cx + s * x, y + lo[1] + (dims[1] / 2 if roll else 0), z],
+                       rot=[tilt, s * yaw, -s * roll], mirrored=s < 0, **data)
+            if px:
+                c.px = list(px)
+
+    add(head, (w, 0, 0), [w, h, d], "gaze", px=(len(front), len(art), len(back)), art=art)
+    add(head, (w - 0.1, -0.35, 0.18), [w - 0.25, h + 0.6, d - 0.3], "rim", px=(1, 1, 1))
+    add(lids, (w + 0.1, -0.2, -0.2), [w + 0.3, h + 0.35, d + 0.35], "lid", px=(len(front), len(art), len(back)), lash=True)
+    if brow:
+        roll, thick, over = brow
+        brows = lids.replace("lids", "brows")
+        m.bone(brows, head, [cx, y + h, z])
+        add(brows, (w + 0.4, h + 0.05 - over, -0.55), [w + 0.95, thick, d + 1.1], "brow", roll=roll)
+
+
+def ear(m, head, pivot, cubes, name="right_ear"):
+    """Whatever a head has that can prick up or droop: ears, a frill, feelers. cubes: (origin, size, style[, rotation]), on the right."""
+    m.bone(name, head, pivot)
+    for o, sz, st, *rot in cubes:
+        kw = dict(waves=1, taper="back") if st == "fin" else {}
+        m.cube(name, o, sz, st, pivot=[o[0] + sz[0] / 2, o[1], o[2]] if st == "fin" else pivot, rot=rot[0] if rot else None, **kw)
+    m.mirror_bone(name, name.replace("right_", "left_"), head)
+
+
+def same_px(m, a, b):
+    """mirror_bone works out the pixels of a copy from its size; eyes have more than their size says."""
+    for c, q in zip(m.by_name[a].cubes, m.by_name[b].cubes):
+        q.px = list(c.px)
 
 
 def jaw_teeth(m, bone, xs, y, zs, h=1.0, up=True):
@@ -376,6 +415,8 @@ class Base(Painter):
         return self.pattern(c, f, fx, fy, i, j, w, h, col)
 
     def style_lid(self, c, f, fx, fy, i, j, w, h):
+        if c.data.get("lash") and j == h - 1 and f in ("north", "east", "west"):
+            return self.style_rim(c, f, fx, fy, i, j, w, h)                    # where it meets the lower one
         return shade(mix(self.p["dark"], self.p["hide"], 0.4), (0.8 if j == h - 1 else 1.0) * self.noise(0.04))
 
     def style_belly(self, c, f, fx, fy, i, j, w, h):
@@ -427,6 +468,41 @@ class Base(Painter):
                 return (255, 255, 255), (255, 255, 255)
             return shade(iris, 1.15 - 0.3 * fy), iris
         return shade(self.p["eye"], 0.8), shade(self.p["eye"], 0.7)
+
+    # what the letters in a species' eye art stand for: how bright the iris is, None for no light of its own
+    IRIS = {"o": 1.12, "i": 0.96, "d": 0.7, "e": 0.46}
+
+    def style_gaze(self, c, f, fx, fy, i, j, w, h):
+        """
+        An eye painted round the edge of its box, as drawn in `art`: * a spark of light, p pupil, o i d e iris from bright to
+        dark, r rim, . skin. Glows, all but the rim and the skin.
+        """
+        left = c.data.get("mirrored")
+        if f not in ("north", "west" if left else "east"):
+            return self.style_rim(c, f, fx, fy, i, j, w, h)
+        ch = c.data["art"][j].split("|")[0 if f == "north" else 1][w - 1 - i if left else i]
+        if ch == "*":
+            return (255, 255, 255), (255, 255, 255)
+        if ch == "p":
+            col = self.p.get("pupil", (14, 12, 18))
+            return col, col
+        if ch == "r":
+            return self.style_rim(c, f, fx, fy, i, j, w, h)
+        if ch == ".":
+            return shade(self.p["hide"], 0.9)
+        col = shade(self.p["eye"], self.IRIS[ch])
+        return col, col
+
+    def style_rim(self, c, f, fx, fy, i, j, w, h):
+        """The dark line round an eye."""
+        return shade(self.p.get("rim", self.p["dark"]), 0.55)
+
+    def style_nostril(self, c, f, fx, fy, i, j, w, h):
+        """Darker than the skin round it, but not by much: two black dots on a snout are taken for eyes."""
+        return shade(mix(self.p["dark"], self.p["hide"], 0.45), 0.72)
+
+    def style_brow(self, c, f, fx, fy, i, j, w, h):
+        return shade(self.p.get("brow", self.p.get("plate", self.p["dark"])), (1.12 if f == "up" else 0.95) * self.noise(0.05))
 
     def style_dark(self, c, f, fx, fy, i, j, w, h):
         return shade(self.p["dark"], 0.6 * self.noise(0.05))
@@ -617,11 +693,99 @@ class Base(Painter):
 
 
 # ======================================================================== movement
+def turned(r):
+    """The 3x3 matrix of a Bedrock rotation, in game space (x mirrored, Z then Y then X)."""
+    x, y, z = rad(-r[0]), rad(-r[1]), rad(r[2])
+    cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
+    return [[cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx], [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx], [-sy, cy * sx, cy * cx]]
+
+
+def angles(R):
+    """The other way round."""
+    return [-math.degrees(math.atan2(R[2][1], R[2][2])), -math.degrees(math.asin(max(-1.0, min(1.0, -R[2][0])))), math.degrees(math.atan2(R[1][0], R[0][0]))]
+
+
+def times(A, B):
+    return [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def apply(A, v):
+    return [sum(A[i][k] * v[k] for k in range(3)) for i in range(3)]
+
+
+def back(A):
+    return [[A[j][i] for j in range(3)] for i in range(3)]
+
+
+def curve(rows):
+    """A smooth line through (time, value) points that never swings past them: two equal values in a row are a pause."""
+    ts, vs = [float(t) for t, _ in rows], [float(v) for _, v in rows]
+    n = len(ts)
+    if n == 1:
+        return lambda t: vs[0]
+    d = [(vs[i + 1] - vs[i]) / max(1e-6, ts[i + 1] - ts[i]) for i in range(n - 1)]
+    k = [0.0] + [0.0 if d[i - 1] * d[i] <= 0 else 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]) for i in range(1, n - 1)] + [0.0]
+
+    def at(t):
+        if t <= ts[0]:
+            return vs[0]
+        for i in range(n - 1):
+            if t <= ts[i + 1]:
+                h = max(1e-6, ts[i + 1] - ts[i])
+                u = (t - ts[i]) / h
+                return (vs[i] * (1 + 2 * u) * (1 - u) ** 2 + k[i] * h * u * (1 - u) ** 2 + vs[i + 1] * u * u * (3 - 2 * u) + k[i + 1] * h * u * u * (u - 1))
+        return vs[-1]
+    return at
+
+
+def thin(frames, slack):
+    """Leaves out every frame a straight line between its neighbours would have drawn anyway."""
+    if len(frames) < 3:
+        return frames
+    (t0, a), (t1, b) = frames[0], frames[-1]
+    worst, at = 0.0, 0
+    for i in range(1, len(frames) - 1):
+        t, v = frames[i]
+        u = (t - t0) / (t1 - t0)
+        off = max(abs(v[q] - a[q] - (b[q] - a[q]) * u) for q in range(3))
+        if off > worst:
+            worst, at = off, i
+    if worst <= slack:
+        return [frames[0], frames[-1]]
+    return thin(frames[:at + 1], slack)[:-1] + thin(frames[at:], slack)
+
+
+def track(frames, kind="rotation"):
+    """Sampled frames as a channel, or None if nothing moves."""
+    rest = 1.0 if kind == "scale" else 0.0
+    if all(abs(x - rest) < 0.004 for _, v in frames for x in v):
+        return None
+    return {kind: kf(*thin(frames, {"rotation": 0.2, "position": 0.03, "scale": 0.004}[kind]), easing="linear")}
+
+
+def times_by(rows, k):
+    return [(t, v * k) for t, v in rows]
+
+
+# What a movement looks like on somebody without any habits of its own. A species' P["manner"] says where it differs.
+MANNER = dict(tempo=1.0,        # how long it takes over things
+              weight=1.0,       # how hard it lands
+              wing_up=34, wing_whole=False,                                            # how high the wings go when it does, and whether they unfold
+              crouch=0.0,       # how readily it bends its front legs to get its head down, 0..1
+              nod=34, bow_nod=8, lift=0.35,                                            # nose down to eat, to bow; how far down it stays to chew
+              chews=3, bite=14, snap=0.4, grind=0, sway=3, gulp=0.16, toss=8, ear_chew=0.3,  # snap: how early in a chew the jaw is widest
+              digs=6, rock=2.5, tail_up=7, wag=2.5, sneeze=1.0,
+              tilt=15, peer=5, doubt=0.0, lean=0)
+
+
 class Anim:
     """Builds every animation for one species from its bones, its wings and a handful of personality numbers."""
 
     def __init__(self, m, wings, necks, tails, P):
         self.m, self.wings, self.necks, self.tails, self.P = m, wings, necks, tails, P
+        # every head with the neck that carries it
+        two = P.get("two_heads")
+        self.chains = [([necks[0]], "head", "jaw"), ([necks[1]], "head2", "jaw2")] if two else [(necks, "head", "jaw")]
         self.legs = [b.name[:-4] for b in m.bones if b.name.endswith("_leg")]
         self.lids = [b.name for b in m.bones if b.name.startswith("lids")]
         self.heads = [b.name for b in m.bones if b.name in ("head", "head2")]
@@ -665,25 +829,6 @@ class Anim:
                     f["vector"] = [f["vector"][0], -f["vector"][1], -f["vector"][2]]
         return d
 
-    def gait(self, length, swing, lift, pairs, foot=0.6):
-        """Each leg swings, folds at the knee as it comes forward, and keeps its foot level."""
-        d, n = {}, 12
-        for l in self.legs:
-            ph0 = pairs[l]
-            A, B, C = [], [], []
-            for i in range(n + 1):
-                t = i / n
-                a = 2 * math.pi * (t - ph0)
-                s = swing * math.sin(a)                           # + = back
-                up = max(0.0, -math.cos(a)) * lift                # folds while it travels forward
-                A.append((length * t, [s - up * 0.25, 0, 0]))
-                B.append((length * t, [up, 0, 0]))
-                C.append((length * t, [-(s + up * 0.75) * foot, 0, 0]))
-            d[l + "_leg"] = {"rotation": kf(*A, easing="linear")}
-            d[l + "_shin"] = {"rotation": kf(*B, easing="linear")}
-            d[l + "_foot"] = {"rotation": kf(*C, easing="linear")}
-        return d
-
     def shut(self, bones, *times):
         return {b: {"scale": kf(*times)} for b in bones}
 
@@ -692,6 +837,543 @@ class Anim:
 
     def nod(self, *rows):
         return {h: {"rotation": kf(*rows)} for h in self.heads}
+
+    # ---- where a bone ends up, so that feet stay on the ground and noses reach it
+    def frame(self, bone, pose):
+        """(matrix, offset) that takes a point of the model to where this bone carries it. pose: {bone: (rotation, position)}."""
+        b = self.m.by_name[bone]
+        R, T = self.frame(b.parent, pose) if b.parent else ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0, 0, 0])
+        rot, pos = pose.get(bone, ((0, 0, 0), (0, 0, 0)))
+        L = turned([a + c for a, c in zip(b.rot or (0, 0, 0), rot)])
+        pv = [-b.pivot[0], b.pivot[1], b.pivot[2]]
+        off = [p + q - r for p, q, r in zip(pv, (-pos[0], pos[1], pos[2]), apply(L, pv))]
+        return times(R, L), [a + c for a, c in zip(apply(R, off), T)]
+
+    def standing(self, sitting=False):
+        P, pose = self.P, {}
+        rest = P.get("neck_sit", P.get("neck_rest")) if sitting else P.get("neck_rest")
+        for k, n in enumerate(self.necks):
+            pose[n] = (list(rest[k]) if rest else [0, 0, 0], [0, 0, 0])
+        if sitting:
+            pose["body"] = ([0, 0, 0], [0, -P.get("sit_drop", 7), 0])
+            for h in self.heads:
+                pose[h] = ([5, 0, 0], [0, 0, 0])
+        return pose
+
+    def lowest(self, bones, pose):
+        """How far above the ground the lowest hard part of these bones is."""
+        low = 1e9
+        for b in bones:
+            R, T = self.frame(b, pose)
+            for c in self.m.by_name[b].cubes:
+                if c.style in ("reed", "fin", "ruff", "rope", "flower", "antenna"):
+                    continue
+                give = 1.8 if c.style == "fur" else 0.0                              # a beard may lie down a little
+                for q in range(8):
+                    p = [-(c.origin[0] + c.size[0] * (q & 1)), c.origin[1] + c.size[1] * (q >> 1 & 1), c.origin[2] + c.size[2] * (q >> 2)]
+                    if c.rot:
+                        pv = [-c.pivot[0], c.pivot[1], c.pivot[2]]
+                        p = [a + b_ for a, b_ in zip(pv, apply(turned(c.rot), [a - b_ for a, b_ in zip(p, pv)]))]
+                    low = min(low, apply(R, p)[1] + T[1] + give)
+        return low
+
+    def share(self, chain):
+        return {1: (1.0,), 2: (0.55, 0.45), 3: (0.5, 0.3, 0.2)}.get(len(chain), (1 / max(1, len(chain)),) * len(chain))
+
+    def gaze(self, chain, head, pose, base, nod, turn, tilt):
+        """The turn the head needs so that, whatever its neck and body are doing, it faces this far from where it faces at rest."""
+        rest = self.frame(head, base)[0]
+        want = times(turned([nod, turn, tilt]), rest)
+        got = angles(times(back(self.frame(chain[-1], pose)[0]), want))
+        own, extra = self.m.by_name[head].rot or (0, 0, 0), base.get(head, ((0, 0, 0),))[0]
+        return [(g - o - e + 180) % 360 - 180 for g, o, e in zip(got, own, extra)]
+
+    def down(self, nod, gap=0.4, crouch=0.0, sitting=False, mouth=0.0):
+        """
+        How to get its nose to the ground: as much of the neck as that takes, and only as much of the front legs as the neck
+        can't manage. nod: how far the head points down when it is there, mouth: how far open that is. Returns pitch, drop (of the body) and neck, in full.
+        """
+        base = self.standing(sitting)
+        hip = self.m.by_name[self.legs[0] + "_leg"].pivot[1]
+        most = self.P.get("neck_most", {1: 66, 2: 92, 3: 118}.get(len(self.chains[0][0]), 118))
+        while True:
+            pitch, drop = 11 * crouch, 0.27 * hip * crouch
+            bends = []
+            for chain, head, jaw in self.chains:
+                def low(n):
+                    pose = dict(base)
+                    r, p = pose.get("body", ([0, 0, 0], [0, 0, 0]))
+                    pose["body"] = ([pitch, 0, 0], [0, p[1] - drop, 0])
+                    for b, w in zip(chain, self.share(chain)):
+                        pose[b] = ([base[b][0][0] + n * w, base[b][0][1], base[b][0][2]], [0, 0, 0])
+                    d = self.gaze(chain, head, pose, base, nod, 0, 0)
+                    e = base.get(head, ((0, 0, 0),))[0]
+                    pose[head] = ([a + c for a, c in zip(d, e)], [0, 0, 0])
+                    pose[jaw] = ([mouth, 0, 0], [0, 0, 0])
+                    return self.lowest([head, jaw] + ["right_ear"] * ("right_ear" in self.m.by_name), pose)
+                a, b = -58.0 if sitting else -30.0, float(most)
+                if low(b) > gap and crouch < 1 and not sitting:
+                    bends = None
+                    break
+                for _ in range(16):
+                    mid = (a + b) / 2
+                    a, b = (mid, b) if low(mid) > gap else (a, mid)
+                bends.append(b)
+            if bends is not None:
+                return dict(pitch=pitch, drop=drop, neck=sum(bends) / len(bends))
+            crouch = min(1.0, crouch + 0.1)
+
+    def settle(self, bones, gap=0.2):
+        """Lying down: lifts whatever would lie under the ground, a leg from its hip and a head by its neck, as little as that takes."""
+        first = lambda b, kind: list(next(iter(bones.get(b, {}).get(kind, const([0, 0, 0])).values()))["vector"])
+        pose = {b: (first(b, "rotation"), first(b, "position")) for b in bones if b in self.m.by_name}
+        add = {}
+
+        def low(parts, turns):
+            q = dict(pose)
+            for b, d in turns.items():
+                r, p = q.get(b, ([0, 0, 0], [0, 0, 0]))
+                q[b] = ([r[0] + d, r[1], r[2]], p)
+            return self.lowest(parts, q)
+        for l in self.legs:
+            parts = [l + "_leg", l + "_shin", l + "_foot"]
+            tries = [(low(parts, {parts[0]: d, parts[2]: -d}), d) for q in range(28) for d in ((q * 1.5, -q * 1.5) if q else (0.0,))]
+            d, e = next((d for h, d in tries if h >= -0.1), None), 0
+            if d is None:                                                              # not from the hip alone: the knee as well
+                more = [(low(parts, {parts[0]: x, parts[1]: y, parts[2]: -x - y}), -abs(x) - abs(y), x, y) for x in range(-40, 41, 5) for y in range(-60, 61, 6)]
+                d, e = max((m for m in more if m[0] >= -0.1), key=lambda m: m[1], default=max(more))[2:]
+            add[parts[0]], add[parts[1]], add[parts[2]] = d, e, -d - e
+        for chain, head, jaw in self.chains:
+            d, parts = 0.0, [b for b in (head, jaw, "right_ear", "left_ear") if b in self.m.by_name]
+            while d > -60 and low(parts, {chain[0]: d, head: -max(d, -20)}) < gap:     # up to a point it keeps its chin where it was
+                d -= 1.5
+            add[chain[0]], add[head] = d, -max(d, -20)
+        turns = {b: [d, 0, 0] for b, d in add.items()} if "manner" in self.P else {}
+        for w in self.wings if self.P.get("lie_wings") else ():
+            turns[w.names["arm"]] = [0, 0, -self.P["lie_wings"]]
+            turns[w.names["arm"].replace("right", "left")] = [0, 0, self.P["lie_wings"]]
+        for b, d in turns.items():
+            if any(d):
+                ch = bones.setdefault(b, {})
+                ch["rotation"] = {t: {**f, "vector": [round(x + y, 3) for x, y in zip(f["vector"], d)]} for t, f in ch.get("rotation", const([0, 0, 0])).items()}
+        return bones
+
+    def room(self, neck, nod, mouth=0.0, pitch=0.0, drop=0.0, gap=0.3):
+        """How much of this downward throw of the head fits above the ground, 0..1."""
+        base, k = self.standing(), 1.0
+        while k > 0.1:
+            least = 1e9
+            for chain, head, jaw in self.chains:
+                pose = dict(base)
+                pose["body"] = ([pitch * k, 0, 0], [0, -drop * k, 0])
+                for b, w in zip(chain, self.share(chain)):
+                    pose[b] = ([base[b][0][0] + neck * k * w, base[b][0][1], base[b][0][2]], [0, 0, 0])
+                e = base.get(head, ((0, 0, 0),))[0]
+                pose[head] = ([a + c for a, c in zip(self.gaze(chain, head, pose, base, nod * k, 0, 0), e)], [0, 0, 0])
+                pose[jaw] = ([mouth, 0, 0], [0, 0, 0])
+                least = min(least, self.lowest([head, jaw], pose))
+            if least >= gap:
+                return k
+            k -= 0.05
+        return k
+
+    def plant(self, l, pitch, roll, yaw, pos, foot=(0.0, 0.0, 0.0)):
+        """Turns of thigh, shin and foot that keep this foot where it stood (or foot = up, back, curl away from there)."""
+        hip, knee, ankle = (self.m.by_name[l + part].pivot for part in ("_leg", "_shin", "_foot"))
+        R, T = self.frame("body", {"body": ([pitch, yaw, roll], pos)})
+        want = [-ankle[0], ankle[1] + foot[0], ankle[2] + foot[1]]
+        local = apply(back(R), [a - b for a, b in zip(want, T)])
+        v = apply(back(turned([0, 0, -roll])), [local[0] + hip[0], local[1] - hip[1], local[2] - hip[2]])
+        U, V, W = complex(hip[2] - knee[2], hip[1] - knee[1]), complex(knee[2] - ankle[2], knee[1] - ankle[1]), complex(-v[2], -v[1])
+        rest = cmath.phase(U.conjugate() * V)
+        c = (abs(W) ** 2 - abs(U) ** 2 - abs(V) ** 2) / (2 * abs(U) * abs(V))
+        shin = math.copysign(math.acos(max(-1.0, min(1.0, c))), rest) - rest
+        thigh = cmath.phase(W / (U + V * cmath.exp(1j * shin)))
+        thigh, shin = math.degrees(thigh), math.degrees(shin)
+        return [thigh, 0, -roll], [shin, 0, 0], [-(pitch + thigh + shin) + foot[2], -yaw, 0]
+
+    def play(self, L, second=None, feet=None, gulps=(), sitting=False, drift=None, chest=None, fps=20, **rows):
+        """
+        A one-off movement, worked out frame by frame and added to whatever else it is doing. Everything is a list of (time, value)
+        and starts and ends at 0:
+          pitch, drop, shift, roll, yaw   the body: nose down, down, back, sideways. The feet stay where they are
+          neck, sway                      the neck: down and sideways, shared out over its bones
+          nod, turn, tilt                 the head, against the world: it keeps level by itself while neck and body move
+          jaw, ears (1 = laid back), brow (pixels up), tail (up, per bone), wag (sideways, per bone, running down its length)
+        second: what the other head of a Twinstorm does differently. gulps: (time, seconds, size) of something swallowed.
+        feet: f(leg, time) -> (up, back, curl) for a foot that doesn't stay put. drift: f(which neck bone, time) -> [x, y, z] on top.
+        chest: f(time) -> how much taller the body is with a breath in it (it rises off its feet, not into the ground).
+        """
+        n = max(2, round(L * fps))
+        ts = [L * i / n for i in range(n + 1)]
+        line = lambda v: v if callable(v) else curve(v)
+        C = {k: line(v) for k, v in rows.items()}
+        S = dict(C, **{k: line(v) for k, v in (second or {}).items()})
+        zero = lambda t: 0.0
+        g = lambda cs, k, t: cs.get(k, zero)(t)
+        base, out = self.standing(sitting), {}
+
+        def put(bone, kind, t, v):
+            if bone in self.m.by_name:
+                out.setdefault((bone, kind), []).append((t, v))
+
+        body_moves = any(k in rows for k in ("pitch", "drop", "shift", "roll", "yaw")) or feet
+        for t in ts:
+            pitch, roll, yaw = g(C, "pitch", t), g(C, "roll", t), g(C, "yaw", t)
+            pos = [0, -g(C, "drop", t), g(C, "shift", t)]
+            pose = dict(base)
+            was = base.get("body", ((0, 0, 0), (0, 0, 0)))[1]
+            pose["body"] = ([pitch, yaw, roll], [0, was[1] + pos[1], pos[2]])
+            if body_moves:
+                put("body", "rotation", t, [pitch, yaw, roll])
+                put("body", "position", t, [pos[0], pos[1] + (self.m.by_name["body"].pivot[1] * chest(t) if chest else 0), pos[2]])
+                for l in self.legs if not sitting else ():
+                    for part, v in zip(("_leg", "_shin", "_foot"), self.plant(l, pitch, roll, yaw, pos, feet(l, t) if feet else (0, 0, 0))):
+                        put(l + part, "rotation", t, v)
+            for (chain, head, jaw), cs in zip(self.chains, (C, S)):
+                swell = 1.0
+                for k, (b, w) in enumerate(zip(chain, self.share(chain))):
+                    d = [g(cs, "neck", t) * w, g(cs, "sway", t) * w, 0]
+                    if drift:
+                        d = [a + c for a, c in zip(d, drift(self.necks.index(b), t))]
+                    pose[b] = ([a + c for a, c in zip(base[b][0], d)], [0, 0, 0])
+                    put(b, "rotation", t, d)
+                    size = 1.0
+                    for t0, secs, big in gulps:                              # it goes down from the head end
+                        u = (t - t0) / secs - (len(chain) - 1 - k) * 0.7 / len(chain)
+                        size += big * math.sin(math.pi * u / 0.55) ** 2 if 0 < u < 0.55 else 0.0
+                    put(b, "scale", t, [size / swell] * 3)
+                    swell = size
+                put(head, "scale", t, [1 / swell] * 3)
+                put(head, "rotation", t, self.gaze(chain, head, pose, base, g(cs, "nod", t), g(cs, "turn", t), g(cs, "tilt", t)))
+                put(jaw, "rotation", t, [g(cs, "jaw", t), 0, g(cs, "grind", t)])
+                put(head.replace("head", "brows"), "position", t, [0, g(cs, "brow", t), 0])
+            fold = self.P.get("ear", (-34, 0, 14))
+            for side, s in (("right_ear", 1), ("left_ear", -1)):
+                e = g(C, "ears", t) + s * g(C, "ear_flick", t)
+                put(side, "rotation", t, [fold[0] * e, s * fold[1] * e, s * fold[2] * e])
+            for k, b in enumerate(self.tails):
+                late = t - 0.05 * k
+                put(b, "rotation", t, [g(C, "tail", late if t < L else L), g(C, "wag", late if t < L else L), 0])
+        bones = {}
+        for (bone, kind), frames in out.items():
+            ch = track(frames, kind)
+            if ch:
+                bones.setdefault(bone, {}).update(ch)
+        return bones
+
+    def spread(self, L, right, left=None, up=34, whole=False, fps=20):
+        """
+        How far the folded wings open, 0..1, right and left on their own. The hand opens after the arm and closes before it.
+        whole: they only lift, as they are, for somebody whose wings lie on the ground.
+        """
+        n, out = max(2, round(L * fps)), {}
+        for w in self.wings:
+            if whole:
+                for side, rows in (("right", right), ("left", left or right)):
+                    f, s = curve(rows), 1 if side == "right" else -1
+                    out[w.names["arm"].replace("right", side)] = track([(L * i / n, [0, 0, -s * up * f(L * i / n)]) for i in range(n + 1)]) or {}
+                continue
+            fold = {b: ch["rotation"]["0"]["vector"] for b, ch in w.folded().items() if "rotation" in ch}
+            wide = w.pose(up, 6, 0.35, 10, 8)
+            hand, webs = w.names["fingers"], {w.names["web1"]: w.drape, w.names["web2"]: w.drape2}
+            for b in list(fold) + [x for x in webs if x in self.m.by_name]:
+                for side, rows in (("right", right), ("left", left or right)):
+                    f, turn, size = curve(rows), [], []
+                    for i in range(n + 1):
+                        t = L * i / n
+                        k = f(t) if b not in hand else min(f(t), f(max(0.0, t - 0.06)))
+                        if b in fold:
+                            o = [(y - x) * k for x, y in zip(fold[b], wide.get(b, fold[b]))]
+                            turn.append((t, o if side == "right" else [o[0], -o[1], -o[2]]))
+                        if b in hand or b in webs:
+                            size.append((t, [1, 1, (1 / (w.squash if b in hand else webs[b])) ** k]))
+                    ch = dict(track(turn) or {}) if turn else {}
+                    ch.update(track(size, "scale") or {} if size else {})
+                    if ch:
+                        out[b.replace("right", side)] = ch
+        return out
+
+    # ---- standing, sitting and walking about: loops with nothing in them that ticks like a clock
+    def alive(self, breaths, sitting=False):
+        """
+        A few breaths long, so that nothing it does comes round with every one of them. In between it looks at things: the head goes
+        there quickly, stays, and stays level while the body breathes and shifts its weight. P["glances"]: (when, nod, turn, tilt),
+        when = 0..1 of the loop; "glances2" for a second head; "quick": seconds a look takes; "habit": f(L) -> more rows for play.
+        """
+        P, T = self.P, dict(MANNER, **self.P.get("manner", {}))["tempo"]
+        il, br = P.get("idle_len", 4.0), P.get("breath", 0.02) * (0.8 if sitting else 1)
+        L = il * breaths
+        deep = [(1.0, 0.8, 1.2, 0.9, 1.1)[i % 5] for i in range(breaths)]
+        air = curve([(0, 0)] + [x for i, d in enumerate(deep) for x in ((il * (i + 0.44), d), (il * (i + 0.94), 0), (il * (i + 1), 0))][:-1] + [(L, 0)])
+        looks = P.get("glances", ((0.1, 0, 10, 4), (0.38, -2, 0, 0), (0.55, 2, -10, -4), (0.86, 0, 0, 0)))
+        quick = P.get("quick", 0.35 * T)
+
+        def path(marks, k):
+            rows, was = [(0, 0)], 0
+            for m in marks:
+                rows += [(max(m[0] * L, rows[-1][0] + 0.01), was), (m[0] * L + quick, m[k])]
+                was = m[k]
+            return curve(rows + [(L, 0)])
+        habit = P.get("habit", lambda L: {})(L) if not sitting else {}
+        habit2 = habit.pop("second", {})
+        plus = lambda f, extra: (lambda t: f(t) + extra(t)) if extra else f
+        line = lambda h, k: curve(h[k]) if k in h else None
+        calm = 0.7 if sitting else 1.0
+        face = lambda marks, h: dict({n: plus((lambda f: lambda t: calm * f(t))(path(marks, k)), line(h, n)) for k, n in ((1, "nod"), (2, "turn"), (3, "tilt"))},
+                                     jaw=plus(lambda t: 1.6 * air(t), line(h, "jaw")), brow=plus(lambda t: 0.35 * abs(path(marks, 2)(t)) / 12, line(h, "brow")))
+        rows = dict(face(looks, habit), ears=habit.get("ears", [(0, 0), (L, 0)]), ear_flick=habit.get("ear_flick", [(0, 0), (0.33 * L, 0), (0.33 * L + 0.08, 0.35), (0.33 * L + 0.22, -0.05), (0.33 * L + 0.32, 0), (0.71 * L, 0), (0.71 * L + 0.08, -0.4),
+                    (0.71 * L + 0.2, 0.05), (0.71 * L + 0.26, -0.3), (0.71 * L + 0.42, 0), (L, 0)]), neck=plus(lambda t: -1.2 * air(t), line(habit, "neck")))
+        if not sitting:
+            a = P.get("settle", 1.1)                                                   # its weight goes from one side to the other
+            rows["roll"] = plus(curve([(0, 0), (0.1 * L, 0), (0.1 * L + 0.9 * T, a), (0.47 * L, a), (0.47 * L + 1.0 * T, -a), (0.86 * L, -a), (L, 0)]), line(habit, "roll"))
+            for k in ("drop", "pitch", "yaw", "shift"):
+                if k in habit:
+                    rows[k] = habit[k]
+        amp, axis, lag = P.get("neck_amp", 3) * (0.5 if sitting else 1), P.get("neck_axis", 0), P.get("neck_lag", 0.1)
+
+        def drift(k, t):
+            v = [0.0, 0.0, 0.0]
+            v[axis] = amp * (0.75 * math.sin(2 * math.pi * (t / L * 2 - lag * k)) + 0.35 * math.sin(2 * math.pi * (t / L * 3 - lag * k)))
+            return v
+        bones = self.play(L, second=face(P["glances2"], habit2) if "glances2" in P else None, sitting=sitting, drift=drift, chest=lambda t: br * 1.4 * air(t), fps=16, **rows)
+        for b, (rest, _) in self.standing(sitting).items():
+            if b != "body" and any(rest):
+                ch = bones.setdefault(b, {})
+                ch["rotation"] = {t: {**f, "vector": [round(a + c, 3) for a, c in zip(f["vector"], rest)]} for t, f in ch.get("rotation", const([0, 0, 0])).items()}
+        ts = [L * i / (breaths * 10) for i in range(breaths * 10 + 1)]
+        bones.setdefault("body", {}).update(track([(t, [1 + br * air(t), 1 + br * 1.4 * air(t), 1]) for t in ts], "scale"))
+
+        amp, grow, late = P.get("tail_amp", 4) * (0.5 if sitting else 1), P.get("tail_growth", 1.25), P.get("tail_lag", 0.12)
+        base = P.get("tail_curl", [[0, 18, 0]] * len(self.tails)) if sitting else P.get("tail_rest") or [[0, 0, 0]] * len(self.tails)
+        flicks = () if sitting else P.get("flicks", ())
+        for k, b in enumerate(self.tails):
+            rows = []
+            for i in range(int(L * 12) + 1):
+                t = L * i / int(L * 12)
+                y = amp * grow ** k * (0.7 * math.sin(2 * math.pi * (t / L * P.get("tail_beats", 2) - late * (k + 1))) + 0.4 * math.sin(2 * math.pi * (t / L * (P.get("tail_beats", 2) + 1) - late * (k + 1))))
+                for at, size in flicks:                                                # the tip has a mind of its own
+                    u = t - at * L - 0.05 * k
+                    if k >= len(self.tails) - 2 and 0 < u < 0.7:
+                        y += size * (1 if k == len(self.tails) - 1 else 0.4) * math.sin(2 * math.pi * u / 0.42) * (1 - u / 0.7)
+                rows.append((t, [base[k][0], base[k][1] + y, base[k][2]]))
+            bones[b] = track(rows) or {}
+        return L, bones
+
+    def tread(self, L, beat, reach, lift, duty, bob=0.5, bobs=2, waddle=0.0, yaw=0.0, gallop=0.0, nose=0.0, neck=None, amp=2.0, tail=(4, 1, None)):
+        """
+        Walking and running. A foot on the ground stays level and goes straight back at one speed, as the ground does; then it is
+        picked up, toes last, and put down further on. reach: half a step, in hips' heights; lift: how high, likewise.
+        """
+        n, out, wave_ = 24, {}, lambda t, k=1, ph=0.0: math.sin(2 * math.pi * (k * t - ph))
+        hip = {l: self.m.by_name[l + "_leg"].pivot for l in self.legs}
+        size = min(p[1] for p in hip.values())
+        base = self.standing()
+        neck = neck or [base[b][0] for b in self.necks]
+        for i in range(n + 1):
+            t = i / n
+            pitch, roll, turn = nose + gallop * wave_(t, 1, 0.2), waddle * wave_(t), yaw * wave_(t)
+            pos = [0, -0.05 * size + bob * wave_(t, bobs, 0.1), 0]
+            pose = dict(base)
+            pose["body"] = ([pitch, turn, roll], pos)
+            out.setdefault(("body", "rotation"), []).append((L * t, [pitch, turn, roll]))
+            out.setdefault(("body", "position"), []).append((L * t, pos))
+            for l in self.legs:
+                ph = (t - beat[l] + duty / 2) % 1.0
+                mid = 0.6 * (hip[l][2] - self.m.by_name[l + "_foot"].pivot[2])          # it steps about its hip, not about where it stands
+                far = reach * size
+                if ph < duty:
+                    u = ph / duty
+                    foot = (0.0, mid + far * (2 * u - 1), 9 * max(0.0, u - 0.75) / 0.25)
+                else:
+                    u = (ph - duty) / (1 - duty)
+                    e = u * u * (3 - 2 * u)
+                    foot = (lift * size * math.sin(math.pi * u ** 0.85), mid + far * (1 - 2 * e), 9 * (1 - u) + 42 * math.sin(math.pi * min(1, u * 1.25)) - 14 * math.sin(math.pi * max(0.0, u - 0.5)))
+                foot = (foot[0] + 0.075 * max(0.0, foot[2]), foot[1], foot[2])         # the toes stay above the ground too
+                for part, v in zip(("_leg", "_shin", "_foot"), self.plant(l, pitch, roll, turn, pos, foot)):
+                    out.setdefault((l + part, "rotation"), []).append((L * t, v))
+            for k, b in enumerate(self.tails):
+                v = list(tail[2][k]) if tail[2] else [0.0, 0.0, 0.0]
+                v[tail[1]] += tail[0] * self.P.get("tail_growth", 1.25) ** k * wave_(t, 1, self.P.get("tail_lag", 0.12) * (k + 1))
+                if k == 0:                                                             # and it doesn't drag its tail when its back end goes down
+                    v = [v[0] - 0.85 * pitch, v[1] - 0.7 * turn, v[2]]
+                out.setdefault((b, "rotation"), []).append((L * t, v))
+            for chain, head, _ in self.chains:
+                for b in chain:
+                    k = self.necks.index(b)
+                    v = [neck[k][0] + amp * wave_(t, bobs, 0.2 + 0.1 * k) - pitch * 0.5 / len(chain), neck[k][1] - turn * 0.6 * math.cos(2 * math.pi * 0.12 * k) / len(chain), neck[k][2]]
+                    pose[b] = (v, [0, 0, 0])
+                    out.setdefault((b, "rotation"), []).append((L * t, v))
+                out.setdefault((head, "rotation"), []).append((L * t, self.gaze(chain, head, pose, base, 1.6 * wave_(t, bobs, 0.45), 0, -roll * 0.4)))
+        bones = {}
+        for (b, kind), frames in out.items():
+            bones.setdefault(b, {}).update(track(frames, kind) or {})
+        return bones
+
+    # ---- one-off movements, each in this one's own manner (P["manner"], see MANNER)
+    def moments(self):
+        """{name: (seconds, bones)}, and for the ones that need it the eyes to go with them, as eyes_<name>."""
+        M, P = dict(MANNER, **self.P.get("manner", {})), self.P
+        T, out, gape = M["tempo"], {}, P.get("gape", 38)
+        two = bool(P.get("two_heads"))
+        shut_ = lambda *rows: self.shut(self.lids, *[(t, [1, max(0.01, v), 1]) for t, v in rows])
+
+        def reach(rows, d):
+            """rows: how far down it is, 0..1; d: what all the way down takes (see down)."""
+            return {k: times_by(rows, v) for k, v in d.items()}
+
+        # -------- eat: down to it, a bite, up a little to chew, and a swallow you can follow down its neck
+        for name, sitting in (("eat", False), ("eat_sit", True)):
+            d = self.down(M["nod"], 2.2 if sitting else 0.3, 0 if sitting else M["crouch"], sitting, M["bite"] * 1.5)
+            bite, c, n = 0.52 * T, 0.32 * T, M["chews"]
+            t0 = bite + 0.42 * T
+            t1 = t0 + n * c
+            L = t1 + 1.15 * T
+            up = M["lift"]
+            low = [(0, 0), (bite * 0.82, 1), (bite * 1.1, 1), (t0, up), (t1, up), (t1 + 0.3 * T, -0.12), (t1 + 0.62 * T, -0.08), (L, 0)]
+            jaw = [(0, 0), (bite * 0.35, 0), (bite * 0.82, M["bite"] * 1.7), (bite, 0), (t0 - 0.06 * T, 0)]
+            grind, bob, side = [(0, 0), (t0 - 0.06 * T, 0)], [(0, 0), (t0, 0)], [(0, 0), (t0 * 0.8, 0)]
+            for k in range(n):
+                a, s = t0 + k * c, 1 if k % 2 else -1
+                big = 1 - 0.18 * k
+                jaw += [(a + c * M["snap"], M["bite"] * big), (a + c * 0.86, 0.6)]
+                grind += [(a + c * 0.3, M["grind"] * s), (a + c * 0.8, -M["grind"] * s * 0.5)]
+                bob += [(a + c * 0.4, -2.5 * big), (a + c * 0.85, 2.0 * big)]
+                side += [(a + c * 0.5, M["sway"] * s)]
+            jaw += [(t1 + 0.12 * T, 0), (L, 0)]
+            nod = [(0, 0), (bite * 0.82, M["nod"]), (bite * 1.1, M["nod"]), (t0, M["nod"] * up)] + [(t, v + M["nod"] * up * (1 - 0.6 * (t - t0) / (t1 - t0))) for t, v in bob[2:]] \
+                + [(t1 + 0.32 * T, -M["toss"]), (t1 + 0.66 * T, -M["toss"] * 0.7), (L, 0)]
+            ears = [(0, 0), (bite, -0.3), (t0, 0.1)] + [(t0 + (k + 0.4) * c, M["ear_chew"] * (1 if k % 2 else 0.3)) for k in range(n)] + [(t1 + 0.4 * T, 0.5), (L, 0)]
+            wait = 0.26 * T
+            late = lambda rows: [(0, 0)] + [(min(L, t + wait), v) for t, v in rows[1:-1] if t + wait < L] + [(L, 0)]
+            r = reach(low, d)
+            second = dict(neck=late(r["neck"]), nod=late(nod), jaw=late(jaw), sway=[(0, 0), (bite, -9), (t0, 0), (L, 0)], turn=late(times_by(side + [(L, 0)], -1))) if two else None
+            out[name] = (L, self.play(L, second=second, sitting=sitting, gulps=[(t1 + 0.16 * T, 0.75 * T, M["gulp"])], nod=nod, jaw=jaw, grind=grind + [(L, 0)],
+                                      sway=[(0, 0), (bite, 7), (t0, 0), (L, 0)] if two else [(0, 0), (L, 0)], tilt=[(t, v * 0.9) for t, v in side] + [(L, 0)], ears=ears,
+                                      wag=[(0, 0), (t0, M["wag"]), (t0 + c, -M["wag"]), (t0 + 2 * c, M["wag"]), (t1 + 0.3 * T, -M["wag"] * 0.5), (L, 0)], **r))
+            # it shuts its eyes to swallow
+            out["eyes_" + name] = (L, shut_((0, 0), (t1 + 0.18 * T, 0), (t1 + 0.34 * T, 1), (t1 + 0.6 * T, 1), (t1 + 0.8 * T, 0), (L, 0)))
+
+        # -------- dig: nose to the ground, tail up, one front paw after the other. 1.6 s for everyone; how many strokes is up to them
+        L, n = 1.6, M["digs"]
+        d = self.down(M["nod"] * 0.8, 1.2, max(0.45, M["crouch"]), mouth=3)
+        low, turns = [(0, 0), (0.26, 1), (1.3, 1), (L, 0)], n / 2
+        env = curve([(0, 0), (0.18, 0), (0.34, 1), (1.26, 1), (1.45, 0), (L, 0)])
+        beat = lambda t: 2 * math.pi * turns * (t - 0.2) / 1.2
+        size = 0.3 * self.m.by_name["front_right_leg"].pivot[1]
+
+        def paws(l, t):
+            if not l.startswith("front"):
+                return 0, 0, 0
+            a, k = beat(t) + (math.pi if "left" in l else 0), env(t)
+            return k * (size * max(0.0, math.sin(a)) + 0.9 * max(0.0, -math.sin(a))), k * (size * 1.15 * math.cos(a) - size * 0.55), k * (10 - 26 * math.sin(a))
+        rock = [(0.05 * i, env(0.05 * i) * math.sin(beat(0.05 * i))) for i in range(33)]
+        out["dig"] = (L, self.play(L, feet=paws, nod=times_by(low, M["nod"] * 0.8), roll=times_by(rock, M["rock"]), turn=times_by(rock, 7), tilt=times_by(rock, 5),
+                                   tail=times_by(low, M["tail_up"]), wag=[(0, 0), (0.3, 4), (0.55, -5), (0.8, 5), (1.05, -5), (1.3, 3), (L, 0)], ears=[(0, 0), (0.3, 0.6), (1.2, 0.5), (1.4, -0.4), (L, 0)],
+                                   jaw=[(0, 0), (0.3, 3), (1.2, 3), (L, 0)], **reach(low, d)))
+        out["eyes_dig"] = (L, shut_((0, 0), (0.28, 0.4), (1.25, 0.4), (1.4, 0), (L, 0)))           # there's earth flying about
+
+        # -------- sneeze: a long breath in that catches twice, and out. It always goes off at 1.0 s. Then nobody is more surprised than it is
+        k, L = M["sneeze"], 1.0 + 1.15 * max(0.8, T)
+        end = L - 0.35 * T
+        s = k * self.room(15 * k, 27 * k, gape * 0.6, 5 * k, 2 * k)                    # a short neck has less far to go
+        nod = [(0, 0), (0.42, -9 * k), (0.52, -7 * k), (0.72, -15 * k), (0.8, -13 * k), (0.96, -23 * k), (1.03, 27 * s), (1.16, 20 * s), (1.36, -8), (end, -8), (L, 0)]
+        neck = [(0, 0), (0.42, -8 * k), (0.52, -6 * k), (0.96, -17 * k), (1.03, 15 * s), (1.18, 11 * s), (1.38, -5), (end, -5), (L, 0)]
+        jaw = [(0, 0), (0.42, 4), (0.52, 2.5), (0.72, 8), (0.8, 6), (0.96, 15), (1.02, gape * 0.6), (1.12, 2), (1.2, 0), (1.42, 5), (end, 4), (L, 0)]
+        second = dict(neck=[(0, 0), (0.7, -4), (1.0, -4), (1.12, -18), (1.6, -12), (L, 0)], nod=[(0, 0), (0.7, -3), (1.0, -3), (1.12, -12), (1.6, -6), (L, 0)], jaw=[(0, 0), (1.05, 0), (1.15, 12), (1.6, 2), (L, 0)],
+                      turn=[(0, 0), (0.6, -16), (1.0, -16), (1.14, 6), (1.35, -26), (end, -26), (L, 0)], tilt=[(0, 0), (1.35, 9), (end, 9), (L, 0)], brow=[(0, 0), (1.1, 1.0), (end, 0.9), (L, 0)]) if two else None
+        out["sneeze"] = (L, self.play(L, second=second, nod=nod, neck=neck, jaw=jaw, pitch=[(0, 0), (0.94, -3 * k), (1.03, 5 * s), (1.2, 2), (1.4, 0), (L, 0)],
+                                      drop=[(0, 0), (0.94, -0.7), (1.04, 2.0 * s), (1.22, 0.8), (1.42, 0), (L, 0)], shift=[(0, 0), (0.94, 0.6), (1.05, 1.9 * k), (1.35, 0.6), (end, 0.4), (L, 0)],
+                                      ears=[(0, 0), (0.9, 0.7), (1.03, 1), (1.18, 0.2), (1.38, -0.6), (end, -0.6), (L, 0)], brow=[(0, 0), (0.9, 0.5), (1.03, -0.4), (1.36, 0.9), (end, 0.9), (L, 0)],
+                                      tail=[(0, 0), (0.95, -2), (1.05, 6 * k), (1.35, 1), (L, 0)], wag=[(0, 0), (1.0, 0), (1.08, 6), (1.2, -5), (1.36, 0), (L, 0)]))
+        out["eyes_sneeze"] = (L, shut_((0, 0), (0.7, 0.35), (0.92, 0.7), (1.0, 1), (1.22, 1), (1.32, 0), (end, 0), (end + 0.08, 1), (end + 0.18, 0), (L, 0)))
+
+        # -------- snatch: draws back, strikes (at 0.3 s), and tips it down its throat
+        d, L = self.down(M["nod"] * 0.8, 0.0, M["crouch"], mouth=gape * 0.3), 0.75 + 0.55 * max(0.8, T)
+        t = 0.62 + 0.1 * T
+        low = [(0, 0), (0.15, -0.16), (0.3, 1), (0.37, 1), (t, -0.2), (t + 0.18, -0.15), (L, 0)]
+        nod = [(0, 0), (0.15, -10), (0.3, M["nod"] * 0.8), (0.37, M["nod"] * 0.8), (t, -14 - M["toss"]), (t + 0.18, -8 - M["toss"]), (L, 0)]
+        jaw = [(0, 0), (0.12, 4), (0.26, gape * 0.75), (0.32, 0), (t - 0.08, 0), (t + 0.02, gape * 0.45), (t + 0.14, 0), (L, 0)]
+        second = dict(neck=[(0, 0), (0.3, -6), (t, -10), (L, 0)], nod=[(0, 0), (0.3, 4), (t, -8), (L, 0)], turn=[(0, 0), (0.25, -12), (t, -24), (t + 0.2, -20), (L, 0)], jaw=[(0, 0), (t, 0), (t + 0.12, 14), (L, 0)]) if two else None
+        out["snatch"] = (L, self.play(L, second=second, nod=nod, jaw=jaw, gulps=[(t + 0.1, 0.55, M["gulp"])], ears=[(0, 0), (0.28, 0.9), (0.4, 0.5), (t, 0.2), (L, 0)],
+                                      tilt=[(0, 0), (0.37, 0), (0.48, 12), (0.58, -10), (t + 0.05, 4), (L, 0)], tail=[(0, 0), (0.15, -3), (0.32, 5), (L, 0)],
+                                      wag=[(0, 0), (0.3, 3), (t, -5), (t + 0.25, 3), (L, 0)], shift=[(0, 0), (0.15, 0.9), (0.31, -1.2), (t, 0), (L, 0)], **reach(low, d)))
+
+        # -------- bow: the day it truly trusts you. All the way down, slowly, eyes shut, and it stays there
+        for name, sitting in (("bow", False), ("bow_sit", True)):
+            d = self.down(M["bow_nod"], 0.8 if sitting else 0.25, 0 if sitting else max(0.55, M["crouch"]), sitting)
+            t1 = 1.5 + 0.7 * T
+            t2, L = t1 + 2.5, t1 + 2.5 + 1.0 + 0.7 * T
+            h = M["doubt"]                                                             # how long it thinks about it halfway
+            low = [(0, 0), (t1 * 0.42, 0.42), (t1 * (0.42 + h), 0.42 - 0.2 * h), (t1, 1), (t1 + 0.9, 0.965), (t1 + 1.9, 1), (t2, 1), (t2 + (L - t2) * 0.7, 0.02), (L, 0)]
+            lean = M["lean"]
+            nod = [(0, 0), (t1 * 0.4, M["bow_nod"] * 1.5 + 3), (t1, M["bow_nod"]), (t2, M["bow_nod"]), (t2 + (L - t2) * 0.55, -5), (L, 0)]
+            r = reach(low, d)
+            second = None
+            if two:                                                                    # one of them has to be shown
+                lag = 0.55
+                second = dict(neck=[(0, 0), (0.5, -4)] + [(t + lag * (1 - t / t2) if t < t2 else t + 0.1 * (L - t) / (L - t2), v) for t, v in r["neck"][1:-1]] + [(L, 0)],
+                              nod=[(0, 0), (0.5, 0)] + [(t + lag * (1 - t / t2) if t < t2 else t, v) for t, v in nod[1:-1]] + [(L, 0)], turn=[(0, 0), (0.5, -22), (1.0, -20), (1.6, -5), (t1, -6), (t2, -6), (L, 0)],
+                              tilt=[(0, 0), (t1, -lean), (t2, -lean), (L, 0)])
+            out[name] = (L, self.play(L, second=second, sitting=sitting, nod=nod, tilt=[(0, 0), (t1 * 0.8, 0), (t1 + 0.3, lean), (t2, lean), (L, 0)], turn=[(0, 0), (t1, -6 if two else 0), (t2, -6 if two else 0), (L, 0)],
+                                      ears=[(0, 0), (t1 * 0.4, 0.2), (t1, 0.85), (t2, 0.8), (L - 0.3, -0.2), (L, 0)], brow=[(0, 0), (t1, 0.35), (t2, 0.35), (L, 0)],
+                                      tail=[(0, 0), (t1, -M["tail_up"] * 0.25), (t2, -M["tail_up"] * 0.25), (L, 0)], wag=[(0, 0), (t1, 3), (t1 + 1.2, -2.5), (t2, 2), (L, 0)], **r))
+            shut_at = 0.12 if two else 0.0
+            out["eyes_" + name] = (L, shut_((0, 0), (t1 * 0.45, 0.3), (t1 * (0.5 + h), 0.3), (t1 * 0.98 + shut_at, 1), (t2 + 0.25, 1), (t2 + 0.8, 0.45), (L - 0.15, 0), (L, 0)))
+
+        # -------- look: what's that, then? One ear up, and the other
+        a, L = M["tilt"], 0.5 + 2.1 * T
+        q = L / 2.6
+        tilt = [(0, 0), (0.34 * q, a), (0.52 * q, a * 0.9), (1.05 * q, a), (1.4 * q, -a * 0.85), (1.6 * q, -a * 0.8), (2.1 * q, -a * 0.85), (L, 0)]
+        second = dict(tilt=times_by(tilt, -1), nod=[(0, 0), (0.4 * q, 4), (2.0 * q, 3), (L, 0)], neck=[(0, 0), (0.4 * q, 4), (1.4 * q, -4), (L, 0)], brow=[(0, 0), (0.4 * q, 1.0), (2.1 * q, 0.8), (L, 0)]) if two else None
+        out["look"] = (L, self.play(L, second=second, tilt=tilt, turn=times_by(tilt, 0.22), sway=times_by(tilt, 0.3), nod=[(0, 0), (0.34 * q, 3), (1.05 * q, 2), (1.22 * q, -3), (1.4 * q, 4), (2.1 * q, 3), (L, 0)],
+                                    neck=[(0, 0), (0.34 * q, M["peer"]), (1.05 * q, M["peer"]), (1.4 * q, M["peer"] * 1.3), (2.1 * q, M["peer"] * 1.2), (L, 0)], ears=[(0, 0), (0.25 * q, -0.55), (2.1 * q, -0.5), (L, 0)],
+                                    ear_flick=times_by(tilt, 0.4 / a), brow=[(0, 0), (0.3 * q, 0.7), (1.1 * q, 0.6), (1.4 * q, 0.8), (2.1 * q, 0.7), (L, 0)], wag=[(0, 0), (0.5 * q, 3), (1.4 * q, -4), (2.0 * q, 3), (L, 0)]))
+
+        # -------- yawn: slowly, all of it, and a little shake to finish
+        L, b = 1.6 + 2.0 * T, 0.55 + 0.75 * T
+        c = b + 0.35 + 0.35 * T
+        e = c + 0.45 * T
+        nod = [(0, 0), (b * 0.35, 3), (b, -15), (c, -19), (e, 2), (L, 0)]
+        wide = [(0, 0), (b * 0.3, 1.5), (b * 0.75, gape * 0.62), (b, gape * 0.88), (c, gape), (e - 0.1, 3), (e, 0), (e + 0.16, 4), (e + 0.3, 0), (L, 0)]
+        shake_ = [(0, 0), (e + 0.1, 0), (e + 0.2, 9), (e + 0.32, -9), (e + 0.44, 6), (e + 0.56, -4), (min(L - 0.05, e + 0.7), 0), (L, 0)]
+        second = dict(jaw=[(0, 0), (c - 0.35, 0), (c + 0.2, gape * 0.7), (c + 0.55, gape * 0.8), (min(L - 0.1, c + 1.05), 0), (L, 0)], nod=[(0, 0), (b, 3), (c + 0.4, -14), (min(L - 0.1, c + 1.1), 2), (L, 0)],  # it's catching
+                      neck=[(0, 0), (b, 3), (c + 0.4, -8), (L, 0)], turn=[(0, 0), (b * 0.6, -14), (b, -14), (c + 0.1, 0), (L, 0)], tilt=[(0, 0), (L, 0)]) if two else None
+        out["yawn"] = (L, self.play(L, second=second, nod=nod, jaw=wide, neck=[(0, 0), (b * 0.35, 4), (b, -12), (c, -16), (e, 3), (L, 0)], tilt=shake_, ears=[(0, 0), (b, 0.9), (c, 1), (e, 0.3), (e + 0.2, -0.3), (L, 0)],
+                                    brow=[(0, 0), (b, 0.6), (c, 0.7), (e, 0), (L, 0)], pitch=[(0, 0), (b, 1.5), (c, 2), (e, 0), (L, 0)], drop=[(0, 0), (b, 0.6), (c, 0.9), (e, 0), (L, 0)],
+                                    tail=[(0, 0), (b, 3), (c, 4), (e, 0), (L, 0)], wag=[(0, 0), (c, 0), (e + 0.2, 5), (e + 0.4, -4), (L, 0)]))
+        out["eyes_yawn"] = (L, shut_((0, 0), (b * 0.7, 0.45), (b, 0.6), (c, 0.75), (e - 0.05, 0.55), (e + 0.12, 1), (e + 0.5, 1), (min(L - 0.1, e + 0.75), 0), (L, 0)))
+
+        # -------- spring: down on its knees and off. Nothing here touches its wings or feet, which are already busy flying
+        out["spring"] = (0.5, merge({"root": {"position": kf((0, [0, 0, 0]), (0.12, [0, -min(3.2, P.get("sit_drop", 7) * 0.5), 0]), (0.3, [0, 0.5, 0]), (0.5, [0, 0, 0]))}},
+                                    self.bend((0, [0, 0, 0]), (0.12, [12, 0, 0]), (0.3, [-6, 0, 0]), (0.5, [0, 0, 0]))))
+
+        # -------- land (it comes in with its wings still open, and they are folding by themselves as this starts): the wings catch the last of the air, the legs give, the feet stay where they came down, and the wings go away one at a time
+        w, L = M["weight"], 0.75 + 0.35 * T
+        dip = 0.3 * w * min(self.m.by_name[l + "_leg"].pivot[1] for l in self.legs)
+        t = 0.16 + 0.06 * w
+        early = 1.0 if M["wing_whole"] else 0.2                                        # wings that nearly touch the ground have to be up at once
+        nose, tip, lean = 13 * w, 7 * w, 4.5 * w
+        while nose > -40 and self.room(nose, tip, 3, lean, dip) < 1:                   # a low head has to come up to stay off the ground
+            nose, tip, lean, dip = nose - 3, max(-4, tip - 1), max(2, lean - 0.2), dip * 0.98
+        out["land"] = (L, merge(
+            self.play(L, drop=[(0, 0), (t, dip), (t * 1.35, dip), (0.55 * L, -0.06 * dip), (0.72 * L, 0.12 * dip), (L, 0)], pitch=[(0, 0), (t * 0.6, -4 * w), (t * 1.4, lean), (0.6 * L, -1), (L, 0)],
+                      neck=[(0, 0), (t * 0.7, -5), (t * 1.4, nose), (0.6 * L, -5), (L, 0)], nod=[(0, 0), (t * 1.4, tip), (0.6 * L, -4), (L, 0)], jaw=[(0, 0), (t * 1.4, 3), (0.55 * L, 0), (L, 0)],
+                      ears=[(0, 0), (t, 0.8), (0.55 * L, -0.2), (L, 0)], tail=[(0, 0), (t, 4), (t * 1.8, -4), (0.7 * L, 1), (L, 0)]),
+            self.spread(L, up=M["wing_up"], whole=M["wing_whole"], right=[(0, 0), (0.08, early), (0.22, 0.6), (0.3, 0.5), (0.54, 0.05), (0.62, 0.09), (0.72, 0), (L, 0)],
+                        left=[(0, 0), (0.08, early), (0.22, 0.6), (0.38, 0.52), (0.68, 0.05), (0.76, 0.1), (0.86, 0), (L, 0)])))
+
+        # -------- stretch: like a cat. Front paws stay, chest goes down between them
+        L = 1.5 + 1.1 * T
+        a, b, c = 0.8 * T ** 0.5, 1.3 * T ** 0.5, 1.75 * T ** 0.5
+        chest, lean, wide = 0.24 * self.m.by_name["front_right_leg"].pivot[1], 12, gape * 0.75
+        while chest > 0.5 and self.room(-24, -18, wide, lean, chest * 1.1) < 1:
+            chest, lean, wide = chest * 0.92, lean * 0.95, wide * 0.97
+        out["stretch"] = (L, self.play(L, pitch=[(0, 0), (a, lean * 0.92), (c, lean), (L - 0.2, 0), (L, 0)], drop=[(0, 0), (a, chest), (c, chest * 1.1), (L - 0.2, 0), (L, 0)], shift=[(0, 0), (a, 2.6), (c, 3.0), (L - 0.2, 0), (L, 0)],
+                                       neck=[(0, 0), (a, -20), (c, -24), (L, 0)], nod=[(0, 0), (a, -10), (b, -20), (c, -18), (L, 0)], jaw=[(0, 0), (a, 4), (b, wide), (c, wide), (c + 0.35, 0), (L, 0)],
+                                       ears=[(0, 0), (b, 0.9), (c, 0.9), (L, 0)], tail=[(0, 0), (a, 5), (c, 7), (L, 0)], wag=[(0, 0), (c, 0), (c + 0.25, 4), (c + 0.5, -3), (L, 0)]))
+        out["eyes_stretch"] = (L, shut_((0, 0), (a, 0.5), (b, 1), (c, 1), (c + 0.4, 0.2), (L, 0)))
+        return out
 
     # ---- the whole set
     def build(self):
@@ -707,46 +1389,40 @@ class Anim:
         rest, fly_neck = P.get("neck_rest"), P.get("neck_fly")
         # a neck that stretches forward to fly takes the head down with it, so the head has to look back up
         level = {h: {"rotation": const([-0.9 * (fly_neck[0][0] if P.get("two_heads") else sum(v[0] for v in fly_neck)) if fly_neck else 0, 0, 0])} for h in self.heads}
-        il, br = P.get("idle_len", 4.0), P.get("breath", 0.02)
-        look, tilt = P.get("look", 8), P.get("tilt", 0)
-        put("idle", il, merge(
-            {"body": {"scale": kf((0, [1, 1, 1]), (il / 2, [1 + br, 1 + br * 1.4, 1]), (il, [1, 1, 1]))}},
-            self.neck(il, P.get("neck_amp", 3), base=rest),
-            {"head": {"rotation": kf((0, [0, 0, 0]), (il * 0.25, [0, look, tilt]), (il * 0.5, [-3, 0, 0]), (il * 0.75, [0, -look, -tilt]), (il, [0, 0, 0]))}},
-            self.jaw((0, 0), (il * 0.82, 0), (il * 0.88, P.get("yawn", 10)), (il * 0.95, 0), (il, 0)),
-            self.tail(il, P.get("tail_amp", 4), base=P.get("tail_rest")),
-            self.folded(1.2, il), ex("idle_extra", il)))
+        if "manner" in P:
+            il, idle = self.alive(P.get("breaths", 3))
+        else:                                                                          # the giants: one slow breath and a look either way
+            il, br, look, tilt = P.get("idle_len", 4.0), P.get("breath", 0.02), P.get("look", 8), P.get("tilt", 0)
+            idle = merge({"body": {"scale": kf((0, [1, 1, 1]), (il / 2, [1 + br, 1 + br * 1.4, 1]), (il, [1, 1, 1]))}}, self.neck(il, P.get("neck_amp", 3), base=rest),
+                         {"head": {"rotation": kf((0, [0, 0, 0]), (il * 0.25, [0, look, tilt]), (il * 0.5, [-3, 0, 0]), (il * 0.75, [0, -look, -tilt]), (il, [0, 0, 0]))}},
+                         self.tail(il, P.get("tail_amp", 4), base=P.get("tail_rest")))
+        put("idle", il, merge(self.folded(1.2, il), idle, ex("idle_extra", il)))
 
-        wl, sw = P.get("walk_len", 1.0), P.get("stride", 22)
         fr, fl, br_, bl = "front_right", "front_left", "back_right", "back_left"
-        walk = {fr: 0.0, bl: 0.12, fl: 0.5, br_: 0.62}
+        # (length: as long as it takes the ground to pass under a step at the speed DragonEntity plays it for, or nearly)
+        reach_, hip = P.get("step", 0.58), min(self.m.by_name[l + "_leg"].pivot[1] for l in self.legs)
+        wl = round(P.get("unhurried", 1.15) * 2 * reach_ * hip / (0.6 * 0.13 * 320), 2)
         put("walk", wl, merge(
-            {"body": {"position": wave(wl / 2, P.get("bob", 0.5), 1), "rotation": wave(wl, P.get("waddle", 2), 2)}},
-            self.neck(wl / 2, 2, base=rest), self.tail(wl, P.get("tail_amp", 4) * 1.5, base=P.get("tail_rest")),
-            self.folded(), self.gait(wl, sw, P.get("lift", 34), walk), ex("walk_extra", wl)))
-        rl = P.get("run_len", wl * 0.62)
-        run = {fr: 0.0, fl: 0.12, br_: 0.5, bl: 0.62}
+            self.tread(wl, {fr: 0.0, bl: 0.12, fl: 0.5, br_: 0.62}, reach_, P.get("step_lift", 0.24), 0.6, bob=P.get("bob", 0.5) * 0.7, waddle=P.get("waddle", 2), yaw=P.get("walk_yaw", 0),
+                       tail=(P.get("tail_amp", 4) * 1.5, 1, P.get("tail_rest"))), self.folded()))
+        rl = round(P.get("unhurried", 1.15) * 2 * reach_ * 1.2 * hip / (0.4 * 0.3 * 320), 2)
         put("run", rl, merge(
-            {"body": {"position": wave(rl, P.get("bob", 0.5) * 2.6, 1), "rotation": wave(rl, P.get("gallop", 6), 0, phase=0.2)}},
-            self.neck(rl, 6, axis=0, base=fly_neck or rest), self.tail(rl, 5, axis=0, base=P.get("tail_fly")), level,
-            self.folded(), self.gait(rl, sw * 1.7, P.get("lift", 34) * 1.6, run), ex("walk_extra", rl)))
+            self.tread(rl, {fr: 0.0, fl: 0.12, br_: 0.5, bl: 0.62}, reach_ * 1.2, P.get("step_lift", 0.24) * 1.4, 0.4, bob=P.get("bob", 0.5) * 2, bobs=1, yaw=P.get("walk_yaw", 0) * 0.6,
+                       gallop=P.get("gallop", 6), neck=fly_neck, amp=4, tail=(3.5, 0, P.get("tail_fly"))), self.folded()))
 
         drop = P.get("sit_drop", 7)
         lie_f, lie_b = P.get("lie_front", (-62, -28, 88)), P.get("lie_back", (-46, 92, -48))
-        put("sit", 4.0, merge(
-            {"body": {"position": const([0, -drop, 0]), "scale": kf((0, [1, 1, 1]), (2, [1.02, 1.03, 1]), (4, [1, 1, 1]))}},
-            self.legs_pose(lie_f, lie_b), self.neck(4.0, 1.5, base=P.get("neck_sit", rest)),
-            self.tail(4.0, 2, base=P.get("tail_curl", [[0, 18, 0]] * len(self.tails))), self.folded(1.0, 4.0),
-            self.nod((0, [6, 0, 0]), (2, [4, 6, 0]), (4, [6, 0, 0])), ex("sit_extra", 4.0)))
+        il, idle = self.alive(P.get("breaths", 3), sitting=True)
+        put("sit", il, self.settle(merge(self.folded(1.0, il), idle, {"body": {"position": const([0, -drop, 0])}}, self.legs_pose(lie_f, lie_b), ex("sit_extra", il)), 1.2))
         nk = len(self.necks)
         curl = P.get("sleep_neck", [[14, 34, 0]] + [[8, 30, 0]] * (nk - 1))
-        put("sleep", 6.0, merge(
+        put("sleep", 6.0, self.settle(merge(
             {"body": {"position": const([0, -drop, 0]), "rotation": const([0, 0, P.get("sleep_roll", 3)]),
                       "scale": kf((0, [1, 1, 1]), (3, [1.03, 1.05, 1]), (6, [1, 1, 1]))}},
             self.legs_pose(P.get("sleep_front", lie_f), lie_b), self.neck(6.0, 0.8, axis=0, base=curl),
             self.tail(6.0, 1, base=P.get("sleep_tail", [[0, 30, 0]] * len(self.tails))), self.folded(0.8, 6.0),
             self.nod((0, P.get("sleep_head", [10, 12, 6])), (6, P.get("sleep_head", [10, 12, 6]))),
-            self.shut(self.lids, (0, [1, 1, 1]))))
+            self.shut(self.lids, (0, [1, 1, 1])))))
 
         tuck = self.legs_pose(P.get("tuck_front", (34, -72, 50)), P.get("tuck_back", (62, 26, 34)))
         fl = P.get("flap_len", 0.7)
@@ -819,6 +1495,10 @@ class Anim:
             {"body": {"rotation": kf((0, [0, 0, 0]), (0.8, [13, 0, 0]), (1.6, [13, 0, 0]), (2.6, [0, 0, 0]))}},
             self.bend((0, [0, 0, 0]), (0.8, [-34, 0, 0]), (1.6, [-38, 0, 0]), (2.6, [0, 0, 0])),
             self.jaw((0, 0), (0.8, 4), (1.2, P.get("gape", 38) * 0.8), (1.7, P.get("gape", 38) * 0.8), (2.1, 0), (2.6, 0))), once=True)
+
+        if "manner" in P:
+            for name, (L, bones) in self.moments().items():                            # these replace the plain ones above
+                put(name, L, bones, once=True)
 
         # ---- one wing held out like a roof, for somebody sitting beside it. Only that wing: the rest goes on with what it was doing
         # (up, bend, curl) for each of them, measured lying down so that somebody 1.8 blocks tall fits under it with room to spare

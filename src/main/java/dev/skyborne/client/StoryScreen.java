@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntitySpawnReason;
 
 /**
@@ -54,6 +55,13 @@ public class StoryScreen extends Screen {
                 d.setGenes(this.dragon.getGenes());
                 d.setStarlit(this.dragon.isStarlit());
                 d.setDragonSaddled(this.dragon.hasDragonSaddle());
+                d.setCloth(this.dragon.getCloth());
+                d.setBags(this.dragon.hasBags());
+                d.setGarland(this.dragon.hasGarland());
+                if (this.dragon.isBaby()) {
+                    d.setGrowth(this.dragon.getGrowth());
+                    d.setAge(AgeableMob.BABY_START_AGE);
+                }
                 this.portrait = d;
             }
         }
@@ -99,7 +107,8 @@ public class StoryScreen extends Screen {
         int x = this.left + 10, y = this.top + 10;
         float spin = Mth.sin((Util.getMillis() % 14000L) / 14000.0F * Mth.TWO_PI) * 6.0F;
         try {
-            int size = Math.round(27 * (this.dragon.isBaby() ? 0.75F : 1.0F));
+            // a hatchling is drawn small already: hold it closer, but leave it looking like the small one it is
+            int size = Math.round(this.portrait.isBaby() ? 27 * Mth.lerp(this.portrait.getGrowth(), 0.6F, 0.9F) / this.portrait.getAgeScale() : 27);
             InventoryScreen.renderEntityInInventoryFollowsAngle(g, x + 2, y + 2, x + 116, y + 98, size, 0.0F, spin, -0.35F, this.portrait);
         } catch (RuntimeException e) {
             if (!this.warned) Skyborne.LOGGER.warn("Dragon portrait failed", e);

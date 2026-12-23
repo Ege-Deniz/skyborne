@@ -22,12 +22,15 @@ public final class WorldClosed {
         WildFlock.forget();
         Carry.forget();
         Shelter.forget();
+        dev.skyborne.entity.Companion.forget();
         SkyLanternEntity.forget();
         LanternNight.forget();
         GreatCrossing.forget();
         Starfall.forget();
         ElderSightings.forget();
+        ThreeNotes.forget();
         HavenSite.forget();
+        HollowRealm.forget();
         Somewhere.forget();
     }
 }

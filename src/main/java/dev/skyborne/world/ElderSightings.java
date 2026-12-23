@@ -39,13 +39,33 @@ public final class ElderSightings {
             current.discard(); // it has flown out of the part of the world that is awake
             current = null;
         }
-        if (level.getGameTime() < restUntil && restUntil - level.getGameTime() <= REST) return;
+        if (resting(level)) return;
         RandomSource r = level.getRandom();
         for (ServerPlayer p : level.players()) {
             if (p.getY() < 185 || !(p.getVehicle() instanceof DragonEntity d) || !d.isFlyingNow() || r.nextInt(CHANCE) != 0) continue;
             if (summon(level, p)) restUntil = level.getGameTime() + REST;
             return;
         }
+    }
+
+    static boolean resting(ServerLevel level) {
+        return level.getGameTime() < restUntil && restUntil - level.getGameTime() <= REST;
+    }
+
+    /** Somebody asked it to. It comes in low, not quite over them, and has a look at who that was. */
+    static void visit(ServerLevel level, Vec3 from, Vec3 over) {
+        ElderEntity elder = ModEntities.ELDER.get().create(level, EntitySpawnReason.EVENT);
+        if (elder == null) return;
+        Vec3 way = over.subtract(from).multiply(1, 0, 1).normalize(), at = from.add(way.yRot((float) Math.PI / 2).scale(34));
+        while (from.distanceToSqr(over.with(net.minecraft.core.Direction.Axis.Y, from.y)) > 60 * 60 && !level.isPositionEntityTicking(BlockPos.containing(at))) {
+            at = at.add(way.scale(16));
+            from = from.add(way.scale(16));
+        }
+        elder.snapTo(at.x, from.y + 10, at.z, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), 0F);
+        elder.comeLow(from.y);
+        current = elder;
+        restUntil = level.getGameTime() + REST;
+        level.addFreshEntity(elder);
     }
 
     /** It comes out of the haze ahead and to one side, already on its way past. */

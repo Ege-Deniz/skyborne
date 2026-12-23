@@ -28,7 +28,13 @@ Cut it loose with shears, a sword, an axe, or your bare hands if that's all you 
 
 **An open hand.** You can win a wild dragon over with fish. Or you can crouch down with nothing in your hand, look at something else, and wait. It thinks about that. It comes a step closer. Stare and it backs off. Stay put, and in the end there's a nose against your palm.
 
-**The bond.** There's no number to grind. A dragon you've just tamed is wary of you: it won't take a saddle, and it watches you from a distance. Feed it, fly with it, give it somewhere to live, and it warms up. First it carries you. Then it breathes fire when you ask. Then it learns its own skill for you. When you come back after being away, a dragon that likes you trots over and nuzzles you. Hit it on purpose and it remembers.
+**The bond.** There's no number to grind. A dragon you've just tamed is wary of you: put a saddle on it and it'll carry you, but it holds its fire when you ask, and on the ground it watches you from a distance. One you won with an empty hand trusts you sooner. Feed it, fly with it, give it somewhere to live, and it warms up. First it carries you. Then it breathes fire when you ask. Then it learns its own skill for you. When you come back after being away, a dragon that likes you trots over and nuzzles you. Hit it on purpose and it remembers.
+
+**It doesn't die on you.** A dragon that's had all it can take goes down, and if you're on its back it sets you down first. Bring it something to eat, or just sit with it, and it gets its feet under it again. (Somebody who wants the other kind of story can turn that on.)
+
+**It finds you.** Die a long way from home, or walk through a gate it doesn't fit, and look up a minute later.
+
+> **The saddle** is five leather, one string and two iron ingots: leather in a row of three, then leather, string, leather, then the two irons underneath. It shows up in your recipe book once you've cut a dragon loose or tamed one.
 
 ## Nine of them
 
@@ -40,7 +46,7 @@ Each has its own body, size, speed, handling, breath, voice and home, and moves 
 
 | | What it is | Breath | Skill (R, once it trusts you) | Lives in |
 |---|---|---|---|---|
-| **Nightglide** | a curious cat with bat wings; the fastest and nimblest | a plasma bolt that bursts | **Shadow Veil:** you both turn invisible and surge forward | forests, hills |
+| **Nightglide** | a curious cat with bat wings; the fastest of them | a plasma bolt that bursts | **Shadow Veil:** you both turn invisible and surge forward | forests, hills |
 | **Cinderhorn** | a walking boulder with a temper and frantic little wings | lava spit, the biggest blast | **Magma Quake:** drops like a meteor | badlands, savanna |
 | **Tidewyrm** | a sea serpent; flies underwater, too | scalding steam that shoves | **Tidal Roar:** throws enemies back and heals your side | beaches, rivers |
 | **Rimeback** | an old king with antlers and the widest wings | frost that slows, and ices over water | **Winter's Wake:** ten seconds of free boosting | snowy places |
@@ -48,7 +54,7 @@ Each has its own body, size, speed, handling, breath, voice and home, and moves 
 | **Thornquill** | a puppy full of quills; bounces | a fan of five spines | **Quill Nova:** spines in every direction | plains |
 | **Duneskate** | wide and flat; at rest it's two eyes in the sand | sand that blinds | **Dust Devil:** a whirlwind that carries you both up | deserts |
 | **Mirehood** | a swamp crocodile with a hood and a garden on its back | spores that poison and slow | **Mire Fog:** whatever is hunting you gets lost in it | swamps, jungles |
-| **Lumenmoth** | four painted wings and a lantern for a tail | too much light: enemies forget who they were after | **Lullaby:** everything that wanted to hurt you sits down | cherry groves, meadows |
+| **Lumenmoth** | four painted wings, a lantern for a tail, and it turns on the spot | too much light: enemies forget who they were after | **Lullaby:** everything that wanted to hurt you sits down | cherry groves, meadows |
 
 Every species comes in five coats: four you'll meet in the wild, and a rare one you'll mostly have to breed or hunt for. A dragon carries two coats, one from each parent, and shows one, so two ordinary-looking dragons can surprise you. Each one also has a temper: brave, shy, playful, lazy or greedy.
 
@@ -60,9 +66,11 @@ Carry a **Dragon Codex** (book, gold ingot, feather) and every species you get n
   <img src="docs/site/img/crossing.jpg" alt="A sea dragon and two people on a hilltop at sunrise, watching families of dragons cross the sky" width="100%">
 </p>
 
-The flying is built for feel, not realism. The dragon looks where you look, on a spring that never overshoots. You can't stall, and cruising is free. Dive, and the speed carries through the pull-out, so a long swoop low over the water feels as big as it looks. Touch the ground too fast and you bounce back up and keep going.
+The flying is built for feel, not realism. The dragon looks where you look, on a spring that never overshoots. You can't stall, and cruising is free. Dive, and the speed carries through the pull-out, so a long swoop low over the water feels as big as it looks. Skim the ground too fast and you bounce back up and keep going.
 
-Fly well and it flies better: skim low, thread a gap between two trees, pull out late, roll. A full flow bar and Sprint gives you a **Surge**. Nobody is counting points.
+Fly well and it flies better: skim low, thread a gap between two trees, pull out late, roll. When it's all going right you feel it: the view opens, the wind lifts, the wings leave a trail. Press Sprint then for a **Surge**. Nobody is counting points.
+
+**To land,** look down at the ground and let go. It opens its wings and sets itself down.
 
 **It will catch you.** Fall off something high with a loyal dragon nearby and it's already on its way. Or press **B** and jump on purpose.
 
@@ -72,7 +80,7 @@ Fly well and it flies better: skim low, thread a gap between two trees, pull out
 | W / S | walk, back up | faster; brake, or hover when slow |
 | A / D | strafe | turn tighter; tap twice for a barrel roll |
 | Space | take off | climb |
-| Shift | get off | dive |
+| Shift | get off | dive; near the ground, land |
 | Sprint | run | hold to go faster |
 | Attack | | breathe fire, frost, lightning or whatever it breathes |
 | Right-click | take along whoever is standing there | whatever makes sense: pick up what's under you, let it go, or use its own skill |
@@ -90,7 +98,7 @@ That's everything you need. Three more keys are there if you want them: **B** le
 <td width="50%"><img src="docs/site/img/hatchling.jpg" alt="A player with a small green dragon sitting on their head among cherry trees"></td>
 </tr>
 <tr>
-<td valign="top"><b>And then it rains.</b> Sit down next to a dragon that likes you and it puts a wing over you. The rain stops falling where you are, and you can hear it on the wing instead. Fall asleep there, and in the morning you'll know what it dreamed about.</td>
+<td valign="top"><b>And then it rains.</b> Stand quietly beside a dragon that trusts you and it puts a wing over you. The rain stops falling where you are, and you can hear it on the wing instead. At night, crouch under there and keep still. You'll dream about something the two of you did.</td>
 <td valign="top"><b>Carry it on your head.</b> A hatchling is small enough to sit up there. Jump off something and it beats its wings as hard as it can, and you come down slower than you should.</td>
 </tr>
 <tr>
@@ -109,7 +117,7 @@ That's everything you need. Three more keys are there if you want them: **B** le
   <img src="docs/site/img/village.jpg" alt="Haven at dusk, seen from above: the bones of an enormous dragon curled up asleep on the shore, with a lamplit village built inside them" width="100%">
 </p>
 
-**The aerie.** A dragon is only as strong as its home. Put down a **Roost** and right-click it: it tells you what it thinks of the place and what to build next. Space, a way out to the sky, warmth, bedding, a hoard, height, a full trough. A better home means a stronger dragon, and one that brings you things at dawn.
+**The aerie.** A dragon is only as strong as its home. Put down a **Roost** and right-click it: it tells you what your dragon likes about the place and what it keeps looking at. Room to stretch, a way out to the sky, something warm, something soft, something shiny, a high place, a full trough. A better home means a stronger dragon, and one that brings you things at dawn.
 
 **Dragons with jobs.** Give one a roost and it finds something to do about the place. The Cinderhorn breathes on the furnace. The Tidewyrm waters the garden. The Nightglide can't stand a mess and puts what's lying about into the chest. All nine have something, and nobody tells them to do it.
 
@@ -119,18 +127,18 @@ Maren, Tobb, Isla, Oren and Pip live there, each with a dragon of their own that
 
 It only goes where nobody has lived and nothing else stands, and a setting keeps it out of your world altogether. To have one right here, with nine dragons that are already yours, run `/skyborne haven` or use a **Haven Charter** in creative. It takes up a round piece of country about 150 blocks across. If the sea is near it turns to face it, so a beach is best.
 
-**The goat run.** Ring the bell on the green twice, and somebody lets the goats out. Snatch them off the hill, drop them in your basket from the air, and roll if somebody comes up beside you, because they're after yours. Nobody has ever got Old Marigold into a basket.
+**The goat run.** Ring the bell on the green twice, and somebody lets the goats out. Snatch them off the hill, drop them in your basket from the air, and roll if somebody comes up beside you, because they're after yours. They say nobody has ever got Old Marigold into a basket.
 
 <details>
 <summary><b>Everything for the home</b></summary>
 <br>
 
-- **Roost:** a nest block. Sneak-right-click to give your nearest dragon a home. *Burrow, Nest, Roost, Aerie, Sky Citadel*: each step gives your dragon more stamina and wingpower.
+- **Roost:** a nest block, three hay bales and two sticks. Crouch and use it to offer it to the dragon that's with you. The better the place around it, the longer it can fly and the stronger its wings.
 - **Feeding Trough:** fill it by hand, or let a **Fish Trap** in nearby water stock it for you.
 - **Updraft Vent:** set it over a campfire, magma or lava and it throws a column of warm air 40 blocks up. Circle in it to climb without flapping.
 - **Gale Ring:** fly through it for a push. Chain them for a course.
-- **One of them comes with you:** the dragon you rode last. The others stay around their roosts and get on with their day.
-- **Dragon Whistle:** everybody within 128 blocks comes along, and flies on your wings when you fly. Sneak to send them home again.
+- **One of them comes with you:** the dragon you rode last. The others stay around their roosts, or wherever you left them, and get on with their day.
+- **Dragon Whistle:** everybody who can hear it comes along, and flies on your wings when you fly. Sneak to send them home again. If the one that's yours is too far off to hear, it comes anyway. It takes a little longer.
 - **Saddlebags** carry 27 stacks. Any dye changes the saddle cloth. A **Flower Garland** goes round its neck.
 - **Eggs** hatch within two blocks of something hot. Babies start out mostly head and grow a little every day.
 - **Goat Basket:** sticks, wool and a hay bale. Any bell within about 28 blocks of the gold one starts a run.
@@ -205,7 +213,9 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@25
 
 The mod lands in `build/libs/`. `./gradlew runClient` starts a game with everything already in place.
 
-It's a beta, and the newest parts have had the least testing, so keep a backup of any world you care about. Because the mod adds a place of its own, Minecraft may say a new world uses "experimental settings". That's its standard notice for any added dimension. Dragon breath never touches blocks unless a server owner turns that on.
+**Can I add it to a world I already have?** Yes, but back it up first. The first cry and Haven still happen. Nests, sky islands and camps only turn up in country nobody has been to yet.
+
+Because the mod adds a place of its own, Minecraft may say a new world uses "experimental settings". That's its standard notice for any added dimension. Dragon breath never breaks or burns anything you've built unless a server owner turns that on. Frost ices over water for a few seconds, and steam puts out fires that shouldn't be there.
 
 **To see things without waiting for them** (needs cheats):
 
@@ -252,7 +262,6 @@ tools/
 docs/
   index.html, site/                        the website, with a dragon you can fly
   site/press/                              press kit: pictures, logos, facts
-  DESIGN.md                                research and the plan
 ```
 
 </details>

@@ -136,7 +136,19 @@ public class DragonBlastEntity extends AbstractHurtingProjectile {
         Entity master = shooter instanceof OwnableEntity pet ? pet.getOwner() : null;
         if (master == null) return false;
         if (e == master || master.hasPassenger(e) || e.getVehicle() == master) return true;
+        // where people have agreed not to hurt each other, neither do their dragons
+        if (master instanceof net.minecraft.world.entity.player.Player p && !harms(p, e)) return true;
         return e instanceof OwnableEntity other && other.getOwner() == master;
+    }
+
+    static boolean harms(net.minecraft.world.entity.player.Player by, Entity e) {
+        Entity other = e instanceof net.minecraft.world.entity.player.Player ? e : e instanceof OwnableEntity pet ? pet.getOwner() : null;
+        return !(other instanceof net.minecraft.world.entity.player.Player p) || p == by || by.canHarmPlayer(p);
+    }
+
+    /** A fire somebody made to last: on netherrack, magma, soul sand. Those are left alone. */
+    static boolean hearth(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos fire) {
+        return level.getBlockState(fire.below()).is(level.dimensionType().infiniburn());
     }
 
     @Override
@@ -173,7 +185,7 @@ public class DragonBlastEntity extends AbstractHurtingProjectile {
                 }
                 net.minecraft.core.BlockPos.betweenClosed(net.minecraft.core.BlockPos.containing(at).offset(-3, -2, -3), net.minecraft.core.BlockPos.containing(at).offset(3, 2, 3))
                         .forEach(p -> {
-                            if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.FIRE)) level.removeBlock(p, false);
+                            if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.FIRE) && !hearth(level, p)) level.removeBlock(p, false);
                         });
                 level.sendParticles(ParticleTypes.CLOUD, at.x, at.y, at.z, 50, 1.0, 0.6, 1.0, 0.15);
                 level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, net.minecraft.sounds.SoundSource.NEUTRAL, 1.2F, 0.7F);

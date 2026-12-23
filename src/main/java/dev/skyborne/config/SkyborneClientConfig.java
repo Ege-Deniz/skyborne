@@ -22,7 +22,7 @@ public final class SkyborneClientConfig {
             .define("cameraShake", true);
 
     public static final ModConfigSpec.BooleanValue FLIGHT_HUD = BUILDER
-            .comment("Show the stamina, speed and altitude readout while riding.")
+            .comment("Show how long your dragon can sprint, its breath, its skill and how it feels about you while riding. It fades out when nothing on it changes.")
             .translation("skyborne.configuration.flightHud")
             .define("flightHud", true);
 
@@ -32,7 +32,7 @@ public final class SkyborneClientConfig {
             .define("autoThirdPerson", true);
 
     public static final ModConfigSpec.BooleanValue SPEED_LINES = BUILDER
-            .comment("Draw speed lines at the edges of the screen when flying fast.")
+            .comment("Show wisps of air going past when flying fast.")
             .translation("skyborne.configuration.speedLines")
             .define("speedLines", true);
 
@@ -45,6 +45,11 @@ public final class SkyborneClientConfig {
             .comment("Let go of everything while flying and your dragon goes where it wants to, until you touch something again.")
             .translation("skyborne.configuration.letGo")
             .define("letGo", true);
+
+    public static final ModConfigSpec.BooleanValue LANDING_HINT = BUILDER
+            .comment("Say how to land the next time you fly low over the ground. It says it once and then turns this off by itself.")
+            .translation("skyborne.configuration.landingHint")
+            .define("landingHint", true);
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 

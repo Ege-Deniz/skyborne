@@ -13,5 +13,6 @@
   "result": {
     "id": "skyborne:flower_garland",
     "count": 1
-  }
+  },
+  "show_notification": false
 }

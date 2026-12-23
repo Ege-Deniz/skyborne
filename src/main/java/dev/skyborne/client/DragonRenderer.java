@@ -28,8 +28,10 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -39,7 +41,8 @@ import java.util.List;
  * The matching _glowmask.png (eyes, lava seams, glowing spots...) is drawn at full brightness, so they shine at night.
  * What a dragon wears is drawn over that as separate skins on the same body: dyed cloth, saddle, bags, or a trapper's ropes.
  * In flight the whole body pitches with the dive and banks into turns (plus barrel rolls), on top of the wing animations,
- * and its neck and tail are alive: the head leads into a turn, the tail swings wide after it, and on the ground it looks at you.
+ * and its neck and tail are alive: the head leads into a turn, the tail swings wide after it, on the ground it looks at you, and
+ * in the air beside you it glances across now and then.
  * All of these files come from tools/gen_dragons.py.
  */
 public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> extends GeoEntityRenderer<DragonEntity, R> {
@@ -262,11 +265,38 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         boolean flying = dragon.isFlyingNow();
         boolean looking = !flying && !dragon.isAsleep() && !dragon.isDeadOrDying();
         float headYaw = Mth.wrapDegrees(Mth.rotLerp(partialTick, dragon.yHeadRotO, dragon.yHeadRot) - Mth.rotLerp(partialTick, dragon.yBodyRotO, dragon.yBodyRot));
-        state.addGeckolibData(LOOK_YAW, looking && !dragon.isVehicle() ? -Mth.clamp(headYaw, -75F, 75F) * Mth.DEG_TO_RAD : 0F);
-        state.addGeckolibData(LOOK_PITCH, looking && !dragon.isVehicle() ? -Mth.clamp(dragon.getXRot(partialTick), -35F, 35F) * Mth.DEG_TO_RAD : 0F);
+        float lookYaw = looking && !dragon.isVehicle() ? Mth.clamp(headYaw, -75F, 75F) : 0F, lookPitch = looking && !dragon.isVehicle() ? Mth.clamp(dragon.getXRot(partialTick), -35F, 35F) : 0F;
+        float glance = flying ? glance(dragon, partialTick) : 0F;
+        if (glance > 0 && dragon.getOwner() instanceof LivingEntity owner) {
+            Vec3 to = owner.getEyePosition(partialTick).subtract(dragon.getPosition(partialTick).add(0, dragon.getBbHeight() * 0.8, 0));
+            float bearing = (float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90F, down = (float) (-Mth.atan2(to.y, to.horizontalDistance()) * Mth.RAD_TO_DEG);
+            lookYaw = glance * Mth.clamp(Mth.wrapDegrees(bearing - Mth.rotLerp(partialTick, dragon.yBodyRotO, dragon.yBodyRot)), -40F, 40F);
+            lookPitch = glance * Mth.clamp(down - Mth.lerp(partialTick, f.visualPitchO, f.visualPitch) * 0.8F, -20F, 20F);
+        }
+        float free = flying ? 1F : 1F - dragon.busyHead(partialTick);
+        lookYaw *= free;
+        lookPitch *= free;
+        state.addGeckolibData(LOOK_YAW, -lookYaw * Mth.DEG_TO_RAD);
+        state.addGeckolibData(LOOK_PITCH, -lookPitch * Mth.DEG_TO_RAD);
         state.addGeckolibData(TURN, flying ? Mth.clamp(Mth.lerp(partialTick, f.bankO, f.bank) / 65F, -1F, 1F) : 0F);
         state.addGeckolibData(PITCH, Mth.lerp(partialTick, f.visualPitchO, f.visualPitch));
         state.addGeckolibData(ROLL, Mth.lerp(partialTick, f.bankO, f.bank) + Mth.lerp(partialTick, f.barrelO, f.barrel));
+    }
+
+    /**
+     * Flying along beside you, it looks across now and then to see how you're getting on: two or three seconds, and back to where
+     * it's going. A playful one can't leave it alone, a shy one hardly dares. 0 is eyes front, 1 is looking at you.
+     */
+    private static float glance(DragonEntity dragon, float partialTick) {
+        if (dragon.isVehicle() || dragon.isDeadOrDying() || !(dragon.getOwner() instanceof LivingEntity owner) || owner.distanceToSqr(dragon) > 28 * 28) return 0F;
+        int every = switch (dragon.getPersonality()) {
+            case PLAYFUL -> 150;
+            case BRAVE, GREEDY -> 260;
+            case LAZY -> 340;
+            case SHY -> 420;
+        };
+        float t = (dragon.tickCount + Math.floorMod(dragon.getId() * 83, every)) % every + partialTick;
+        return t > 55 ? 0F : Mth.smoothstep(Mth.clamp(t / 12F, 0F, 1F)) * (1F - Mth.smoothstep(Mth.clamp((t - 43F) / 12F, 0F, 1F)));
     }
 
     @Override

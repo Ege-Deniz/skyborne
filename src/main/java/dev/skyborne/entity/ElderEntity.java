@@ -52,7 +52,8 @@ public class ElderEntity extends Entity implements GeoEntity {
     /** Those it sang to but had nothing to show yet. If they come back having let something go, it sings again. */
     private final Set<UUID> notYet = new HashSet<>();
     private int songIn = 60;
-    private double climb;
+    private double climb, low;
+    private int lowFor;
 
     public ElderEntity(EntityType<? extends ElderEntity> type, Level level) {
         super(type, level);
@@ -81,12 +82,22 @@ public class ElderEntity extends Entity implements GeoEntity {
         }
     }
 
+    /** Under the clouds for once, for somebody who asked. Then it goes back up. */
+    public void comeLow(double y) {
+        this.low = y;
+        this.lowFor = 20 * 20;
+        this.songIn = 20 * 6;
+    }
+
     /** A long, lazy curve above the clouds, rising over any isle in the way. */
     private void wander(ServerLevel level) {
         float yaw = this.getYRot() + (float) Math.sin(this.tickCount * 0.0035 + this.getId()) * 0.09F;
         Vec3 dir = Vec3.directionFromRotation(0, yaw);
         double want = 226 + Math.sin(this.tickCount * 0.008) * 5;
-        for (int ahead = 0; ahead <= 320; ahead += 40) {
+        if (this.lowFor > 0) {
+            this.lowFor--;
+            want = this.low;
+        } else for (int ahead = 0; ahead <= 320; ahead += 40) {
             Isles.Cluster c = Isles.nearest(level.getSeed(), this.getX() + dir.x * ahead, this.getZ() + dir.z * ahead);
             if (c != null && Math.hypot(c.main().x() - this.getX() - dir.x * ahead, c.main().z() - this.getZ() - dir.z * ahead) < 155) {
                 want = 292;

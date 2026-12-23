@@ -21,5 +21,13 @@
     [
       "done"
     ]
-  ]
+  ],
+  "rewards": {
+    "recipes": [
+      "skyborne:saddlebags",
+      "skyborne:dragon_whistle",
+      "skyborne:gale_ring",
+      "skyborne:updraft_vent"
+    ]
+  }
 }

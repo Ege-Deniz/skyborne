@@ -21,5 +21,11 @@
     [
       "done"
     ]
-  ]
+  ],
+  "rewards": {
+    "recipes": [
+      "skyborne:feeding_trough",
+      "skyborne:fish_trap"
+    ]
+  }
 }

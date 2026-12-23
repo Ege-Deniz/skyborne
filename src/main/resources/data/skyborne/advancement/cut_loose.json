@@ -21,5 +21,11 @@
     [
       "done"
     ]
-  ]
+  ],
+  "rewards": {
+    "recipes": [
+      "skyborne:net",
+      "skyborne:dragon_saddle"
+    ]
+  }
 }

@@ -21,5 +21,10 @@
     [
       "done"
     ]
-  ]
+  ],
+  "rewards": {
+    "recipes": [
+      "skyborne:woolly_ball"
+    ]
+  }
 }

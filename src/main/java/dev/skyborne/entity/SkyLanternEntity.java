@@ -106,7 +106,7 @@ public class SkyLanternEntity extends Entity {
             if (this.random.nextInt(50) == 0) this.level().addParticle(ParticleTypes.SMALL_FLAME, this.getX(), this.getY() + 0.1, this.getZ(), 0, -0.01, 0);
             return;
         }
-        if (this.tickCount % 2 == 0) this.parted(level);
+        if ((this.tickCount + this.getId()) % 2 == 0) this.parted(level); // half of them this tick, half of them the next
         if (this.tickCount > LIFE) {
             if (this.hasCustomName() && this.from != null && level.getServer().getPlayerList().getPlayer(this.from) instanceof ServerPlayer p) {
                 p.sendOverlayMessage(Component.translatable("lanterns.skyborne.gone", this.getCustomName()).withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC));

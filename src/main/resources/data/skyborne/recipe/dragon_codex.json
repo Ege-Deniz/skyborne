@@ -9,5 +9,6 @@
   "result": {
     "id": "skyborne:dragon_codex",
     "count": 1
-  }
+  },
+  "show_notification": false
 }

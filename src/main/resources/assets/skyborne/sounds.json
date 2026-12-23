@@ -144,6 +144,154 @@
     ],
     "subtitle": "subtitles.skyborne.dragon.claws"
   },
+  "dragon.breath.plasma": {
+    "sounds": [
+      "skyborne:dragon/breath_plasma1",
+      "skyborne:dragon/breath_plasma2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.breath.plasma"
+  },
+  "dragon.breath.lava": {
+    "sounds": [
+      "skyborne:dragon/breath_lava1",
+      "skyborne:dragon/breath_lava2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.breath.lava"
+  },
+  "dragon.breath.steam": {
+    "sounds": [
+      "skyborne:dragon/breath_steam1",
+      "skyborne:dragon/breath_steam2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.breath.steam"
+  },
+  "dragon.breath.frost": {
+    "sounds": [
+      "skyborne:dragon/breath_frost1",
+      "skyborne:dragon/breath_frost2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.breath.frost"
+  },
+  "dragon.breath.lightning": {
+    "sounds": [
+      "skyborne:dragon/breath_lightning1",
+      "skyborne:dragon/breath_lightning2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.breath.lightning"
+  },
+  "dragon.breath.spines": {
+    "sounds": [
+      "skyborne:dragon/breath_spines1",
+      "skyborne:dragon/breath_spines2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.breath.spines"
+  },
+  "dragon.breath.sand": {
+    "sounds": [
+      "skyborne:dragon/breath_sand1",
+      "skyborne:dragon/breath_sand2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.breath.sand"
+  },
+  "dragon.breath.spores": {
+    "sounds": [
+      "skyborne:dragon/breath_spores1",
+      "skyborne:dragon/breath_spores2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.breath.spores"
+  },
+  "dragon.breath.glimmer": {
+    "sounds": [
+      "skyborne:dragon/breath_glimmer1",
+      "skyborne:dragon/breath_glimmer2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.breath.glimmer"
+  },
+  "dragon.snore": {
+    "sounds": [
+      "skyborne:dragon/snore1",
+      "skyborne:dragon/snore2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.snore"
+  },
+  "dragon.wet_shake": {
+    "sounds": [
+      "skyborne:dragon/wet_shake1",
+      "skyborne:dragon/wet_shake2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.wet_shake"
+  },
+  "dragon.sneeze": {
+    "sounds": [
+      "skyborne:dragon/sneeze1",
+      "skyborne:dragon/sneeze2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.sneeze"
+  },
+  "dragon.chew": {
+    "sounds": [
+      "skyborne:dragon/chew1",
+      "skyborne:dragon/chew2",
+      "skyborne:dragon/chew3"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.chew"
+  },
+  "dragon.thud": {
+    "sounds": [
+      "skyborne:dragon/thud1",
+      "skyborne:dragon/thud2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.thud"
+  },
+  "dragon.wing_snap": {
+    "sounds": [
+      "skyborne:dragon/wing_snap1",
+      "skyborne:dragon/wing_snap2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.wing_snap"
+  },
+  "dragon.dig": {
+    "sounds": [
+      "skyborne:dragon/dig1",
+      "skyborne:dragon/dig2"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.dig"
+  },
+  "dragon.peep": {
+    "sounds": [
+      "skyborne:dragon/peep1",
+      "skyborne:dragon/peep2",
+      "skyborne:dragon/peep3"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.peep"
+  },
+  "dragon.hum": {
+    "sounds": [
+      "skyborne:dragon/hum1"
+    ],
+    "subtitle": "subtitles.skyborne.dragon.hum"
+  },
+  "egg.tick": {
+    "sounds": [
+      "skyborne:egg/tick1",
+      "skyborne:egg/tick2",
+      "skyborne:egg/tick3"
+    ],
+    "subtitle": "subtitles.skyborne.egg.tick"
+  },
+  "egg.crack": {
+    "sounds": [
+      "skyborne:egg/crack1",
+      "skyborne:egg/crack2"
+    ],
+    "subtitle": "subtitles.skyborne.egg.crack"
+  },
+  "egg.hatch": {
+    "sounds": [
+      "skyborne:egg/hatch1"
+    ],
+    "subtitle": "subtitles.skyborne.egg.hatch"
+  },
   "star.fall": {
     "sounds": [
       "skyborne:star/fall"

@@ -3,8 +3,10 @@ package dev.skyborne.entity;
 import java.util.List;
 
 import dev.skyborne.block.FeedingTroughBlock;
+import dev.skyborne.block.FishTrapBlock;
 import dev.skyborne.progress.Achievements;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -38,7 +40,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What a dragon with a home does with its day. Nobody asks it to. A Cinderhorn walks over to the furnace and breathes on it, a
- * Tidewyrm waters the beans, a Nightglide can't stand things lying about. It never touches what you built; it only helps with
+ * Tidewyrm waters the beans or sees to the fish trap, a Nightglide can't stand things lying about. It never touches what you built; it only helps with
  * what you've already started.
  */
 final class HomeWork {
@@ -48,6 +50,10 @@ final class HomeWork {
     private @Nullable BlockPos at;
     private @Nullable ItemEntity tidying;
     private int left, wait = 500;
+    /** It has set out, and got as far as a path will take it. */
+    private boolean walked;
+    /** Out of the trap, and on their way to the trough. */
+    private int fish;
 
     HomeWork(DragonEntity d) {
         this.d = d;
@@ -62,18 +68,40 @@ final class HomeWork {
             this.at = this.look(level, home);
             if (this.at == null) return false;
             this.left = 300;
+            this.walked = false;
         }
         Vec3 there = this.tidying != null && this.tidying.isAlive() ? this.tidying.position() : Vec3.atCenterOf(this.at);
         this.d.getLookControl().setLookAt(there);
-        double reach = this.d.getBbWidth() * 0.5 + 2.2;
+        if (this.fish > 0 && this.d.tickCount % 6 == 0) { // its mouth is full, and dripping
+            Vec3 m = this.d.mouthPos();
+            level.sendParticles(ParticleTypes.FALLING_WATER, m.x, m.y - 0.1, m.z, 2, 0.15, 0.05, 0.15, 0);
+        }
+        double reach = this.d.getBbWidth() * 0.5 + 2.6;
         if (this.d.position().distanceToSqr(there) > reach * reach) {
-            if (--this.left <= 0) this.stop();
-            else if (this.d.getNavigation().isDone()) this.d.getNavigation().moveTo(there.x, there.y, there.z, 0.95);
+            if (--this.left <= 0) {
+                if (this.fish > 0) this.spill(level);
+                this.stop();
+            } else if (this.d.getNavigation().isDone()) {
+                // a path for something this wide tends to stop just short. The last few steps it can see for itself
+                if (this.walked && this.d.position().distanceToSqr(there) < 6 * 6) this.d.getMoveControl().setWantedPosition(there.x, there.y, there.z, 0.95);
+                else this.d.getNavigation().moveTo(there.x, there.y, there.z, 0.95);
+                this.walked = true;
+            }
             return this.at != null;
+        }
+        if (this.fish > 0 && this.left > 260) { // up it comes first, dripping
+            this.left--;
+            this.d.getNavigation().stop();
+            return true;
         }
         this.d.getNavigation().stop();
         BlockPos target = this.at;
         if (this.work(level, home, target)) {
+            if (this.fish > 0) { // that was only the first half
+                this.left = 300;
+                this.walked = false;
+                return true;
+            }
             this.d.remember("work_" + this.d.getSpecies().id);
             this.d.addTrust(1);
             this.wait = 1600 + this.d.getRandom().nextInt(2400);
@@ -92,15 +120,8 @@ final class HomeWork {
     private @Nullable BlockPos look(ServerLevel level, BlockPos home) {
         return switch (this.d.getSpecies()) {
             case CINDERHORN -> this.nearest(level, home, p -> cooking(level, p) != null);
-            case TIDEWYRM -> this.nearest(level, home, p -> {
-                BlockState s = level.getBlockState(p);
-                return s.is(Blocks.CAULDRON) || s.is(Blocks.WATER_CAULDRON) && s.getValue(LayeredCauldronBlock.LEVEL) < 3
-                        || s.getBlock() instanceof FarmlandBlock && s.getValue(FarmlandBlock.MOISTURE) < 5;
-            });
-            case RIMEBACK -> this.nearest(level, home, p -> {
-                BlockState s = level.getBlockState(p);
-                return s.getBlock() instanceof FeedingTroughBlock && s.getValue(FeedingTroughBlock.FOOD) < FeedingTroughBlock.MAX_FOOD - 1;
-            });
+            case TIDEWYRM -> this.wet(level, home);
+            case RIMEBACK -> this.trough(level, home, FeedingTroughBlock.MAX_FOOD - 1);
             case THORNQUILL -> this.nearest(level, home, p -> level.getBlockState(p).getBlock() instanceof CropBlock c && !c.isMaxAge(level.getBlockState(p)));
             case LUMENMOTH -> this.nearest(level, home, p -> {
                 BlockState s = level.getBlockState(p);
@@ -110,6 +131,31 @@ final class HomeWork {
             case NIGHTGLIDE -> this.mess(level, home);
             case TWINSTORM -> null; // works nights
         };
+    }
+
+    /** Whatever is dry comes first. Where somebody has done all that properly, there's the trap to empty, and leaves to rinse. */
+    private @Nullable BlockPos wet(ServerLevel level, BlockPos home) {
+        BlockPos dry = this.nearest(level, home, p -> {
+            BlockState s = level.getBlockState(p);
+            return s.is(Blocks.CAULDRON) || s.is(Blocks.WATER_CAULDRON) && s.getValue(LayeredCauldronBlock.LEVEL) < 3
+                    || s.getBlock() instanceof FarmlandBlock && s.getValue(FarmlandBlock.MOISTURE) < 5;
+        });
+        if (dry != null) return dry;
+        BlockPos crops = this.nearest(level, home, p -> level.getBlockState(p).getBlock() instanceof CropBlock);
+        if (crops != null && this.d.getRandom().nextBoolean()) return crops;
+        // no use fetching them if the trough is full already. With no trough at all, the bank will do
+        boolean room = this.trough(level, home, FeedingTroughBlock.MAX_FOOD) != null || this.trough(level, home, FeedingTroughBlock.MAX_FOOD + 1) == null;
+        BlockPos trap = room ? this.nearest(level, home, p -> trap(level.getBlockState(p))) : null;
+        return trap != null ? trap : crops;
+    }
+
+    private static boolean trap(BlockState s) {
+        return s.getBlock() instanceof FishTrapBlock && s.getValue(FishTrapBlock.WATERLOGGED);
+    }
+
+    /** The nearest trough with fewer fish in it than that. */
+    private @Nullable BlockPos trough(ServerLevel level, BlockPos home, int fewer) {
+        return this.nearest(level, home, p -> level.getBlockState(p).getBlock() instanceof FeedingTroughBlock && level.getBlockState(p).getValue(FeedingTroughBlock.FOOD) < fewer);
     }
 
     private interface Test {
@@ -132,7 +178,7 @@ final class HomeWork {
             for (int k = 0; k < 6; k++, p = p.below()) {
                 BlockState s = level.getBlockState(p);
                 if (s.isAir()) continue;
-                if (s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.GRAVEL) || s.is(Blocks.PODZOL) || s.is(Blocks.COARSE_DIRT)) return p.above();
+                if (s.is(BlockTags.SUBSTRATE_OVERWORLD) || s.is(BlockTags.SAND) || s.is(Blocks.GRAVEL)) return p.above();
                 break;
             }
         }
@@ -203,6 +249,8 @@ final class HomeWork {
                 level.sendParticles(ParticleTypes.LAVA, p.getX() + 0.5, p.getY() + 1, p.getZ() + 0.5, 5, 0.3, 0.1, 0.3, 0);
             }
             case TIDEWYRM -> {
+                if (this.fish > 0) return this.deliver(level, p);
+                if (trap(s)) return this.empty(level, home, p);
                 int did = 0;
                 for (BlockPos q : BlockPos.betweenClosed(p.offset(-4, -1, -4), p.offset(4, 1, 4))) {
                     BlockState t = level.getBlockState(q);
@@ -210,11 +258,16 @@ final class HomeWork {
                         level.setBlock(q, t.setValue(FarmlandBlock.MOISTURE, 7), Block.UPDATE_CLIENTS);
                         level.sendParticles(ParticleTypes.SPLASH, q.getX() + 0.5, q.getY() + 1.1, q.getZ() + 0.5, 4, 0.3, 0.05, 0.3, 0.1);
                         did++;
-                    } else if (t.is(Blocks.CAULDRON) || t.is(Blocks.WATER_CAULDRON)) {
+                    } else if (t.is(Blocks.CAULDRON) || t.is(Blocks.WATER_CAULDRON) && t.getValue(LayeredCauldronBlock.LEVEL) < 3) {
                         level.setBlockAndUpdate(q, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
                         did++;
-                    } else if (t.is(Blocks.FIRE)) {
+                    } else if (t.is(Blocks.FIRE) && !level.getBlockState(q.below()).isFireSource(level, q.below(), Direction.UP)) { // one that never goes out is there on purpose
                         level.removeBlock(q, false);
+                        level.sendParticles(ParticleTypes.CLOUD, q.getX() + 0.5, q.getY() + 0.4, q.getZ() + 0.5, 6, 0.2, 0.2, 0.2, 0.02);
+                        did++;
+                    } else if (t.getBlock() instanceof CropBlock c) { // the dust off the leaves. They like that, a little
+                        level.sendParticles(ParticleTypes.SPLASH, q.getX() + 0.5, q.getY() + 0.7, q.getZ() + 0.5, 5, 0.3, 0.2, 0.3, 0.1);
+                        if (!c.isMaxAge(t) && r.nextInt(6) == 0) level.setBlock(q, c.getStateForAge(c.getAge(t) + 1), Block.UPDATE_CLIENTS);
                         did++;
                     }
                 }
@@ -280,6 +333,34 @@ final class HomeWork {
             }
         }
         return true;
+    }
+
+    /** Head under, a good deal of bubbling, and up it comes with a mouthful. Then it's off to the trough. */
+    private boolean empty(ServerLevel level, BlockPos home, BlockPos trap) {
+        this.fish = 1 + this.d.getRandom().nextInt(3);
+        this.show(level, "nuzzle", trap, ParticleTypes.SPLASH, 40, SoundEvents.FISHING_BOBBER_SPLASH);
+        level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, trap.getX() + 0.5, trap.getY() + 0.6, trap.getZ() + 0.5, 12, 0.3, 0.2, 0.3, 0.05);
+        BlockPos to = this.trough(level, home, FeedingTroughBlock.MAX_FOOD);
+        if (to != null) this.at = to;
+        else this.spill(level);
+        return true;
+    }
+
+    private boolean deliver(ServerLevel level, BlockPos p) {
+        int in = 0;
+        while (this.fish > 0 && FeedingTroughBlock.addFood(level, p)) {
+            this.fish--;
+            in++;
+        }
+        if (this.fish > 0) this.spill(level); // somebody has filled it up in the meantime
+        if (in > 0) this.show(level, "nuzzle", p, ParticleTypes.SPLASH, 20, SoundEvents.FISH_SWIM);
+        return true;
+    }
+
+    /** Never mind the trough, then. It leaves them where it stands. */
+    private void spill(ServerLevel level) {
+        this.drop(level, this.d.blockPosition(), new ItemStack(this.d.getRandom().nextBoolean() ? Items.COD : Items.SALMON, this.fish));
+        this.fish = 0;
     }
 
     private void show(ServerLevel level, String act, BlockPos p, ParticleOptions what, int n, SoundEvent sound) {

@@ -118,7 +118,17 @@ public final class HavenSite {
     public static @Nullable BlockPos where(ServerLevel level) {
         if (level.dimension() != Level.OVERWORLD) return null;
         State s = state(level);
-        return s.phase == LOOKING ? null : s.at;
+        return s.phase == LOOKING || unwanted(s) ? null : s.at;
+    }
+
+    /** A place has been picked but nothing stands there, and this world has since been told to do without. */
+    private static boolean unwanted(State s) {
+        return s.phase == CHOSEN && s.by == null && !SkyborneConfig.HAVEN.get();
+    }
+
+    /** Whether there's going to be one, and nobody can say where yet. */
+    public static boolean isLooking(ServerLevel level) {
+        return level.dimension() == Level.OVERWORLD && SkyborneConfig.HAVEN.get() && state(level).phase == LOOKING;
     }
 
     public static boolean isStanding(ServerLevel level) {
@@ -131,8 +141,12 @@ public final class HavenSite {
         return HavenBuilder.spot(s.at, s.turn, "arrive");
     }
 
-    /** Somebody is putting one up themselves, round where they're standing, and that will do. It takes a few seconds. */
+    /** Somebody is putting one up themselves, round where they're standing, and that will do. It takes a few seconds. False if it can't be done here. */
     public static boolean raise(ServerLevel level, ServerPlayer p) {
+        if (level.dimension() != Level.OVERWORLD) {
+            p.sendSystemMessage(Component.translatable("haven.skyborne.not_here").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            return false;
+        }
         // on the ground under them, if they're up in the air
         BlockPos here = p.blockPosition().atY(Math.min(p.getBlockY(), TrappingsFeature.ground(level, p.getBlockX(), p.getBlockZ())));
         // its mouth to the sea, if that's anywhere near; if not, the hall is ahead of them and the harbour is a lake behind
@@ -141,12 +155,6 @@ public final class HavenSite {
         else turn = turnFor(p.getDirection().getOpposite());
         p.sendSystemMessage(Component.translatable("haven.skyborne.raising").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         level.playSound(null, here, ModSounds.ROARS.get(DragonSpecies.CINDERHORN).get(), SoundSource.NEUTRAL, 3.0F, 0.6F);
-        if (level.dimension() != Level.OVERWORLD) {
-            ArrayDeque<Runnable> all = HavenBuilder.pieces(level, here, turn, p);
-            while (!all.isEmpty()) all.poll().run();
-            raised(level, here, p);
-            return true;
-        }
         State s = state(level);
         s.phase = BUILDING;
         s.at = here.immutable();
@@ -206,7 +214,7 @@ public final class HavenSite {
             }
             case CHOSEN, BUILDING -> {
                 if (todo != null) build(level, s);
-                else if (level.getGameTime() % 20 == 0 && s.at != null) prepare(level, s);
+                else if (level.getGameTime() % 20 == 0 && s.at != null && !unwanted(s)) prepare(level, s); // half a village is always finished
             }
             default -> {
                 if (level.getGameTime() % 20 == 0 && s.at != null) {

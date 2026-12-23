@@ -19,6 +19,11 @@ public final class SkyborneConfig {
             .translation("skyborne.configuration.haven")
             .define("haven", true);
 
+    public static final ModConfigSpec.BooleanValue DRAGONS_CAN_DIE = BUILDER
+            .comment("If true, a dragon you've tamed can be killed for good. Off by default: it goes down instead, and gets up again if you look after it.")
+            .translation("skyborne.configuration.dragonsCanDie")
+            .define("dragonsCanDie", false);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private SkyborneConfig() {}

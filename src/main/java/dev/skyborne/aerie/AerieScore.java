@@ -1,7 +1,6 @@
 package dev.skyborne.aerie;
 
 import dev.skyborne.block.FeedingTroughBlock;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -16,9 +15,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * How good a dragon's home is. A roost looks at what you built around it and scores seven things dragons care about.
- * The total picks a tier, and the tier makes the dragon better: more stamina, faster recovery, stronger wingbeats,
- * and at the top tiers it brings you gifts.
+ * How good a dragon's home is. A roost looks at what you built around it for seven things dragons care about. A dragon with a
+ * good home is stronger in the air and sleeps better, and in a very good one it brings you things. Nobody is ever shown the
+ * numbers: ask the roost, and it tells you what its dragon likes and what it keeps looking at.
  *
  * <pre>
  *  SPACE    room to stretch: open air around and above the roost          20
@@ -32,18 +31,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
  */
 public record AerieScore(int space, int launch, int warmth, int bedding, int hoard, int height, int pantry) {
     public static final AerieScore NONE = new AerieScore(0, 0, 0, 0, 0, 0, 0);
-    public static final String[] TIER_NAMES = {"Burrow", "Nest", "Roost", "Aerie", "Sky Citadel"};
     public static final int[] MAX = {20, 15, 15, 15, 25, 10, 10};
-    public static final String[] PART_NAMES = {"Space", "Launch", "Warmth", "Bedding", "Hoard", "Height", "Pantry"};
-    public static final String[] HINTS = {
-            "clear a bigger chamber around the roost",
-            "open the sky above it, or a wide window to launch from",
-            "add campfires, magma or a lava moat nearby",
-            "lay hay bales, wool or moss around it",
-            "pile gold, emerald or diamond blocks nearby. Dragons hoard",
-            "build higher up. Dragons love altitude",
-            "place a Feeding Trough nearby and keep it stocked",
-    };
+    private static final String[] PARTS = {"space", "launch", "warmth", "bedding", "hoard", "height", "pantry"};
 
     public int total() {
         int sum = this.space + this.launch + this.warmth + this.bedding + this.hoard + this.height + this.pantry;
@@ -134,56 +123,17 @@ public record AerieScore(int space, int launch, int warmth, int bedding, int hoa
         return 0;
     }
 
-    // ------------------------------------------------------------------ report
+    // ------------------------------------------------------------------ what it thinks of the place
 
-    public MutableComponent tierName() {
-        int t = this.tier();
-        ChatFormatting colour = switch (t) {
-            case 4 -> ChatFormatting.LIGHT_PURPLE;
-            case 3 -> ChatFormatting.GOLD;
-            case 2 -> ChatFormatting.AQUA;
-            case 1 -> ChatFormatting.GREEN;
-            default -> ChatFormatting.GRAY;
-        };
-        return Component.literal(TIER_NAMES[t].toUpperCase()).withStyle(colour, ChatFormatting.BOLD);
-    }
-
-    /** Lines for chat: a header, one bar per category, then a tip for the weakest one. */
-    public Component[] report(Component dragonName) {
+    /** Two things, in words: what it likes best about where it sleeps, and what it would like next. */
+    public Component inWords() {
         int[] p = this.parts();
-        Component[] lines = new Component[p.length + 3];
-        lines[0] = Component.literal("[ AERIE ] ").withStyle(ChatFormatting.DARK_GRAY)
-                .append(this.tierName())
-                .append(Component.literal("  " + this.total() + "/100").withStyle(ChatFormatting.WHITE))
-                .append(dragonName == null ? Component.literal("  · unclaimed").withStyle(ChatFormatting.GRAY)
-                        : Component.literal("  · home of ").withStyle(ChatFormatting.GRAY).append(dragonName.copy().withStyle(ChatFormatting.WHITE)));
-        int weakest = 0;
-        float weakestRatio = 2;
-        for (int i = 0; i < p.length; i++) {
-            float ratio = p[i] / (float) MAX[i];
-            if (ratio < weakestRatio) {
-                weakestRatio = ratio;
-                weakest = i;
-            }
-            int filled = Math.round(ratio * 10);
-            lines[i + 1] = Component.literal(String.format("  %-8s ", PART_NAMES[i].toUpperCase())).withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal("■".repeat(filled)).withStyle(ratio >= 0.99F ? ChatFormatting.GOLD : ChatFormatting.AQUA))
-                    .append(Component.literal("■".repeat(10 - filled)).withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal("  " + p[i] + "/" + MAX[i]).withStyle(ChatFormatting.DARK_GRAY));
+        int best = 0, worst = 0;
+        for (int i = 1; i < p.length; i++) {
+            if (p[i] / (float) MAX[i] > p[best] / (float) MAX[best]) best = i;
+            if (p[i] / (float) MAX[i] < p[worst] / (float) MAX[worst]) worst = i;
         }
-        lines[p.length + 1] = Component.literal("  Next: " + HINTS[weakest] + ".").withStyle(ChatFormatting.YELLOW);
-        lines[p.length + 2] = Component.literal("  Perks: ").withStyle(ChatFormatting.GRAY).append(perks(this.tier()));
-        return lines;
-    }
-
-    public static Component perks(int tier) {
-        String s = switch (tier) {
-            case 0 -> "+0% stamina";
-            case 1 -> "+12% stamina, faster recovery";
-            case 2 -> "+24% stamina, stronger wingbeats";
-            case 3 -> "+36% stamina, gifts at dawn";
-            default -> "+48% stamina, rare treasure at dawn";
-        };
-        return Component.literal(s).withStyle(ChatFormatting.WHITE);
+        MutableComponent words = Component.translatable(p[best] * 3 < MAX[best] ? "roost.skyborne.likes.nothing" : "roost.skyborne.likes." + PARTS[best]);
+        return words.append(" ").append(Component.translatable(p[worst] * 4 >= MAX[worst] * 3 ? "roost.skyborne.wants.nothing" : "roost.skyborne.wants." + PARTS[worst]));
     }
 }

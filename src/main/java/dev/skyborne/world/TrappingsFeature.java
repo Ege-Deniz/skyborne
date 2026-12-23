@@ -91,8 +91,8 @@ public record TrappingsFeature(String what) implements Feature {
                 case ROPE -> { // the mooring lines stop where they meet the ground
                     if (onGround || dy > -8 || level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.IRON_CHAIN.defaultBlockState(), 2);
                 }
-                case PATH -> {
-                    if (level.getBlockState(pos).isSolid()) level.setBlock(pos, (random.nextInt(3) == 0 ? Blocks.COARSE_DIRT : Blocks.DIRT_PATH).defaultBlockState(), 2);
+                case PATH -> { // trodden earth, where there's earth. Sand, snow and rock don't keep a path
+                    if (level.getBlockState(pos).is(net.minecraft.tags.BlockTags.SUBSTRATE_OVERWORLD)) level.setBlock(pos, (random.nextInt(3) == 0 ? Blocks.COARSE_DIRT : Blocks.DIRT_PATH).defaultBlockState(), 2);
                 }
                 default -> {
                     BlockState s = state(m);

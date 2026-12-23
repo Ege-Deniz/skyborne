@@ -146,7 +146,7 @@ write_png("item/flower_garland", px)
 write_json(os.path.join(ASSETS, "models", "item", "flower_garland.json"), {"parent": "minecraft:item/generated", "textures": {"layer0": "skyborne:item/flower_garland"}})
 write_json(os.path.join(ASSETS, "items", "flower_garland.json"), {"model": {"type": "minecraft:model", "model": "skyborne:item/flower_garland"}})
 write_json(os.path.join(DATA, "skyborne", "recipe", "flower_garland.json"), {
-    "type": "minecraft:crafting_shaped", "category": "misc", "key": {"F": "#minecraft:small_flowers", "S": "minecraft:string"},
+    "type": "minecraft:crafting_shaped", "category": "misc", "show_notification": False, "key": {"F": "#minecraft:small_flowers", "S": "minecraft:string"},
     "pattern": ["FFF", "FSF", "FFF"], "result": {"id": "skyborne:flower_garland", "count": 1}})
 
 print("goat run assets written")

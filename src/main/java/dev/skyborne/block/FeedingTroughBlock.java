@@ -48,7 +48,10 @@ public class FeedingTroughBlock extends Block {
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!stack.is(ModTags.DRAGON_FOOD)) return InteractionResult.TRY_WITH_EMPTY_HAND;
         int food = state.getValue(FOOD);
-        if (food >= MAX_FOOD) return InteractionResult.FAIL;
+        if (food >= MAX_FOOD) {
+            if (!level.isClientSide()) player.sendOverlayMessage(inside(food));
+            return InteractionResult.FAIL;
+        }
         if (!level.isClientSide()) {
             stack.consume(1, player);
             level.setBlock(pos, state.setValue(FOOD, food + 1), Block.UPDATE_ALL);
@@ -60,9 +63,15 @@ public class FeedingTroughBlock extends Block {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide()) {
-            player.sendOverlayMessage(Component.literal("Trough: " + state.getValue(FOOD) + "/" + MAX_FOOD + " fish").withStyle(ChatFormatting.AQUA));
+            player.sendOverlayMessage(inside(state.getValue(FOOD)));
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** What you'd say if you looked in and somebody asked. */
+    private static Component inside(int food) {
+        String how = food <= 0 ? "empty" : food <= 2 ? "low" : food < MAX_FOOD ? "some" : "full";
+        return Component.translatable("trough.skyborne." + how).withStyle(ChatFormatting.GRAY);
     }
 
     /** Adds one fish if there is room. */

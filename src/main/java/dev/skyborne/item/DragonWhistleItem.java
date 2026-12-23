@@ -32,12 +32,13 @@ public class DragonWhistleItem extends Item {
             List<DragonEntity> dragons = server.getEntitiesOfClass(DragonEntity.class, player.getBoundingBox().inflate(128),
                     d -> d.isTame() && d.isOwnedBy(player) && !d.isBaby() && !d.isVehicle());
             int n = 0;
-            for (DragonEntity d : dragons) {
-                if (home ? d.sendHome() : d.comeAlong(player)) n++;
+            for (DragonEntity d : DragonEntity.latestFirst(dragons)) {
+                if (home ? d.sendHome() : d.comeAlong(player, n)) n++;
             }
+            boolean far = !home && player instanceof net.minecraft.server.level.ServerPlayer p && dev.skyborne.entity.Companion.hurry(p);
             Component msg = n == 0
-                    ? Component.literal(home ? "None of your dragons has a roost to go home to." : "No dragon of yours heard the whistle.").withStyle(ChatFormatting.GRAY)
-                    : Component.literal(n + (n == 1 ? " dragon " : " dragons ") + (home ? "flying home." : "coming along.")).withStyle(ChatFormatting.AQUA);
+                    ? Component.translatable(far ? "whistle.skyborne.far" : home ? dragons.isEmpty() ? "whistle.skyborne.nobody" : "whistle.skyborne.stay" : "whistle.skyborne.nobody").withStyle(ChatFormatting.GRAY)
+                    : Component.translatable(home ? n == 1 ? "whistle.skyborne.home" : "whistle.skyborne.home_all" : n == 1 ? "whistle.skyborne.come" : "whistle.skyborne.come_all").withStyle(ChatFormatting.GRAY);
             player.sendOverlayMessage(msg);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.PLAYERS, 1.0F, home ? 1.2F : 1.8F);
         }

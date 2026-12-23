@@ -13,13 +13,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.MoonPhase;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -29,16 +33,27 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Every full moon, once it's dark enough, the people of Haven come out and let lanterns go: one for each dragon that hasn't come
- * home. Nobody makes a speech. If you ended what was happening in the Hollow, they light them for a different reason.
+ * home, and that's hundreds. It starts with one, and then two, and by the end the whole valley is at it. Nobody makes a speech.
+ * If you ended what was happening in the Hollow, they light them for a different reason.
  */
 @EventBusSubscriber(modid = Skyborne.MODID)
 public final class LanternNight {
-    private static final int MANY = 48;
+    /**
+     * How many go up, and how it goes: a few by themselves, then twos, then whole flurries of them, and the last few by themselves
+     * again. That's four or five minutes, and since each burns for about two there are never many more than 150 of them in the sky.
+     */
+    private static final int MANY = 240, FIRST = 8, TWOS = 30, LAST = 10;
+    /** When somebody says something: after this many. */
+    private static final int[] SAY = {0, 26, 90, 180};
+    /** The night isn't over when the last one leaves. It's over when they're nearly out of sight. */
+    private static final int AFTER = 900;
     private static final double AROUND = 72;
     private static final int[] PAPER = {SkyLanternEntity.AMBER, SkyLanternEntity.AMBER, 0xFFC46B, 0xFF9A4D, 0xFFD98A, 0xFF8C6B, 0xF7A8C4, 0x9FD8FF};
 
     private static @Nullable BlockPos square;
     private static int left, spoken, alone;
+    /** What's still to come of this flurry, how many of it by hand, and whose hands those were last. */
+    private static int flurry, byHand, last = -1;
     private static long next, lastNight = -1;
 
     private LanternNight() {}
@@ -75,7 +90,7 @@ public final class LanternNight {
         }
         square = BlockPos.containing(x, y, z);
         left = MANY;
-        spoken = alone = 0;
+        spoken = alone = flurry = byHand = 0;
         next = level.getGameTime() + 60;
         return true;
     }
@@ -84,7 +99,7 @@ public final class LanternNight {
     static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD) return;
         if (square != null) {
-            if (level.getGameTime() >= next || next - level.getGameTime() > 200) light(level);
+            if (level.getGameTime() >= next || next - level.getGameTime() > AFTER) light(level);
             return;
         }
         if (level.getGameTime() % 60 != 0 || level.players().isEmpty() || level.isRaining()) return;
@@ -113,39 +128,64 @@ public final class LanternNight {
             return;
         }
         alone = 0;
-        next = level.getGameTime() + 34 + r.nextInt(60);
+        int gone = MANY - left;
+        boolean fresh = flurry <= 0;
+        if (fresh) {
+            flurry = gone < FIRST || left <= LAST ? 1 : gone < TWOS ? 2 : 2 + r.nextInt(3);
+            byHand = 1 + r.nextInt(2);
+        }
         // a few words, a good while apart
-        int want = left > MANY - 1 ? 1 : left < MANY - 7 && spoken == 1 ? 2 : left < MANY - 18 && spoken == 2 ? 3 : left < MANY - 32 && spoken == 3 ? 4 : spoken;
-        if (want > spoken) {
-            spoken = want;
-            HavenFolkEntity.Who who = switch (want) {
-                case 1 -> HavenFolkEntity.Who.MAREN;
-                case 2 -> HavenFolkEntity.Who.PIP;
-                case 3 -> HavenFolkEntity.Who.TOBB;
-                default -> HavenFolkEntity.Who.OREN;
-            };
-            for (ServerPlayer p : here) {
-                Seats.say(p, who, Component.translatable("lanterns.skyborne." + who.id + (Journey.stage(p) >= 4 ? ".after" : ".before")));
-                if (want != 1) continue;
-                ItemStack one = new ItemStack(ModItems.SKY_LANTERN.get(), 2);
-                if (!p.getInventory().add(one)) p.spawnAtLocation(level, one);
-            }
-        }
-        HavenFolkEntity f = folk.get(r.nextInt(folk.size()));
-        Vec3 at = f.position().add(Vec3.directionFromRotation(0, f.yBodyRot).scale(0.6)).add(0, 1.7, 0);
-        if (!level.canSeeSky(BlockPos.containing(at))) {
-            // whoever it is, they're indoors: theirs goes up from the square instead
-            int x = square.getX() + r.nextInt(23) - 11, z = square.getZ() + r.nextInt(23) - 11;
-            at = new Vec3(x + 0.5, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) + 1.4, z + 0.5);
-            if (Math.abs(at.y - square.getY()) > 24) return;
-        } else {
-            f.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
-        }
-        SkyLanternEntity l = SkyLanternEntity.release(level, at, PAPER[r.nextInt(PAPER.length)], null, null);
+        if (spoken < SAY.length && gone >= SAY[spoken]) say(level, here, spoken++);
+        flurry--;
         left--;
+        next = level.getGameTime() + (left <= 0 ? AFTER : flurry > 0 ? 3 + r.nextInt(7) : gone < FIRST ? 50 + r.nextInt(40) : left <= LAST ? 60 + r.nextInt(50) : gone < TWOS ? 40 + r.nextInt(30) : 24 + r.nextInt(24));
+        Mob by = byHand-- > 0 ? somebody(level, mid, r) : null;
+        Vec3 at = by != null ? by.position().add(Vec3.directionFromRotation(0, by.yBodyRot).scale(0.6)).add(0, 1.7, 0) : yard(level, r);
+        if (at == null) return;
+        SkyLanternEntity l = SkyLanternEntity.release(level, at, PAPER[r.nextInt(PAPER.length)], null, null);
         if (l == null) return;
-        f.getLookControl().setLookAt(l, 30F, 60F);
+        if (by != null) {
+            by.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+            by.getLookControl().setLookAt(l, 30F, 60F);
+        }
         // and the dragons watch it go
-        for (DragonEntity d : level.getEntitiesOfClass(DragonEntity.class, l.getBoundingBox().inflate(26), d -> d.onGround() && !d.isAsleep() && !d.isVehicle())) d.getLookControl().setLookAt(l, 30F, 60F);
+        if (fresh) for (DragonEntity d : level.getEntitiesOfClass(DragonEntity.class, l.getBoundingBox().inflate(26), d -> d.onGround() && !d.isAsleep() && !d.isVehicle())) d.getLookControl().setLookAt(l, 30F, 60F);
+    }
+
+    private static void say(ServerLevel level, List<ServerPlayer> here, int which) {
+        HavenFolkEntity.Who who = switch (which) {
+            case 0 -> HavenFolkEntity.Who.MAREN;
+            case 1 -> HavenFolkEntity.Who.PIP;
+            case 2 -> HavenFolkEntity.Who.TOBB;
+            default -> HavenFolkEntity.Who.OREN;
+        };
+        for (ServerPlayer p : here) {
+            Seats.say(p, who, Component.translatable("lanterns.skyborne." + who.id + (Journey.stage(p) >= 4 ? ".after" : ".before")));
+            if (which != 0) continue;
+            ItemStack one = new ItemStack(ModItems.SKY_LANTERN.get(), 2);
+            if (!p.getInventory().add(one)) p.spawnAtLocation(level, one);
+        }
+    }
+
+    /** Somebody who is out of doors, and not whoever it was just now. */
+    private static @Nullable Mob somebody(ServerLevel level, Vec3 mid, RandomSource r) {
+        List<Mob> out = level.getEntitiesOfClass(Mob.class, new AABB(mid, mid).inflate(AROUND, 40, AROUND), m -> (m instanceof HavenFolkEntity || m instanceof AbstractVillager)
+                && m.isAlive() && !m.isPassenger() && !m.isSleeping() && m.getId() != last && level.canSeeSky(BlockPos.containing(m.position().add(0, 1.7, 0))));
+        if (out.isEmpty()) return null;
+        Mob m = out.get(r.nextInt(out.size()));
+        last = m.getId();
+        return m;
+    }
+
+    /** Out of a back yard, or off somebody's roof: more people live here than you've met. */
+    private static @Nullable Vec3 yard(ServerLevel level, RandomSource r) {
+        for (int i = 0; i < 3; i++) {
+            double a = r.nextDouble() * Math.PI * 2, far = 5 + Math.sqrt(r.nextDouble()) * 36;
+            int x = Mth.floor(square.getX() + Math.cos(a) * far), z = Mth.floor(square.getZ() + Math.sin(a) * far);
+            if (!level.isPositionEntityTicking(new BlockPos(x, square.getY(), z))) continue;
+            double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 0.6;
+            if (Math.abs(y - square.getY()) <= 24) return new Vec3(x + 0.5, y, z + 0.5);
+        }
+        return null;
     }
 }

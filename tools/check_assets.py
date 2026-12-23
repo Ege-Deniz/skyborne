@@ -189,7 +189,9 @@ for model in [f"dragon_{sp}" for sp in species] + ["dragon_elder", "tyrant", "sk
 # every movement DragonEntity asks for, in every dragon that is asked for it
 OWN = {"buried": ["duneskate"], "hood_up": ["mirehood"], "hood_down": ["mirehood"]}
 src = next(s for p, s in java.items() if p.endswith("/DragonEntity.java"))
-moves = set(re.findall(r'"animation\.dragon\.([a-z_]+)"', src)) | set(re.findall(r'"([a-z_]+)"', re.search(r"ACTIONS = \{([^}]*)\}", src)[1]))
+moves = {n for n in re.findall(r'"animation\.dragon\.([a-z_]+)"', src) if not n.endswith("_")} | set(re.findall(r'"([a-z_]+)"', re.search(r"ACTIONS = \{([^}]*)\}", src)[1]))
+lidded = re.search(r'"([^;]*?)\}\) \{\s*EYES_FOR', src) # these come with something for the eyes to do
+moves |= {"eyes_" + n for n in re.findall(r'"([a-z_]+)"', '"' + lidded[1])} if lidded else set()
 for n in sorted(moves):
     for sp in OWN.get(n, species):
         if f"animation.dragon.{n}" not in files.get(os.path.join(RES, "assets/skyborne/geckolib/animations/entity", f"dragon_{sp}.animation.json"), {}).get("animations", {}):
