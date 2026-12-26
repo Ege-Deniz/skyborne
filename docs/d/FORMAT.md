@@ -2,7 +2,7 @@
 
 `d/` shows one dragon. Which one is written in the address, after the `#`:
 
-    https://ege-deniz.github.io/skyborne/d/#1&d=rimeback&c=aurora&k=3ab3da&n=Biscuit&t=shy&m=met_hand.1,caught_unasked.12,too_big.41
+    https://ege-deniz.github.io/underwing/d/#1&d=rimeback&c=aurora&k=3ab3da&n=Biscuit&t=shy&m=met_hand.1,caught_unasked.12,too_big.41
 
 A browser never sends the part after the `#` to a server, so nobody but the person who opens it sees it. The game puts the address on the clipboard and contacts nobody.
 
@@ -38,7 +38,7 @@ The page forgives a few things chats do to addresses: `&amp;` for `&`, a full st
 
 `src/main/java/dev/skyborne/client/SendDragon.java` does this:
 
-1. Start with `https://ege-deniz.github.io/skyborne/d/#1&d=` and `dragon.getSpecies().id`.
+1. Start with `https://ege-deniz.github.io/underwing/d/#1&d=` and `dragon.getSpecies().id`.
 2. `c`: `Coat.textureSuffix(species, Coat.visible(genes))` without its first `_`. Skip it when that's empty. Never send the hidden coat.
 3. `s`: `Coat.markingsId(genes)`. Skip it when that's empty.
 4. `k`: only when `hasDragonSaddle()`. `getCloth()` as `%06x`.

@@ -148,7 +148,7 @@ async function pick(i, asked) {
 }
 acts.addEventListener("click", e => { const a = e.target.dataset.act; if (!a || !view) return; const id = kinds[sel].id; if (a === "roar") { view.act("roar"); audio.one(id + "_roar", .8); press(view.doing()); } else { const now = view.doing() === a ? "idle" : a; view.act(now); press(now); if (now === "fly") audio.one(id + "_call", .7); } });
 
-const meant = kinds.findIndex(k => "#" + k.id === location.hash);     // skyborne/#rimeback goes straight to it
+const meant = kinds.findIndex(k => "#" + k.id === location.hash);     // underwing/#rimeback goes straight to it
 nine.classList.add("stage"); names.hidden = false; herd.hidden = true;
 pick(Math.max(0, meant));
 if (meant >= 0) { const go = () => { nine.scrollIntoView({ behavior: "instant" }); reach(); }; go(); if (document.readyState !== "complete") addEventListener("load", () => requestAnimationFrame(go)); }

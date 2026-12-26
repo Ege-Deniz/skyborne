@@ -1,12 +1,12 @@
 license="${mod_license}"
-issueTrackerURL="https://github.com/Ege-Deniz/skyborne/issues"
+issueTrackerURL="https://github.com/Ege-Deniz/underwing/issues"
 
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
-updateJSONURL="https://ege-deniz.github.io/skyborne/updates.json"
-displayURL="https://ege-deniz.github.io/skyborne/"
+updateJSONURL="https://ege-deniz.github.io/underwing/updates.json"
+displayURL="https://ege-deniz.github.io/underwing/"
 iconFile="logo.png"
 authors="Ege Deniz"
 credits="Runs on NeoForge and GeckoLib."

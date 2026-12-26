@@ -8,7 +8,7 @@ raising one from an egg, and learning to fly together. Then somebody starts taki
 </p>
 
 <p align="center">
-<b><a href="https://ege-deniz.github.io/skyborne/">See the website and fly a dragon in your browser</a></b><br>
+<b><a href="https://ege-deniz.github.io/underwing/">See the website and fly a dragon in your browser</a></b><br>
 <b><a href="docs/site/video/trailer.mp4">Watch the trailer</a></b> (54 seconds, rendered from the mod's own models)
 </p>
 
@@ -230,15 +230,15 @@ The Bound One is a dragon somebody chained when it was small. It grew, and the c
 
 ## Get it
 
-**[Download the beta](https://github.com/Ege-Deniz/skyborne/releases)** and put it in your `mods` folder next to [GeckoLib](https://modrinth.com/mod/geckolib) 5.5.7 or newer, with [NeoForge](https://neoforged.net) 26.3.0.119 or newer. It's a beta, so keep a backup of any world you care about.
+**[Download the beta](https://github.com/Ege-Deniz/underwing/releases)** and put it in your `mods` folder next to [GeckoLib](https://modrinth.com/mod/geckolib) 5.5.7 or newer, with [NeoForge](https://neoforged.net) 26.3.0.119 or newer. It's a beta, so keep a backup of any world you care about.
 
 ### Build it yourself
 
 You need **Java 25** (on a Mac: `brew install openjdk@25`).
 
 ```bash
-git clone https://github.com/Ege-Deniz/skyborne.git
-cd skyborne
+git clone https://github.com/Ege-Deniz/underwing.git
+cd underwing
 ./gradlew build
 ```
 

@@ -38,8 +38,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .fall b { display: block; font: 400 24px/1 var(--block); } .flying .fall { opacity: 0; }
 
 /* the name, with a wing held out over it. One block of the letters is a twelfth of an em, and so is one block of the wing */
-#sky h1 { position: relative; width: max-content; padding: 1.42em 0 .1em .58em; letter-spacing: 0; line-height: 1; font-size: clamp(60px, 7.2vw, 120px); text-shadow: 0 .083em 0 #3a245c, 0 2px 24px rgb(40 20 70 / .5); }
-#sky h1 img { position: absolute; z-index: -1; left: 0; top: 0; width: 6.417em; height: auto; transform-origin: 97% 88%; animation: shelter .9s .25s cubic-bezier(.2, .9, .25, 1) backwards; }
+#sky .name { position: relative; width: max-content; padding: 1.42em 0 .1em .58em; letter-spacing: 0; line-height: 1; font-size: clamp(60px, 7.2vw, 120px); text-shadow: 0 .083em 0 #3a245c, 0 2px 24px rgb(40 20 70 / .5); }
+#sky .name img { position: absolute; z-index: -1; left: 0; top: 0; width: 6.417em; height: auto; transform-origin: 97% 88%; animation: shelter .9s .25s cubic-bezier(.2, .9, .25, 1) backwards; }
 @keyframes shelter { from { transform: rotate(16deg) scale(.42, .86); } }
 #sky { position: relative; height: 100svh; min-height: 560px; overflow: hidden; background: #c98fb4; }
 #sky canvas, #sky .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -108,7 +108,7 @@ footer { background: #0d0d12; padding: 70px var(--pad) 60px; } footer p { max-wi
   .strip { display: block; } .strip > div { columns: auto; } .strip p + p { margin-top: .8em; }
   .bar { display: block; padding: 10px var(--pad) 0; } .mark { display: inline-block; padding: 12px 0 10px; } .bar nav { flex-wrap: wrap; gap: 0 18px; font-size: 17px; } .bar nav a { padding: 9px 0; } .bar nav .get { position: absolute; right: var(--pad); top: 11px; }
   .do { gap: 10px; } .do .btn { font-size: 20px; padding: 14px 16px 17px; } .fall { right: 7px; height: 38vh; } .fall p { display: none; }
-  #sky h1 { font-size: min(96px, (100vw - 2 * var(--pad) - 14px) / 6.42); } .hello { bottom: 56px; } #sky::before { height: 124px; background: linear-gradient(rgb(255 206 176 / .84), rgb(255 206 176 / .76) 66%, transparent); }
+  #sky .name { font-size: min(96px, (100vw - 2 * var(--pad) - 14px) / 6.42); } .hello { bottom: 56px; } #sky::before { height: 124px; background: linear-gradient(rgb(255 206 176 / .84), rgb(255 206 176 / .76) 66%, transparent); }
   .scene, .scene > picture > img { min-height: 0; } .scene > picture > img { height: auto; aspect-ratio: 4 / 3.4; } .scene { min-height: 0; } .say, .say.dark { grid-area: 2 / 1; margin: 28px var(--pad) 72px; color: var(--cloud); text-shadow: none; justify-self: start; }
   #crossing .say::before, #flying .say::before, #home .say::before, #lights .say::before { display: none; }
   #noise { --bg: #5a619c; } #home { --bg: #35648a; } #flying { --bg: #1a68ae; }

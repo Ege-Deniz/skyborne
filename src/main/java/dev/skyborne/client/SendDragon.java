@@ -24,7 +24,7 @@ import net.minecraft.client.Minecraft;
  * docs/d/read.js reads it.
  */
 public final class SendDragon {
-    private static final String PAGE = "https://ege-deniz.github.io/skyborne/d/#";
+    private static final String PAGE = "https://ege-deniz.github.io/underwing/d/#";
     private static final int LONGEST_NAME = 24, LINES = 3;
     /** The ones worth telling first. After these, whatever happened last. */
     private static final List<String> BEST = List.of("caught_unasked", "met_snare", "starlit", "too_big", "came_back");

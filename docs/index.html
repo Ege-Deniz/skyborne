@@ -6,13 +6,13 @@
 <meta name="description" content="A Minecraft mod about finding a wild dragon, earning its trust and learning to fly together. Nine species, for Minecraft Java 26.3 and NeoForge. Fly one in your browser first.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2360">
-<link rel="canonical" href="https://ege-deniz.github.io/skyborne/">
+<link rel="canonical" href="https://ege-deniz.github.io/underwing/">
 <meta property="og:site_name" content="Underwing">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://ege-deniz.github.io/skyborne/">
+<meta property="og:url" content="https://ege-deniz.github.io/underwing/">
 <meta property="og:title" content="Underwing, a Minecraft mod">
 <meta property="og:description" content="Find a wild dragon. Earn its trust. Learn to fly together. You can fly one in your browser first.">
-<meta property="og:image" content="https://ege-deniz.github.io/skyborne/site/img/social.jpg">
+<meta property="og:image" content="https://ege-deniz.github.io/underwing/site/img/social.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -46,7 +46,7 @@
   <picture><source media="(max-aspect-ratio: 1/1)" type="image/webp" srcset="site/img/key-tall.webp"><source type="image/webp" srcset="site/img/key-s.webp 960w, site/img/key.webp 1920w" sizes="max(100vw, 178vh)"><img class="still" src="site/img/key.jpg" width="1920" height="1080" fetchpriority="high" alt="A rider on a dark blue dragon with a tail like a crescent moon, over a sea of block-shaped cloud at sunrise"></picture>
   <canvas id="flight" role="img" aria-label="A dragon and its rider gliding over clouds at dawn" hidden></canvas>
   <div class="hello">
-    <h1><img src="site/img/wing.svg" width="77" height="30" alt="">Underwing</h1>
+    <h1 class="name"><img src="site/img/wing.svg" width="77" height="30" alt="">Underwing</h1>
     <p>A Minecraft mod about finding a wild dragon, earning its trust, and learning to fly together.</p>
     <div class="do"><a class="btn" href="#get">Get the mod</a><button class="btn ghost" id="take" hidden>Fly this one</button><a class="btn ghost" id="watch" href="site/video/trailer.mp4">Watch the trailer</a></div>
     <small id="takenote" hidden><button id="hush" hidden>Pause the picture</button></small>
@@ -274,7 +274,7 @@
       <li><h3>Minecraft Java 26.3</h3><p>The Java edition, from the normal launcher, on a computer. A phone won't do it.</p></li>
       <li><h3>NeoForge</h3><p>Version 26.3.0.119 or newer, from <a href="https://neoforged.net">neoforged.net</a>. Run the installer and pick "client".</p></li>
       <li><h3>GeckoLib</h3><p>It moves the dragons. Get 5.5.7 or newer for NeoForge from <a href="https://modrinth.com/mod/geckolib">its own page</a> and put it in your <code>mods</code> folder.</p></li>
-      <li><h3>Underwing</h3><p>Put it in the same folder, start the NeoForge profile, and make a world, or open one you have.</p><a class="btn" href="https://github.com/Ege-Deniz/skyborne/releases">Download from GitHub</a></li>
+      <li><h3>Underwing</h3><p>Put it in the same folder, start the NeoForge profile, and make a world, or open one you have.</p><a class="btn" href="https://github.com/Ege-Deniz/underwing/releases">Download from GitHub</a></li>
     </ol>
     <p class="quick">In a hurry? With cheats on, <code>/underwing haven</code> builds the village and <code>/underwing dragon nightglide</code> gives you a dragon that's already yours.</p>
   </div>
@@ -288,17 +288,17 @@
     <details><summary>Is this Skyborne Dragons?</summary><p>Yes. It was called that until December 2026. Your worlds and your dragons carry on as they were. Take the old <code>skyborne</code> file out of your <code>mods</code> folder when you put the new one in.</p></details>
     <details><summary>Can my dragon die?</summary><p>Not in a fight. It goes down, and gets up again when you bring it something to eat or sit with it for a while. There's a setting if you'd rather have it the other way.</p></details>
     <details><summary>Can I add it to a world I already have?</summary><p>Yes. Back it up first. The first cry and Haven still happen; nests, sky islands and camps only turn up in country nobody has been to yet.</p></details>
-    <details><summary>Does it work with friends?</summary><p>It's built for it: they can ride behind you, race you and see everything you do. It hasn't been tried with a crowd yet, so if something breaks, <a href="https://github.com/Ege-Deniz/skyborne/issues">say so</a>.</p></details>
+    <details><summary>Does it work with friends?</summary><p>It's built for it: they can ride behind you, race you and see everything you do. It hasn't been tried with a crowd yet, so if something breaks, <a href="https://github.com/Ege-Deniz/underwing/issues">say so</a>.</p></details>
     <details><summary>Bedrock, Fabric, older versions?</summary><p>Not at the moment. Only Minecraft Java 26.3 with NeoForge.</p></details>
     <details><summary>Why does Minecraft warn me about experimental settings?</summary><p>Because the mod adds a place of its own. That's Minecraft's standard notice for any added dimension.</p></details>
-    <details><summary>Can I put it in a modpack or a video?</summary><p>Videos: yes, please, and send a link. Modpacks: <a href="https://github.com/Ege-Deniz/skyborne/issues">ask first</a> for now.</p></details>
+    <details><summary>Can I put it in a modpack or a video?</summary><p>Videos: yes, please, and send a link. Modpacks: <a href="https://github.com/Ege-Deniz/underwing/issues">ask first</a> for now.</p></details>
   </div>
 </section>
 </main>
 
 <footer>
   <p class="big">See you in the sky</p>
-  <nav aria-label="More"><a href="first-day/">Your first day</a> <a href="news/">What changed</a> <a href="site/press/">Press kit</a> <a href="https://github.com/Ege-Deniz/skyborne">Source on GitHub</a> <a href="https://github.com/Ege-Deniz/skyborne/issues">Report a problem</a> <a href="#sky">Back up</a></nav>
+  <nav aria-label="More"><a href="first-day/">Your first day</a> <a href="news/">What changed</a> <a href="site/press/">Press kit</a> <a href="https://github.com/Ege-Deniz/underwing">Source on GitHub</a> <a href="https://github.com/Ege-Deniz/underwing/issues">Report a problem</a> <a href="#sky">Back up</a></nav>
   <p class="legal">Built on NeoForge and GeckoLib. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p>
 </footer>
 <script type="module" src="site/main.js"></script>
