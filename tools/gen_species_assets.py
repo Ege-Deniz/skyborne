@@ -232,7 +232,7 @@ lang.update({
     "item.skyborne.dragon_egg.named": "%s Egg",
     "item.skyborne.haven_charter": "Haven Charter",
     "item.skyborne.dragon_codex": "Dragon Codex",
-    "key.category.skyborne.dragons": "Skyborne Dragons",
+    "key.category.skyborne.dragons": "Underwing: Dragons",
     "key.skyborne.skill": "Dragon Skill",
 
     # personalities

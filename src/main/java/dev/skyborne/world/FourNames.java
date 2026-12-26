@@ -645,7 +645,7 @@ public final class FourNames {
 
     // ================================================================ for trying it out
 
-    /** /skyborne names cage | home | all | reset. False if there's no village here with nests to fill. */
+    /** /underwing names cage | home | all | reset. False if there's no village here with nests to fill. */
     public static boolean tryOut(ServerLevel level, ServerPlayer p, String what) {
         if (!HavenSite.isStanding(level)) return false;
         State s = state(level);

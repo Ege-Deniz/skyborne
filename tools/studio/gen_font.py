@@ -1,7 +1,7 @@
 """
-Skyborne Block: the mod's own typeface. Thick uprights, thin crossbars, all of it on a grid, like something cut into a door.
+Underwing Block: the mod's own typeface. Thick uprights, thin crossbars, all of it on a grid, like something cut into a door.
 
-    python3 tools/studio/gen_font.py          writes docs/fonts/skyborne-block.ttf and .woff
+    python3 tools/studio/gen_font.py          writes docs/fonts/underwing-block.ttf and .woff
 
 Every letter is drawn in gen_font_glyphs.py, so the font is as much ours as the dragons are. It needs fontTools.
 """
@@ -67,13 +67,13 @@ def main():
     fb.setupGlyf(table)
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=ASC * PX, descent=-DESC * PX)
-    fb.setupNameTable({"familyName": "Skyborne Block", "styleName": "Regular", "copyright": "(c) 2026 Ege Deniz"})
+    fb.setupNameTable({"familyName": "Underwing Block", "styleName": "Regular", "copyright": "(c) 2026 Ege Deniz"})
     fb.setupOS2(sTypoAscender=ASC * PX, sTypoDescender=-DESC * PX, usWinAscent=ASC * PX, usWinDescent=DESC * PX, sxHeight=6 * PX, sCapHeight=9 * PX)
     fb.setupPost()
     os.makedirs(OUT, exist_ok=True)
-    fb.save(os.path.join(OUT, "skyborne-block.ttf"))
+    fb.save(os.path.join(OUT, "underwing-block.ttf"))
     fb.font.flavor = "woff"
-    fb.save(os.path.join(OUT, "skyborne-block.woff"))
+    fb.save(os.path.join(OUT, "underwing-block.woff"))
     print(len(gs), "letters")
 
 

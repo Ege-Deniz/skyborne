@@ -7,13 +7,15 @@ Only makes what it has a render for, so it can run while others are still cookin
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import wing as over
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 WEB, KIT = ROOT / "docs/site/img", ROOT / "docs/site/press"
-FONT = str(ROOT / "docs/fonts/skyborne-block.ttf")
+FONT = str(ROOT / "docs/fonts/underwing-block.ttf")
 SCENES = "key nine village goats crossing elder hollow hand pip shelter lights hatchling fetch".split()
 CREAM, EDGE = (255, 246, 232), (58, 36, 92)
+NAME = "Underwing"
 
 
 def load(name):
@@ -29,23 +31,27 @@ def fill(im, w, h, x=.5, y=.5):
     return im.crop((l, t, l + w, t + h))
 
 
-def wordmark(px, lines=("Skyborne", "Dragons"), face=CREAM, edge=EDGE):
-    """The name, cut from blocks: a lit face with one pixel of side under it. px is the size of one block."""
-    size = px * 12  # the font is twelve blocks to the em
-    f = ImageFont.truetype(FONT, size)
-    lead = round(size * .92)
-    w = max(f.getbbox(t)[2] for t in lines) + px * 2
-    h = lead * len(lines) + px * 4
-    m = Image.new("L", (w, h))
-    d = ImageDraw.Draw(m)
+def wordmark(px, face=CREAM, edge=EDGE, skin=(74, 88, 190), bone=(206, 216, 255), side=(50, 58, 142), wing=True):
+    """The name, cut from blocks, with a wing held out over it. Everything has a lit face with one block of side under it. px is the size of one block."""
+    f = ImageFont.truetype(FONT, 12)  # the font is twelve blocks to the em, so this is one pixel to the block
+    word = Image.new("L", (over.WORD, 12))
+    d = ImageDraw.Draw(word)
     d.fontmode = "1"
-    for i, t in enumerate(lines):
-        d.text((0, i * lead), t, font=f, fill=255)
-    out = Image.new("RGBA", (w, h))
-    side = Image.new("RGBA", (w, h), edge + (255,))
-    for i in range(1, px + 1):
-        out.paste(side, (0, i), m)
-    out.paste(Image.new("RGBA", (w, h), face + (255,)), (0, 0), m)
+    d.text((0, 0), NAME, font=f, fill=255)
+    letters = Image.new("L", (over.W, over.H))
+    letters.paste(word, (over.LEFT, over.TOP))
+    out = Image.new("RGBA", (over.W * px, (over.H + 1) * px))
+
+    def lay(sheet, top, under):
+        m = sheet.resize((over.W * px, over.H * px), Image.NEAREST)
+        for i in range(1, px + 1):
+            out.paste(Image.new("RGBA", m.size, under + (255,)), (0, i), m)
+        out.paste(Image.new("RGBA", m.size, top + (255,)), (0, 0), m)
+    if wing:
+        a, b = over.wing()
+        lay(a, skin, edge)
+        lay(b, bone, side)
+    lay(letters, face, edge)
     return out.crop(out.getbbox())
 
 
@@ -85,18 +91,19 @@ def main():
         save(icon.resize((256, 256), Image.LANCZOS), ROOT / "src/main/resources/logo.png")
 
     save(wordmark(16), KIT / "wordmark.png")
-    save(wordmark(14, ("Skyborne Dragons",)), KIT / "wordmark-one-line.png")
-    save(wordmark(14, face=(36, 24, 66), edge=(180, 160, 214)), KIT / "wordmark-dark.png")
+    save(wordmark(16, wing=False), KIT / "wordmark-plain.png")
+    save(wordmark(16, face=(36, 24, 66), edge=(180, 160, 214), skin=(120, 126, 204), bone=(52, 48, 112), side=(98, 100, 184)), KIT / "wordmark-dark.png")
+    (WEB / "wing.svg").write_text(over.svg())
 
     # the name goes where the sky is open, never over somebody's face
     key = load("key")
     if key is not None:
-        m = wordmark(9)
+        m = wordmark(7)
         a = fill(key, 1280, 640, .5, .3)
-        save(put(a, m, 1280 - 72 - m.width, 216), WEB / "social.jpg", 88)
-        m = wordmark(18)
+        save(put(a, m, 1280 - 40 - m.width, 186), WEB / "social.jpg", 88)
+        m = wordmark(14)
         a = fill(key, 2560, 1280, .5, .3)
-        save(put(a, m, 2560 - 144 - m.width, 432), KIT / "header.jpg", 86)
+        save(put(a, m, 2560 - 80 - m.width, 372), KIT / "header.jpg", 86)
         m = wordmark(8)
         a = fill(key, 1500, 500, .5, .25)
         save(put(a, m, 1500 - 84 - m.width, 236), KIT / "banner-x.jpg", 88)
@@ -104,7 +111,7 @@ def main():
     if crossing is not None:
         # YouTube only promises the middle 1546x423 on every screen: 507 to 2053 across, 508 to 931 down
         a = crossing.copy()
-        save(put(a, wordmark(7, ("Skyborne Dragons",)), 590, 752), KIT / "banner-youtube.jpg", 86)
+        save(put(a, wordmark(7), 590, 752), KIT / "banner-youtube.jpg", 86)
 
 
 if __name__ == "__main__":

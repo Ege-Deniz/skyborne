@@ -1,4 +1,4 @@
-"""The letters of Skyborne Block as rows of blocks. gen_font.py makes the font from these; stage.py builds them in 3D."""
+"""The letters of Underwing Block as rows of blocks. gen_font.py makes the font from these; stage.py builds them in 3D."""
 # Each band: a line of names, then rows. Nine rows stand on the line; any more hang below it.
 BANDS = ["""
 A      B      C      D      E      F      G      H      I

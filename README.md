@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/site/press/header.jpg" alt="Skyborne Dragons: a rider on a dark blue dragon above the clouds at first light" width="100%">
+  <img src="docs/site/press/header.jpg" alt="Underwing, with a wing held over the name: a rider on a dark blue dragon above the clouds at first light" width="100%">
 </p>
 
 <p align="center">
-Skyborne Dragons is a Minecraft mod about finding a wild dragon, earning its trust,<br>
+Underwing is a Minecraft mod about finding a wild dragon, earning its trust,<br>
 raising one from an egg, and learning to fly together. Then somebody starts taking them.
 </p>
 
@@ -13,7 +13,7 @@ raising one from an egg, and learning to fly together. Then somebody starts taki
 </p>
 
 <p align="center">
-Minecraft Java 26.3 &nbsp;&nbsp; NeoForge 26.3.0.119 &nbsp;&nbsp; GeckoLib 5.5.7 &nbsp;&nbsp; version 0.1.1, a beta
+Minecraft Java 26.3 &nbsp;&nbsp; NeoForge 26.3.0.119 &nbsp;&nbsp; GeckoLib 5.5.7 &nbsp;&nbsp; version 0.1.2, a beta
 </p>
 
 ## It starts with a noise
@@ -90,7 +90,7 @@ Fly well and it flies better: skim low, thread a gap between two trees, pull out
 | Right-click | take along whoever is standing there | whatever makes sense: pick up what's under you, let it go, or use its own skill |
 | Nothing at all | | it flies you somewhere worth seeing |
 
-That's everything you need. Three more keys are there if you want them: **B** leaps off so that your dragon can catch you, **H** lets go of the camera so you can just look at the two of you, and **V** puts a hatchling on your head when you're on foot. (**R** and **V** also do the skill and the claws, if you'd rather have a key for each.) You can change them under *Skyborne Dragons* in Controls. Every camera effect can be turned off in the mod's settings.
+That's everything you need. Three more keys are there if you want them: **B** leaps off so that your dragon can catch you, **H** lets go of the camera so you can just look at the two of you, and **V** puts a hatchling on your head when you're on foot. (**R** and **V** also do the skill and the claws, if you'd rather have a key for each.) You can change them under *Underwing* in Controls. Every camera effect can be turned off in the mod's settings.
 
 **Let go, and it leads.** Take your hands off everything in the air, and after a few seconds your dragon goes where it wants to go. To a village you haven't found yet. To an island above the clouds. To one of its own that's tied up somewhere and crying. Home, if it's getting dark, and it lands by itself. There's no map marker and no arrow. Touch anything and you're flying again. (It can be turned off too.)
 
@@ -158,7 +158,7 @@ These are screenshots: plain Minecraft, no shaders. The other pictures here are 
 
 Maren, Tobb, Isla, Oren and Pip live there, each with a dragon of their own that you can pat but not take. All nine kinds have a home there that suits them: a copper crown for the one that likes lightning, a bog, a snowy shoulder, the top of the lantern tree. Four are standing empty, and Maren sweeps them every morning. They belong to Umbra, Static, Sirocco and Wick, who never came home. If you find a dragon in somebody's cage with a strip of blue cloth on its strap, let it out. It knows the way. What they say depends on what you've done. Land beside one, right-click, and they climb on behind you.
 
-It only goes where nobody has lived and nothing else stands, and a setting keeps it out of your world altogether. To have one right here, with nine dragons that are already yours, run `/skyborne haven` or use a **Haven Charter** in creative. It takes up a round piece of country about 150 blocks across. If the sea is near it turns to face it, so a beach is best.
+It only goes where nobody has lived and nothing else stands, and a setting keeps it out of your world altogether. To have one right here, with nine dragons that are already yours, run `/underwing haven` or use a **Haven Charter** in creative. It takes up a round piece of country about 150 blocks across. If the sea is near it turns to face it, so a beach is best.
 
 **The goat run.** Ring the bell on the green twice, and somebody lets the goats out. Snatch them off the hill, drop them in your basket from the air, and roll if somebody comes up beside you, because they're after yours. They say nobody has ever got Old Marigold into a basket.
 
@@ -258,18 +258,18 @@ Because the mod adds a place of its own, Minecraft may say a new world uses "exp
 
 | Command | What it does |
 |---|---|
-| `/skyborne haven` | builds the village around you, with nine dragons that are yours |
-| `/skyborne dragon <species> [coat 1-5] [marking 1-36] [another]` | a tame, saddled, devoted dragon; coat 5 is the rare one |
-| `/skyborne lanterns` | starts Lantern Night, if at least two of the villagers are around to light them (it looks best after dark) |
-| `/skyborne goatrun` | starts a goat run, if there's a gold basket nearby |
-| `/skyborne crossing` | sends them all over |
-| `/skyborne starfall` | makes the stars fall for a while |
-| `/skyborne elder` | brings the Elder by |
-| `/skyborne isle` | tells you where the nearest sky island is |
-| `/skyborne sky storm` or `wyrm` | brings in a storm you can climb out of, or something under the water while you fly low over it |
-| `/skyborne nest` | sends a guest to a nest that's standing empty |
-| `/skyborne snare`, `camp` or `ship` | puts one of the trappers' works in front of you |
-| `/skyborne hollow` | takes you to the Hollow |
+| `/underwing haven` | builds the village around you, with nine dragons that are yours |
+| `/underwing dragon <species> [coat 1-5] [marking 1-36] [another]` | a tame, saddled, devoted dragon; coat 5 is the rare one |
+| `/underwing lanterns` | starts Lantern Night, if at least two of the villagers are around to light them (it looks best after dark) |
+| `/underwing goatrun` | starts a goat run, if there's a gold basket nearby |
+| `/underwing crossing` | sends them all over |
+| `/underwing starfall` | makes the stars fall for a while |
+| `/underwing elder` | brings the Elder by |
+| `/underwing isle` | tells you where the nearest sky island is |
+| `/underwing sky storm` or `wyrm` | brings in a storm you can climb out of, or something under the water while you fly low over it |
+| `/underwing nest` | sends a guest to a nest that's standing empty |
+| `/underwing snare`, `camp` or `ship` | puts one of the trappers' works in front of you |
+| `/underwing hollow` | takes you to the Hollow |
 
 <details>
 <summary><b>Where things are</b></summary>

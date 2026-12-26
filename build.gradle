@@ -35,7 +35,7 @@ repositories {
 }
 
 base {
-    archivesName = mod_id
+    archivesName = 'underwing' // the name people know; the id inside stays skyborne, so that old worlds carry on
 }
 
 // Mojang ships Java 25 to end users in 26.3, so mods should target Java 25.

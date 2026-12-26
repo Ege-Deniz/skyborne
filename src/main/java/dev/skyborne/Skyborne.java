@@ -41,6 +41,6 @@ public class Skyborne {
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
-        LOGGER.info("Skyborne Dragons loaded. Time to fly.");
+        LOGGER.info("Underwing loaded. Time to fly.");
     }
 }

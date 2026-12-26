@@ -112,7 +112,7 @@ for _y in range(H // 4):
 
 
 def cards():
-    mark = X.wordmark(12 if TALL else 14, ("Skyborne", "Dragons") if TALL else ("Skyborne Dragons",))
+    mark = X.wordmark(12 if TALL else 14)
     sub = words("A free mod for Minecraft Java", 48, W * .9)
     small = ImageFont.truetype("/System/Library/Fonts/Avenir Next.ttc", 26 if TALL else 24)
     note = Image.new("RGBA", (W, 130), (0, 0, 0, 0))

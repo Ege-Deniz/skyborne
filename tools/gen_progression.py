@@ -1,4 +1,4 @@
-"""Writes Skyborne's progression data: the advancement tree, wild dragon nests (worldgen and their hoard loot),
+"""Writes Underwing's progression data: the advancement tree, wild dragon nests (worldgen and their hoard loot),
 the Dragon Treat item, extra dragon foods, and the lang lines for all of it.
 
 Run from the repo root:  python3 -I tools/gen_progression.py
@@ -37,7 +37,7 @@ lang = {}
 # ------------------------------------------------------------------ the advancement tree
 # id, parent, icon, title, description, frame, criteria (None = one "done")
 TREE = [
-    ("root", None, "skyborne:dragon_egg", "Skyborne", "Find a wild dragon, earn its trust, and fly.", "task", "tick"),
+    ("root", None, "skyborne:dragon_egg", "Underwing", "Find a wild dragon, earn its trust, and fly.", "task", "tick"),
     ("tame", "root", "minecraft:cod", "A Wary Friend", "Win over a wild dragon with food", "task", None),
     ("way_to_its_heart", "tame", "minecraft:salmon", "Way to Its Heart", "Find out what a dragon loves to eat", "task", None),
     ("first_flight", "tame", "skyborne:dragon_saddle", "Wings", "Take off on your own dragon", "task", None),

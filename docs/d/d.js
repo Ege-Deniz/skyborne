@@ -22,7 +22,7 @@ function tell() {
       const li = document.createElement("li"), day = document.createElement("b"), [a, b] = words.diary[m.key].split("{name}"); if (m.day && m.day !== was) { was = m.day; day.textContent = "Day " + m.day; li.append(day); }
       li.append(a); if (b !== undefined) { const n = document.createElement("bdi"); n.textContent = name || "one that suits it"; li.append(n, b); } $("#diary").append(li);
     }
-    $("#diary").hidden = !it.diary.length; $("#by").textContent = (name ? "Named" : "Sent") + " by somebody who plays Skyborne Dragons."; $("#by").hidden = false;
+    $("#diary").hidden = !it.diary.length; $("#by").textContent = (name ? "Named" : "Sent") + " by somebody who plays Underwing."; $("#by").hidden = false;
     document.title = name ? `${name}, a ${kind}` : `Somebody's ${kind}`;
   } else {
     $("#kind").hidden = true; document.title = sent ? title : "Somebody's dragon";

@@ -17,7 +17,7 @@
 <link rel="canonical" href="https://ege-deniz.github.io/skyborne/hand/">
 <link rel="icon" href="../site/img/icon-64.png">
 <link rel="apple-touch-icon" href="../site/img/icon-180.png">
-<link rel="preload" href="../fonts/skyborne-block.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="../fonts/underwing-block.woff" as="font" type="font/woff" crossorigin>
 <link rel="modulepreload" href="hand.js"><link rel="modulepreload" href="wait.js">
 <link rel="modulepreload" href="../site/engine.js"><link rel="modulepreload" href="../site/land.js"><link rel="modulepreload" href="../site/places.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&display=swap"></noscript>
 <style>
-@font-face { font-family: "Skyborne Block"; src: url("../fonts/skyborne-block.woff") format("woff"); font-display: swap; }
+@font-face { font-family: "Underwing Block"; src: url("../fonts/underwing-block.woff") format("woff"); font-display: swap; }
 :root { --ink: #1c1838; --cloud: #fff4ea; --lamp: #ffc64f; --lamp-low: #d9892b; --halo: 255 244 234; --say: var(--ink); --sky: linear-gradient(#c3cbe6, #f0e0da 45%, #e6d3cc); --far: #5e8f45; --near: #a9cf62;
   --pad: clamp(20px, 5vw, 76px); --notch: polygon(0 6px, 6px 6px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px)); }
 .day { --sky: linear-gradient(#7cc0e6, #cfe4f0 45%, #a9c4d6); --far: #56a03f; --near: #a5dc62; } .evening { --sky: linear-gradient(#d597c0, #f4b9a4 40%, #eeb98c); --far: #5f7a35; --near: #b9c840; --halo: 255 226 205; }
@@ -40,7 +40,7 @@ canvas, .photo { position: fixed; inset: 0; width: 100%; height: 100%; display: 
 .live :is(.hill, .meadow, .eyes), .flat :is(.hill, .meadow, .eyes) { opacity: 0; }
 canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 main { position: fixed; inset: 0; pointer-events: none; padding: clamp(28px, 9vh, 96px) var(--pad) 28px; }
-h1, h2 { font: 400 clamp(46px, 6.4vw, 108px)/.95 "Skyborne Block", "Alegreya Sans", sans-serif; text-wrap: balance; }
+h1, h2 { font: 400 clamp(46px, 6.4vw, 108px)/.95 "Underwing Block", "Alegreya Sans", sans-serif; text-wrap: balance; }
 h2 { font-size: clamp(42px, 5vw, 84px); }
 h1, h2, p { text-shadow: 0 0 22px rgb(var(--halo) / .85), 0 0 6px rgb(var(--halo) / .6); } .flat main::before { content: ""; position: fixed; z-index: -1; inset: 0 0 45%; background: radial-gradient(70% 90% at 0 0, rgb(var(--halo) / .78) 35%, transparent); }
 #hold { transition: opacity 1.1s; } .off { opacity: 0; }
@@ -48,7 +48,7 @@ h1, h2, p { text-shadow: 0 0 22px rgb(var(--halo) / .85), 0 0 6px rgb(var(--halo
 #end { position: absolute; left: var(--pad); top: clamp(28px, 9vh, 96px); width: min(25em, 100% - var(--pad) * 2); opacity: 0; transition: opacity 1.2s; } #end.on { opacity: 1; } #end { background: rgb(20 17 48 / .8); color: var(--cloud); clip-path: var(--notch); padding: 26px 28px 28px; pointer-events: auto; } #end h2, #end p { text-shadow: none; } #end p { margin-top: 14px; font-size: 1.12em; text-wrap: pretty; } #end #how { font-size: 1em; }
 .do { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; } [hidden] { display: none !important; }
 a, button { pointer-events: auto; font: inherit; color: inherit; } button { background: none; border: 0; cursor: pointer; }
-.btn { display: inline-block; font: 400 clamp(19px, 1.2vw + 5px, 23px)/1 "Skyborne Block", "Alegreya Sans", sans-serif; text-decoration: none; color: var(--ink); background: var(--lamp); clip-path: var(--notch); box-shadow: inset 0 -6px 0 var(--lamp-low); padding: 16px 22px 21px; } .btn:hover { background: #ffd67d; } .btn:active { box-shadow: inset 0 -2px 0 var(--lamp-low); transform: translateY(3px); }
+.btn { display: inline-block; font: 400 clamp(19px, 1.2vw + 5px, 23px)/1 "Underwing Block", "Alegreya Sans", sans-serif; text-decoration: none; color: var(--ink); background: var(--lamp); clip-path: var(--notch); box-shadow: inset 0 -6px 0 var(--lamp-low); padding: 16px 22px 21px; } .btn:hover { background: #ffd67d; } .btn:active { box-shadow: inset 0 -2px 0 var(--lamp-low); transform: translateY(3px); }
 .btn.dark { background: rgb(28 24 56 / .8); color: var(--cloud); box-shadow: inset 0 -6px 0 rgb(12 10 34 / .8); } .btn.dark:hover { background: rgb(52 46 98 / .9); }
 .quiet { font-weight: 700; padding: 10px 14px; background: rgb(28 24 56 / .66); color: var(--cloud); clip-path: var(--notch); font-size: 17px; } .quiet:hover { background: rgb(52 46 98 / .85); }
 #sound { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }

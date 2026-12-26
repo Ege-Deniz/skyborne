@@ -1,5 +1,5 @@
 """
-Every sound in Skyborne, made from nothing: no recordings, no samples. A dragon's voice here is a throat (a buzzing source
+Every sound in Underwing, made from nothing: no recordings, no samples. A dragon's voice here is a throat (a buzzing source
 with jitter and growl) put through a moving set of resonances, plus breath and a room. Each species has its own numbers.
 
     python3 tools/gen_sounds.py [part of a name ...]      (needs NumPy, and Blender for writing OGG Vorbis)

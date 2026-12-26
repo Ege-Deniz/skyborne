@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * {@code /skyborne sky top|wyrm|storm|light|elder}: the things that only happen now and then up there, now. For operators, while
+ * {@code /underwing sky top|wyrm|storm|light|elder}: the things that only happen now and then up there, now. For operators, while
  * trying things out. {@code storm} changes the weather and {@code light} the weather and the time, for everybody.
  */
 @EventBusSubscriber(modid = Skyborne.MODID)
@@ -28,8 +28,8 @@ public final class SkyMoments {
 
     @SubscribeEvent
     static void register(RegisterCommandsEvent event) {
-        // the game puts this together with the rest of /skyborne
-        event.getDispatcher().register(Commands.literal("skyborne")
+        // the game puts this together with the rest of /underwing
+        for (String name : dev.skyborne.SkyborneCommands.NAMES) event.getDispatcher().register(Commands.literal(name)
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("sky")
                         .then(Commands.literal("top").executes(ctx -> top(ctx.getSource())))

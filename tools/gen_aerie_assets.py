@@ -347,7 +347,7 @@ lang.update({
     "block.skyborne.fish_trap": "Fish Trap",
     "block.skyborne.updraft_vent": "Updraft Vent",
     "block.skyborne.gale_ring": "Gale Ring",
-    "key.category.skyborne.flight": "Skyborne Flight",
+    "key.category.skyborne.flight": "Underwing: Flying",
     "skyborne.configuration.section.skyborne.client.toml": "Flight Feel",
     "skyborne.configuration.section.skyborne.client.toml.title": "Flight Feel",
     "skyborne.configuration.cameraRoll": "Camera Lean in Turns",

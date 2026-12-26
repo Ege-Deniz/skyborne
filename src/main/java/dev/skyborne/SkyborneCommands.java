@@ -16,25 +16,32 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * {@code /skyborne haven}: build a dragon village around you, with a tamed dragon of every species.
- * {@code /skyborne dragon <species> [coat 1-5]}: a tamed, saddled adult of that species, right next to you.
- * {@code /skyborne isle}: where the nearest sky isle is. {@code /skyborne starfall}: three minutes of falling stars.
- * {@code /skyborne elder}: the Elder comes by. {@code /skyborne snare|camp|ship}: something the trappers built, in front of you.
- * {@code /skyborne goatrun}: a goat run, if there's a gold basket near. {@code /skyborne crossing}: the Great Crossing.
- * {@code /skyborne hollow}: straight to the Hollow, or straight back.
- * {@code /skyborne name}: the nearest dragon says your name. {@code name night}: from the dark. {@code name forget}: so that the next one you cut loose makes it up.
- * {@code /skyborne nest [1-3]}: somebody comes to sleep in the nearest empty nest, for the first, second or third time.
- * {@code /skyborne hill}: the big one is asleep near you. {@code hill over}: it goes over instead. {@code hill tomorrow}: it's there when you next wake up at home.
- * {@code /skyborne names cage|home|all|reset}: the four from the lanterns. The next of them in a camp in front of you, everybody
+ * {@code /underwing haven}: build a dragon village around you, with a tamed dragon of every species.
+ * {@code /underwing dragon <species> [coat 1-5]}: a tamed, saddled adult of that species, right next to you.
+ * {@code /underwing isle}: where the nearest sky isle is. {@code /underwing starfall}: three minutes of falling stars.
+ * {@code /underwing elder}: the Elder comes by. {@code /underwing snare|camp|ship}: something the trappers built, in front of you.
+ * {@code /underwing goatrun}: a goat run, if there's a gold basket near. {@code /underwing crossing}: the Great Crossing.
+ * {@code /underwing hollow}: straight to the Hollow, or straight back.
+ * {@code /underwing name}: the nearest dragon says your name. {@code name night}: from the dark. {@code name forget}: so that the next one you cut loose makes it up.
+ * {@code /underwing nest [1-3]}: somebody comes to sleep in the nearest empty nest, for the first, second or third time.
+ * {@code /underwing hill}: the big one is asleep near you. {@code hill over}: it goes over instead. {@code hill tomorrow}: it's there when you next wake up at home.
+ * {@code /underwing names cage|home|all|reset}: the four from the lanterns. The next of them in a camp in front of you, everybody
  * you've cut loose home now, all four home, or all four missing again.
- * {@code /skyborne draw [what]}: one of Pip's, of your nearest dragon. {@code /skyborne supper}: a dragon rings the bell on you.
- * {@code /skyborne whistle}: Oren, if he's near.
+ * {@code /underwing draw [what]}: one of Pip's, of your nearest dragon. {@code /underwing supper}: a dragon rings the bell on you.
+ * {@code /underwing whistle}: Oren, if he's near.
  */
 @EventBusSubscriber(modid = Skyborne.MODID)
 public final class SkyborneCommands {
+    /** The mod used to be called Skyborne Dragons, and people have the old one in their fingers and their command blocks. */
+    public static final String[] NAMES = {"underwing", "skyborne"};
+
     @SubscribeEvent
     static void register(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("skyborne")
+        for (String name : NAMES) register(event, name);
+    }
+
+    private static void register(RegisterCommandsEvent event, String name) {
+        event.getDispatcher().register(Commands.literal(name)
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("haven").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();

@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
  * One word about the sky, either way. From the rider's computer: this has just happened to the two of us, for the diary. To it:
- * an operator would like to see something at once ({@code /skyborne sky}).
+ * an operator would like to see something at once ({@code /underwing sky}).
  */
 public record SkyPayload(String what) implements CustomPacketPayload {
     public static final String QUIET_TOP = "quiet_top", OVER_WEATHER = "over_weather", CLOUD_LIGHT = "cloud_light";

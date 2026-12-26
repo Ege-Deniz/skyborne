@@ -1,5 +1,5 @@
 """
-rig: the anatomy and the movement every Skyborne dragon shares.
+rig: the anatomy and the movement every dragon shares.
 
 Wings have an upper arm, a forearm and fingers with skin stretched between them (or feathers), and they fold the way
 a bat's do: elbow back, wrist forward, fingers together along the flank. Legs have knees, hocks and toes. A species
