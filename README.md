@@ -28,13 +28,15 @@ Cut it loose with shears, a sword, an axe, or your bare hands if that's all you 
 
 **An open hand.** You can win a wild dragon over with fish. Or you can crouch down with nothing in your hand, look at something else, and wait. It thinks about that. It comes a step closer. Stare and it backs off. Stay put, and in the end there's a nose against your palm.
 
-**The bond.** A dragon you've just tamed is wary of you: put a saddle on it and it'll carry you, but it holds its fire when you ask, and on the ground it watches you from a distance. One you won with an empty hand trusts you sooner. Feed it, fly with it, give it somewhere to live, and it warms up. First it carries you. Then it breathes fire when you ask. Then it learns its own skill for you. When you come back after being away, a dragon that likes you trots over and nuzzles you. Hit it on purpose and it remembers.
+**The bond.** A dragon you've just tamed is wary of you: it'll let you up on its back, but it holds its fire when you ask, and on the ground it watches you from a distance. One you won with an empty hand trusts you sooner. Feed it, fly with it, give it somewhere to live, and it warms up. First it carries you. Then it breathes fire when you ask. Then it learns its own skill for you. When you come back after being away, a dragon that likes you trots over and nuzzles you. Tell it to stay and it stays, unless something hurts you. Hit it on purpose and it remembers.
 
 **It doesn't die on you.** A dragon that's had all it can take goes down, and if you're on its back it sets you down first. Bring it something to eat, or just sit with it, and it gets its feet under it again. (Somebody who wants the other kind of story can turn that on.)
 
 **It finds you.** Die a long way from home, or walk through a gate it doesn't fit, and look up a minute later.
 
-> **The saddle** is five leather, one string and two iron ingots: leather in a row of three, then leather, string, leather, then the two irons underneath. It shows up in your recipe book once you've cut a dragon loose or tamed one.
+**No two alike.** Every species has five coats, and on top of its coat each dragon has markings of its own: socks, a blaze, stripes, lace along the edge of its wings. A hatchling gets one from its mother and one from its father, and once in a while something neither of them had.
+
+> **You don't need a saddle.** Right-click and climb on. With one there's room for a friend behind you, somewhere to hang saddlebags, and a cloth you can dye. It's five leather, one string and two iron ingots: leather in a row of three, then leather, string, leather, then the two irons underneath. It shows up in your recipe book once you've cut a dragon loose or tamed one.
 
 ## Nine of them
 
@@ -70,7 +72,7 @@ The dragon looks where you look. You can't stall, and cruising is free. Dive, an
 
 Fly well and it flies better: skim low, thread a gap between two trees, pull out late, roll. When it's all going right you feel it: the view opens, the wind lifts, the wings leave a trail. Press Sprint then for a **Surge**.
 
-**To take off,** press Space, or just run it off the edge of something: it opens its wings by itself. If you're in a hurry, run and grab the saddle. It's already moving.
+**To take off,** press Space, or just run it off the edge of something: it opens its wings by itself. If you're in a hurry, run at it and swing yourself up. It's already moving.
 
 **To land,** look down at the ground and let go. It opens its wings and sets itself down. On water it floats, and paddles.
 
@@ -257,7 +259,7 @@ Because the mod adds a place of its own, Minecraft may say a new world uses "exp
 | Command | What it does |
 |---|---|
 | `/skyborne haven` | builds the village around you, with nine dragons that are yours |
-| `/skyborne dragon <species> [coat 1-5]` | a tame, saddled, devoted dragon; coat 5 is the rare one |
+| `/skyborne dragon <species> [coat 1-5] [marking 1-36] [another]` | a tame, saddled, devoted dragon; coat 5 is the rare one |
 | `/skyborne lanterns` | starts Lantern Night, if at least two of the villagers are around to light them (it looks best after dark) |
 | `/skyborne goatrun` | starts a goat run, if there's a gold basket nearby |
 | `/skyborne crossing` | sends them all over |

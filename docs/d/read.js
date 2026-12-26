@@ -15,7 +15,7 @@ export function clean(name) {
   return [...s].slice(0, LONGEST).join("").trim();
 }
 
-/** @returns null for an address with nothing in it, otherwise {id, coat, cloth, name, temper, growth, diary}, with anything missing left out */
+/** @returns null for an address with nothing in it, otherwise {id, coat, marks, cloth, name, temper, growth, diary}, with anything missing left out */
 export function read(hash, words) {
   let s = String(hash || "").replace(/^#+/, "").slice(0, 900); if (!s.trim()) return null;
   if (!s.includes("=") && /%3d/i.test(s)) s = open(s);         // some chats wrap up the whole address once more
@@ -24,6 +24,7 @@ export function read(hash, words) {
   const word = v => open(v || "").toLowerCase().match(/^[a-z0-9_]*/)[0], out = { diary: [] };
   if (SPECIES.includes(word(got.d))) out.id = word(got.d);
   if (out.id && own(words.coat[out.id], word(got.c))) out.coat = word(got.c);
+  out.marks = open(got.s || "").toLowerCase().split(",").slice(0, 2).map(m => m.split(".")).filter(([k, c]) => own(words.marks || {}, k) && own(words.shade || {}, c)).map(m => m.slice(0, 2));
   if (/^[0-9a-f]{6}(?![0-9a-f])/i.test(got.k || "")) out.cloth = "#" + got.k.slice(0, 6).toLowerCase();
   if (got.n) { const n = clean(open(got.n.slice(0, 400))); if (n) out.name = n; }
   if (own(words.temper, word(got.t))) out.temper = word(got.t);

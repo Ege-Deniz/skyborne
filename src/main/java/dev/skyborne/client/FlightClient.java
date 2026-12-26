@@ -76,7 +76,7 @@ public final class FlightClient {
     private static int windAt;
     /** How far the camera has come out of the saddle, 0 to 1, and how far it leans. */
     private static float out = 1, outO = 1;
-    private static float camRoll, camRollO;
+    private static float camRoll, camRollO, camRollV;
     /** The HUD: how much of it there is to see, how long nothing has changed, and what it was like then. */
     private static float shown, shownO;
     private static int quiet, was;
@@ -145,7 +145,7 @@ public final class FlightClient {
         };
     }
 
-    private static DragonEntity steeredDragon() {
+    static DragonEntity steeredDragon() {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && player.getVehicle() instanceof DragonEntity d && d.isLocallySteered()) return d;
         return null;
@@ -185,7 +185,9 @@ public final class FlightClient {
         autoCamera(mc, flying, d != null);
         wasFlying = flying;
         camRollO = camRoll;
-        camRoll += ((flying ? d.flight.bank : 0F) - camRoll) * 0.35F;
+        camRollV = (camRollV + ((flying ? d.flight.bank : 0F) - camRoll) * 0.16F) * 0.6F;
+        camRoll += camRollV;
+        Chase.tick(d, flying);
         attention(d);
         if (!mc.isPaused()) Air.tick(mc, flying ? d : null);
         if (d == null || mc.player == null) {
@@ -214,7 +216,7 @@ public final class FlightClient {
         FlightState f = d.flight;
         f.camDistO = f.camDist;
         float size = d.getScale();   // pull the camera back for bigger dragons
-        float camTarget = (flying ? 6.5F + (float) f.speed * 2.4F + (f.boosting ? 1.2F : 0F) + (f.surgeTicks > 0 ? 2.0F : 0F) + (LetGo.leading() ? 2.5F : 0F) : 5.5F) * (0.55F + 0.45F * size);
+        float camTarget = (flying ? 4.7F + (float) f.speed * 1.7F + (f.boosting ? 1.2F : 0F) + (f.surgeTicks > 0 ? 2.0F : 0F) + (LetGo.leading() ? 2.5F : 0F) : 5.5F) * (0.55F + 0.45F * size);
         camTarget += f.top.room(f.speed) * (0.55F + 0.45F * size);
         f.camDist += (camTarget - f.camDist) * 0.1F;
 
@@ -520,7 +522,7 @@ public final class FlightClient {
      */
     private static final class Air {
         static final ContextKey<List<Ribbon>> KEY = new ContextKey<>(Identifier.fromNamespaceAndPath(Skyborne.MODID, "air"));
-        private static final int LONG = 28;
+        private static final int LONG = 46;
         private static final Map<Integer, Trail> TRAILS = new HashMap<>();
         private static final List<Wisp> WISPS = new ArrayList<>();
         private static final RandomSource RANDOM = RandomSource.create();
@@ -573,7 +575,7 @@ public final class FlightClient {
                 FlightPose pose = d.getFlightPose();
                 boolean mine = d.isLocallySteered();
                 float want = (float) Mth.clamp((s - 1.3) / 1.1, 0.0, 0.8);
-                if (s > 0.8) want = Math.max(want, Mth.clamp((turn - 3F) / 5F, 0F, 0.7F));
+                if (s > 0.6) want = Math.max(want, Mth.clamp((turn - 2F) / 3.5F, 0F, 1F)); // it's the hard turns that wring it out of the air
                 if (mine) want = Math.max(want, Math.max(Math.min(1F, f.wake / 20F), f.bliss * 0.5F));
                 if (pose == FlightPose.FLAP || pose == FlightPose.CLIMB) want *= 0.4F; // the tips are all over the place
                 if (mine && f.surgeTicks > 0) want = 1;
@@ -584,11 +586,17 @@ public final class FlightClient {
                 // half its wingspan out to the side, less and further back with the wings drawn in, and round with it when it rolls
                 double span = d.getSpecies().halfSpan * d.getScale() * d.getAgeScale();
                 double across = span * Mth.lerp(this.fold, 1F, 0.56F), back = span * Mth.lerp(this.fold, 0.1F, 0.8F);
-                double yawRad = Math.toRadians(this.yaw), roll = Math.toRadians(f.bank + f.barrel);
+                double yawRad = Math.toRadians(this.yaw), roll = Math.toRadians(f.bank + f.barrel), l = 0, r = 0;
+                if (d.limber != null) { // where the tips have bent to
+                    var shape = d.limber.shape(1F);
+                    l = shape.liftLeft + shape.bendLeft * 0.75;
+                    r = shape.liftRight + shape.bendRight * 0.75;
+                }
                 Vec3 side = new Vec3(-Math.cos(yawRad), 0, -Math.sin(yawRad)), fwd = Vec3.directionFromRotation(d.getXRot(), this.yaw), up = side.cross(fwd);
                 Vec3 arm = side.scale(Math.cos(roll) * across).subtract(up.scale(Math.sin(roll) * across));
                 Vec3 mid = now.add(0, d.getBbHeight() * 0.62, 0).subtract(fwd.scale(back));
-                this.push(mid.subtract(arm), mid.add(arm), this.strength);
+                Vec3 over = up.scale(Math.cos(roll) * across).add(side.scale(Math.sin(roll) * across));
+                this.push(mid.subtract(arm.scale(Math.cos(l))).add(over.scale(Math.sin(l))), mid.add(arm.scale(Math.cos(r))).add(over.scale(Math.sin(r))), this.strength);
             }
 
             /** It has landed, or gone: what's in the air fades where it is. */
@@ -619,8 +627,8 @@ public final class FlightClient {
                 int[] solid = new int[this.n];
                 for (int i = 0; i < this.n; i++) {
                     float age = i == 0 ? 0 : i - 1 + pt, left = 1 - age / (LONG - 1);
-                    half[i] = 0.02F + 0.007F * age; // it spreads as it goes
-                    solid[i] = (int) (105 * light * this.strong[i] * Mth.clamp(left, 0F, 1F) * Math.min(1F, 0.35F + age * 0.3F));
+                    half[i] = 0.025F + 0.006F * age; // it spreads as it goes
+                    solid[i] = (int) (150 * light * this.strong[i] * Mth.clamp(left, 0F, 1F) * Math.min(1F, 0.35F + age * 0.3F));
                 }
                 to.add(new Ribbon(this.path(this.left, pt), half, solid));
                 to.add(new Ribbon(this.path(this.right, pt), half, solid));

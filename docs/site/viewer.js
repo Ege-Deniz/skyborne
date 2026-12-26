@@ -1,5 +1,5 @@
 // Turn them round, change their coat, ask them to roar.
-import { Stage, loadDragon, program, buffer, attrs, camera, whileSeen, M, SKY, hex, rad, clamp, lerp, norm } from "./engine.js";
+import { Stage, loadDragon, dress, program, buffer, attrs, camera, whileSeen, M, SKY, hex, rad, clamp, lerp, norm } from "./engine.js";
 
 const L = (sun, sunCol, glow, sky, fog) => ({ sun: norm(sun), sunCol: hex(sunCol).map(v => v * 1.25), glow: hex(glow), sky: sky.map(hex), fog: fog || [60, 220], lit: 1 });
 export const PLACES = {
@@ -92,7 +92,7 @@ export async function viewer(canvas, base) {
   const get = id => cache[id] || (cache[id] = loadDragon(gl, id, base).then(d => cache[id] = d));
   return {
     async show(id) { await get(id); now = id; coat = 0; build(id); enter = 0; doing = "idle"; once = null; turn = calm ? 215 : 128; spin = calm ? 0 : 34; if (calm) enter = 1; tilt = 11; },
-    warm: get, coat(i) { coat = i; }, calm(on) { calm = on; },
+    warm: get, coat(i) { coat = i; }, async marks(list) { const d = cache[now]; await Promise.all(d.coats.map((_, i) => dress(d, i, list))); }, calm(on) { calm = on; },
     act(a) { if (a === "roar" || a === "shake" || a === "stretch") { once = a; since = 0; if (doing === "sleep" || doing === "sit") doing = "idle"; } else { doing = a; once = null; } },
     doing: () => doing
   };

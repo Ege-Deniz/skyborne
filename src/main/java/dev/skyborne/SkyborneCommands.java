@@ -104,10 +104,19 @@ public final class SkyborneCommands {
                         .then(Commands.argument("species", StringArgumentType.word())
                                 .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
                                         java.util.Arrays.stream(DragonSpecies.values()).map(s -> s.id), b))
-                                .executes(ctx -> summon(ctx.getSource(), StringArgumentType.getString(ctx, "species"), -1))
+                                .executes(ctx -> summon(ctx.getSource(), StringArgumentType.getString(ctx, "species"), -1, -1, 0))
                                 .then(Commands.argument("coat", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, dev.skyborne.entity.Coat.COUNT))
                                         .executes(ctx -> summon(ctx.getSource(), StringArgumentType.getString(ctx, "species"),
-                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "coat") - 1))))));
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "coat") - 1, 0, 0))
+                                        .then(Commands.argument("marking", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, MARKINGS))
+                                                .executes(ctx -> summon(ctx.getSource(), StringArgumentType.getString(ctx, "species"),
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "coat") - 1,
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "marking"), 0))
+                                                .then(Commands.argument("other", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, MARKINGS))
+                                                        .executes(ctx -> summon(ctx.getSource(), StringArgumentType.getString(ctx, "species"),
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "coat") - 1,
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "marking"),
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "other")))))))));
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> word(String name, java.util.function.Supplier<java.util.stream.Stream<String>> what) {
@@ -140,7 +149,10 @@ public final class SkyborneCommands {
         return 1;
     }
 
-    private static int summon(CommandSourceStack source, String id, int coat) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    /** Every marking there is, in every shade: 1 to 36, the way {@link dev.skyborne.entity.Coat#marked} counts them. */
+    private static final int MARKINGS = dev.skyborne.entity.Coat.KINDS * dev.skyborne.entity.Coat.SHADES;
+
+    private static int summon(CommandSourceStack source, String id, int coat, int one, int other) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         DragonSpecies species = null;
         for (DragonSpecies s : DragonSpecies.values()) if (s.id.equalsIgnoreCase(id)) species = s;
@@ -151,7 +163,9 @@ public final class SkyborneCommands {
         DragonEntity dragon = ModEntities.DRAGON.get().create(source.getLevel(), EntitySpawnReason.COMMAND);
         if (dragon == null) return 0;
         dragon.setSpecies(species);
-        if (coat >= 0) dragon.setGenes(dev.skyborne.entity.Coat.pack(coat, coat));
+        var random = source.getLevel().getRandom();
+        dragon.setGenes(coat >= 0 ? dev.skyborne.entity.Coat.pack(coat, coat) : dev.skyborne.entity.Coat.wild(random));
+        if (one >= 0) dragon.setGenes(dev.skyborne.entity.Coat.marked(dragon.getGenes(), one, other));
         dragon.snapTo(player.getX() + player.getLookAngle().x * 3, player.getY(), player.getZ() + player.getLookAngle().z * 3, player.getYRot() + 180F, 0F);
         dragon.tame(player);
         dragon.setTrust(DragonEntity.TRUST_MAX);

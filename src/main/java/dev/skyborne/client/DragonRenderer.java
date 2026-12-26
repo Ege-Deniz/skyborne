@@ -14,13 +14,13 @@ import com.geckolib.renderer.layer.builtin.BlockAndItemGeoLayer;
 import com.geckolib.renderer.layer.builtin.TextureLayerGeoLayer;
 import com.geckolib.util.RenderUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 
 import dev.skyborne.Skyborne;
 import dev.skyborne.entity.Coat;
 import dev.skyborne.entity.DragonEntity;
 import dev.skyborne.entity.DragonSpecies;
 import dev.skyborne.flight.FlightState;
+import dev.skyborne.flight.Limber;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -40,9 +40,9 @@ import java.util.List;
  * geckolib/animations/entity/dragon_<species>.animation.json and skinned by textures/entity/dragon_<species>.png.
  * The matching _glowmask.png (eyes, lava seams, glowing spots...) is drawn at full brightness, so they shine at night.
  * What a dragon wears is drawn over that as separate skins on the same body: dyed cloth, saddle, bags, or a trapper's ropes.
- * In flight the whole body pitches with the dive and banks into turns (plus barrel rolls), on top of the wing animations,
- * and its neck and tail are alive: the head leads into a turn, the tail swings wide after it, on the ground it looks at you, and
- * in the air beside you it glances across now and then.
+ * In flight the whole body pitches with the dive and banks into turns (plus barrel rolls), on top of the wing animations, and all of
+ * it has weight (see {@link Limber} for the working out, and {@link Bones} for where it goes on the model). On the ground it stands
+ * the way the ground lies and looks at you, and in the air beside you it glances across now and then.
  * All of these files come from tools/gen_dragons.py.
  */
 public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> extends GeoEntityRenderer<DragonEntity, R> {
@@ -50,6 +50,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
     private static final DataTicket<Float> ROLL = DataTicket.create("skyborne_roll", Float.class);
     private static final DataTicket<Integer> SPECIES = DataTicket.create("skyborne_species", Integer.class);
     private static final DataTicket<Integer> COAT = DataTicket.create("skyborne_coat", Integer.class);
+    private static final DataTicket<Identifier> MARKED = DataTicket.create("skyborne_marked", Identifier.class);
     private static final DataTicket<Boolean> STARLIT = DataTicket.create("skyborne_starlit", Boolean.class);
     private static final DataTicket<Float> GROWTH = DataTicket.create("skyborne_growth", Float.class);
     private static final DataTicket<Integer> CLOTH = DataTicket.create("skyborne_cloth", Integer.class);
@@ -58,25 +59,31 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
     private static final DataTicket<Boolean> GARLAND = DataTicket.create("skyborne_garland", Boolean.class);
     private static final DataTicket<Boolean> BURIED = DataTicket.create("skyborne_buried", Boolean.class);
     private static final DataTicket<Boolean> ROPED = DataTicket.create("skyborne_roped", Boolean.class);
-    /** How far the head is turned to look at something, and how hard it is turning in the air (both in radians). */
+    /** How far the head is turned to look at something, in radians, and how much of the head that leaves for flying with. */
     private static final DataTicket<Float> LOOK_YAW = DataTicket.create("skyborne_look_yaw", Float.class);
     private static final DataTicket<Float> LOOK_PITCH = DataTicket.create("skyborne_look_pitch", Float.class);
-    private static final DataTicket<Float> TURN = DataTicket.create("skyborne_turn", Float.class);
+    private static final DataTicket<Float> AHEAD = DataTicket.create("skyborne_ahead", Float.class);
+    private static final DataTicket<Limber.Shape> SHAPE = DataTicket.create("skyborne_shape", Limber.Shape.class);
+    private static final DataTicket<Float> SIZE = DataTicket.create("skyborne_size", Float.class);
+    /** Somewhere to write down how the animation moved the body, if there's anybody sitting on it. */
+    private static final DataTicket<float[]> HEAVE = DataTicket.create("skyborne_heave", float[].class);
+    /** Standing square on level ground, for the ones in books. */
+    private static final Limber.Shape STILL = new Limber.Shape();
     private static final DragonSpecies[] ALL = DragonSpecies.values();
     private static final String[] HEADS = {"head", "head2"};
-    private static final String[] NECKS = {"neck", "neck2", "neck3"};
-    private static final String[] TAILS = {"tail1", "tail2", "tail3", "tail4", "tail5", "tail6", "tail_end"};
     /** How many bones share the turn of the head; a Twinstorm has a neck for each head, not one long one. */
     private static final int[] NECK_BONES = {2, 1, 3, 3, 1, 1, 1, 3, 1};
 
+    private static final SpeciesModel MODEL = new SpeciesModel();
+
     public DragonRenderer(EntityRendererProvider.Context context) {
-        super(context, new SpeciesModel());
+        super(context, MODEL);
         this.withRenderLayer(r -> new WornLayer<>(r, "cloth", SADDLED));
         this.withRenderLayer(r -> new WornLayer<>(r, "tack", SADDLED));
         this.withRenderLayer(r -> new WornLayer<>(r, "bags", BAGS));
         this.withRenderLayer(r -> new WornLayer<>(r, "garland", GARLAND));
         this.withRenderLayer(r -> new WornLayer<>(r, "ropes", ROPED));
-        this.withRenderLayer(AutoGlowingGeoLayer::new);
+        this.withRenderLayer(GlowLayer::new);
         this.withRenderLayer(r -> new MouthLayer<>(context, r));
         this.withRenderLayer(StarLayer::new);
         this.shadowRadius = 1.4F;
@@ -117,6 +124,12 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
 
         @Override
         public Identifier getTextureResource(GeoRenderState state) {
+            Identifier marked = state.getOrDefaultGeckolibData(MARKED, (Identifier) null);
+            return marked != null ? marked : this.plain(state);
+        }
+
+        /** Its coat, without its markings: the glow that goes with it is filed under this one. */
+        Identifier plain(GeoRenderState state) {
             return this.textures[species(state)][Math.floorMod(state.getOrDefaultGeckolibData(COAT, 0), Coat.COUNT)];
         }
 
@@ -194,6 +207,21 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         }
     }
 
+    /** Eyes, seams and spots. They're the same whatever it has painted over the rest of it. */
+    private static class GlowLayer<R extends LivingEntityRenderState & GeoRenderState> extends AutoGlowingGeoLayer<DragonEntity, Void, R> {
+        private final Identifier[][] glow = new Identifier[ALL.length][Coat.COUNT];
+
+        GlowLayer(GeoRenderer<DragonEntity, Void, R> renderer) {
+            super(renderer);
+            for (DragonSpecies sp : ALL) for (int c = 0; c < Coat.COUNT; c++) this.glow[sp.ordinal()][c] = MODEL.textures[sp.ordinal()][c].withPath(p -> p.replace(".png", "_glowmask.png"));
+        }
+
+        @Override
+        protected Identifier getTextureResource(R state) {
+            return this.glow[SpeciesModel.species(state)][Math.floorMod(state.getOrDefaultGeckolibData(COAT, 0), Coat.COUNT)];
+        }
+    }
+
     /** Constellations that shine through the skin of a dragon that has eaten a fallen star. */
     private static class StarLayer<R extends LivingEntityRenderState & GeoRenderState> extends AutoGlowingGeoLayer<DragonEntity, Void, R> {
         private static final Identifier[] STARS = new Identifier[ALL.length];
@@ -226,21 +254,23 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         super.scaleModelForRender(info, width * age, height * age);
     }
 
-    /** Everything a fixed animation can't do: looking at you, leaning into a turn, and growing into its own head. */
+    /** Everything a fixed animation can't do: looking at you, having weight, standing on a slope, and growing into its own head. */
     @Override
     public void adjustModelBonesForRender(RenderPassInfo<R> info, BoneSnapshots bones) {
         super.adjustModelBonesForRender(info, bones);
         float yaw = info.getOrDefaultGeckolibData(LOOK_YAW, 0F), pitch = info.getOrDefaultGeckolibData(LOOK_PITCH, 0F);
-        float turn = info.getOrDefaultGeckolibData(TURN, 0F);
         int species = Math.floorMod(info.getOrDefaultGeckolibData(SPECIES, 0), ALL.length);
-        if (yaw != 0 || pitch != 0 || turn != 0) {
-            int shared = NECK_BONES[species];
-            boolean two = ALL[species] == DragonSpecies.TWINSTORM;
-            float y = (yaw - turn * 0.6F) / (shared + 1), x = pitch / (shared + 1);
-            int used = two ? 2 : shared;
-            for (int i = 0; i < used; i++) bones.ifPresent(NECKS[i], b -> b.setRotY(b.getRotY() + y).setRotX(b.getRotX() + x));
-            for (String bone : HEADS) bones.ifPresent(bone, b -> b.setRotY(b.getRotY() + y).setRotX(b.getRotX() + x));
-            for (String bone : TAILS) bones.ifPresent(bone, b -> b.setRotY(b.getRotY() + turn * 0.17F));
+        Limber.Shape shape = info.getOrDefaultGeckolibData(SHAPE, STILL);
+        float ahead = info.getOrDefaultGeckolibData(AHEAD, 1F);
+        float x = pitch + shape.headX * ahead, y = yaw + shape.headY * ahead, z = shape.headZ * ahead;
+        if (x != 0 || y != 0 || z != 0) Bones.neck(bones, NECK_BONES[species], ALL[species] == DragonSpecies.TWINSTORM, x, y, z);
+        if (shape != STILL) {
+            float[] heave = info.getOrDefaultGeckolibData(HEAVE, null);
+            if (heave != null) Bones.heave(bones, heave);
+            Bones.tail(bones, shape);
+            Bones.wings(bones, ALL[species], shape);
+            Bones.ears(bones, shape);
+            Bones.legs(bones, ALL[species], shape, info.getOrDefaultGeckolibData(SIZE, 1F));
         }
         QuietWings.tuck(bones, ALL[species], info.getOrDefaultGeckolibData(QuietWings.TUCK, 0F));
         float growth = info.getOrDefaultGeckolibData(GROWTH, 1F);
@@ -255,6 +285,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         FlightState f = dragon.flight;
         state.addGeckolibData(SPECIES, dragon.getSpecies().ordinal());
         state.addGeckolibData(COAT, dragon.getCoat());
+        state.addGeckolibData(MARKED, Hide.of(dragon.getSpecies(), dragon.getGenes()));
         state.addGeckolibData(STARLIT, dragon.isStarlit());
         state.addGeckolibData(GROWTH, dragon.getGrowth());
         state.addGeckolibData(CLOTH, dragon.getCloth());
@@ -280,8 +311,13 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         lookPitch *= free;
         state.addGeckolibData(LOOK_YAW, -lookYaw * Mth.DEG_TO_RAD);
         state.addGeckolibData(LOOK_PITCH, -lookPitch * Mth.DEG_TO_RAD);
-        state.addGeckolibData(TURN, flying ? Mth.clamp(Mth.lerp(partialTick, f.bankO, f.bank) / 65F, -1F, 1F) : 0F);
-        if (flying && dev.skyborne.entity.UnderTheWater.looksAcross(dragon)) state.addGeckolibData(LOOK_YAW, -Mth.clamp(headYaw, -60F, 60F) * Mth.DEG_TO_RAD);
+        boolean across = flying && dev.skyborne.entity.UnderTheWater.looksAcross(dragon);
+        if (across) state.addGeckolibData(LOOK_YAW, -Mth.clamp(headYaw, -60F, 60F) * Mth.DEG_TO_RAD);
+        state.addGeckolibData(AHEAD, across ? 0F : 1F - glance);
+        Limber limber = dragon.limber;
+        state.addGeckolibData(SHAPE, limber == null ? STILL : limber.shape(partialTick));
+        state.addGeckolibData(SIZE, Limber.size(dragon));
+        state.addGeckolibData(HEAVE, limber != null && dragon.isVehicle() ? limber.heave : null);
         state.addGeckolibData(PITCH, Mth.lerp(partialTick, f.visualPitchO, f.visualPitch));
         state.addGeckolibData(ROLL, Mth.lerp(partialTick, f.bankO, f.bank) + Mth.lerp(partialTick, f.barrelO, f.barrel));
     }
@@ -307,12 +343,7 @@ public class DragonRenderer<R extends LivingEntityRenderState & GeoRenderState> 
         super.applyRotations(info, poseStack, nativeScale);
         float pitch = info.getOrDefaultGeckolibData(PITCH, 0F);
         float roll = info.getOrDefaultGeckolibData(ROLL, 0F);
-        if (Math.abs(pitch) < 0.01F && Math.abs(roll) < 0.01F) return;
-        // pivot around the middle of the body; the model faces -Z, so nose-down is a negative X turn
-        // and right-wing-down (a right bank) is a negative Z turn
-        poseStack.translate(0, 0.8, 0);
-        poseStack.rotate(Axis.XP.rotationDegrees(-pitch * 0.8F));
-        poseStack.rotate(Axis.ZP.rotationDegrees(-roll));
-        poseStack.translate(0, -0.8, 0);
+        int species = Math.floorMod(info.getOrDefaultGeckolibData(SPECIES, 0), ALL.length);
+        poseStack.mulPose(Limber.tilt(ALL[species], info.getOrDefaultGeckolibData(SHAPE, STILL), pitch, roll, info.getOrDefaultGeckolibData(SIZE, 1F)));
     }
 }

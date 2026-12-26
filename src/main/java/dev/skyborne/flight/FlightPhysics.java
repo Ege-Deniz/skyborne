@@ -417,7 +417,7 @@ public final class FlightPhysics {
         f.yawVel = Mth.clamp(f.yawVel * keep + Mth.wrapDegrees(targetYaw - yaw) * k, -maxTurn, maxTurn);
         f.pitchVel = Mth.clamp(f.pitchVel * keep + (targetPitch - pitch) * k, pullUp ? -9.0F : -7.0F, 7.0F);
         // it leans into a turn before it's round it: some for how fast it's turning, some for how far it still wants to
-        f.lean = Mth.clamp(f.yawVel * (hover ? 3.0F : 6.0F) + (hover ? 0 : Mth.wrapDegrees(targetYaw - yaw) * 0.35F) - in.strafe() * 10.0F, -65.0F, 65.0F);
+        f.lean = Mth.clamp(f.yawVel * (hover ? 3.0F : 7.0F) + (hover ? 0 : Mth.wrapDegrees(targetYaw - yaw) * 0.4F) - in.strafe() * 10.0F, -78.0F, 78.0F);
         yaw += f.yawVel;
         pitch = Mth.clamp(pitch + f.pitchVel, -75.0F, 85.0F);
 

@@ -184,7 +184,7 @@ public final class Somewhere {
     /** Once a day, if you're standing about: it looks that way, and then at you, and then that way. */
     private static void restless(ServerLevel level, ServerPlayer p) {
         if (!level.isBrightOutside() || !p.onGround() || p.isSpectator() || !Journey.hasFlown(p) || level.getRandom().nextInt(45) != 0) return;
-        for (DragonEntity d : level.getEntitiesOfClass(DragonEntity.class, p.getBoundingBox().inflate(9), d -> d.isOwnedBy(p) && d.hasDragonSaddle() && !d.isBaby())) {
+        for (DragonEntity d : level.getEntitiesOfClass(DragonEntity.class, p.getBoundingBox().inflate(9), d -> d.isOwnedBy(p) && d.carries())) {
             if (d.isVehicle() || d.isFlyingNow() || d.isOrderedToSit() || d.isAsleep() || !level.canSeeSky(d.blockPosition()) || !Journey.today(p, "restless")) continue;
             Spot to = pick(level, p, d);
             if (to.what().equals("sun")) return;

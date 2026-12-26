@@ -247,6 +247,10 @@ class Wing:
         ln, fl = rad(f["lean"]), rad(f["flare"])
         e1 = (math.sin(fl), 0.0, math.cos(fl))                 # along the arm: backwards, a touch outwards
         e3 = (math.sin(ln), -math.cos(ln), 0.0)                # trailing edge: down, a touch outwards
+        if "droop" in f:                                       # laid out flat like a cloak instead: swept back with its top side up, tips to the ground
+            dp = rad(f["droop"])
+            e1 = (math.sin(fl) * math.cos(dp), -math.sin(dp), math.cos(fl) * math.cos(dp))
+            e3 = (-math.cos(fl), 0.0, math.sin(fl))
         dot = sum(a * b for a, b in zip(e1, e3))
         e3 = tuple(b - a * dot for a, b in zip(e1, e3))
         k = math.sqrt(sum(v * v for v in e3))

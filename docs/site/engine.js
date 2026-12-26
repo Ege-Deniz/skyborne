@@ -51,8 +51,44 @@ const boneRot = (x, y, z) => rot(-x * rad, -y * rad, z * rad);   // the game mir
 
 export async function loadDragon(gl, id, base) {
   const [data, img] = await Promise.all([fetch(`${base}${id}.json`).then(r => r.json()), loadImage(`${base}${id}.png`)]);
-  return new Dragon(gl, id, data, img);
+  return Object.assign(new Dragon(gl, id, data, img), { img, base });
 }
+
+// ---------------------------------------------------------------- its markings, painted onto a coat the way the game does it (client/Hide.java)
+
+export const MARKS = ["socks", "blaze", "stripes", "patches", "spots", "cape", "bands", "speckles", "lace"], SHADES = ["pale", "dark", "copper", "bright"];
+const bright = c => c[0] * .3 + c[1] * .59 + c[2] * .11, mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+function paintFor(under, shine, shade) {
+  const level = bright(under);
+  if (shade === "pale") return level > 185 ? mix3(under, [150, 132, 124], .5) : mix3(under, [246, 239, 224], .8);
+  if (shade === "dark") return level < 58 ? mix3(under, [134, 138, 156], .45) : mix3(under.map(v => v * .3), [24, 21, 30], .4);
+  if (shade === "copper") return level < 58 ? mix3(under, [150, 78, 46], .8) : mix3(under, [176, 92, 52], .85);
+  return mix3(shine, under, .12);
+}
+const pixels = (img, x, y, w, h) => { const c = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true }); c.drawImage(img, -x, -y); return c.getImageData(0, 0, w, h); };
+
+/** marks: [["socks", "pale"], ...], at most two, or none to take them off again. */
+export async function dress(d, coat, marks) {
+  const mask = marks.length && await (d.masks ||= loadImage(`${d.base}${d.id}_marks.png`)), skin = pixels(d.img, coat * 256, 0, 256, 256), s = skin.data, glow = pixels(d.img, coat * 256, 256, 256, 256).data;
+  marks.filter((m, i) => !i || m[0] !== marks[0][0]).forEach(([kind, shade]) => {
+    const k = MARKS.indexOf(kind), on = pixels(mask, Math.floor(k / 3) * 256, 0, 256, 256).data, under = [0, 0, 0], shine = [0, 0, 0]; let n = 0, gn = 0;
+    for (let i = 0; i < s.length; i += 4) {
+      if (on[i + k % 3] > 100 && s[i + 3] > 128 && !glow[i + 3]) { n++; for (let j = 0; j < 3; j++) under[j] += s[i + j]; }
+      if (glow[i + 3] > 128) { gn++; for (let j = 0; j < 3; j++) shine[j] += glow[i + j]; }
+    }
+    if (!n) return;
+    const u = under.map(v => v / n), paint = paintFor(u, gn ? shine.map(v => v / gn) : u, shade), level = Math.max(12, bright(u));
+    for (let i = 0; i < s.length; i += 4) {
+      const much = on[i + k % 3]; if (!much || !s[i + 3] || glow[i + 3]) continue;
+      const l = clamp(bright([s[i], s[i + 1], s[i + 2]]) / level, .72, 1.22), t = much / 255 * .94;
+      for (let j = 0; j < 3; j++) s[i + j] = Math.round(lerp(s[i + j], paint[j] * l, t));
+    }
+  });
+  const gl = d.gl; gl.bindTexture(gl.TEXTURE_2D, d.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, coat * 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, skin);
+}
+/** "Pale socks and dark stripes." */
+export const marksName = (marks, words) => { const s = marks.map(([k, c]) => `${words.shade[c]} ${words.marks[k]}`).join(" and "); return s && s[0].toUpperCase() + s.slice(1) + "."; };
 export function loadImage(src) {
   return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 }

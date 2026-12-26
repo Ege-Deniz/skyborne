@@ -9,7 +9,12 @@ public final class SkyborneClientConfig {
     public static final ModConfigSpec.DoubleValue CAMERA_ROLL = BUILDER
             .comment("How much the camera leans into turns while flying. 0 = never (if banking makes you queasy), 1 = full bank. Negative flips it.")
             .translation("skyborne.configuration.cameraRoll")
-            .defineInRange("cameraRoll", 0.55, -1.5, 1.5);
+            .defineInRange("cameraRoll", 0.75, -1.5, 1.5);
+
+    public static final ModConfigSpec.BooleanValue CAMERA_SWING = BUILDER
+            .comment("Let the camera trail after your dragon, so that it slides about in the picture when it turns or dives. Turn it off to keep your dragon in the middle.")
+            .translation("skyborne.configuration.cameraSwing")
+            .define("cameraSwing", true);
 
     public static final ModConfigSpec.BooleanValue SPEED_FOV = BUILDER
             .comment("Widen the field of view at high speed.")

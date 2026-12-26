@@ -146,7 +146,7 @@ public final class GoatRun {
             return;
         }
         RUNG.remove(p.getUUID());
-        boolean mount = !level.getEntitiesOfClass(DragonEntity.class, p.getBoundingBox().inflate(80), d -> d.isOwnedBy(p) && d.hasDragonSaddle() && !d.isBaby()).isEmpty();
+        boolean mount = !level.getEntitiesOfClass(DragonEntity.class, p.getBoundingBox().inflate(80), d -> d.isOwnedBy(p) && d.carries()).isEmpty();
         if (!mount) {
             p.sendSystemMessage(Component.translatable("run.skyborne.no_dragon").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
             return;

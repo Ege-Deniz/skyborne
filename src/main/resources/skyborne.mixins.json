@@ -3,6 +3,6 @@
   "package": "dev.skyborne.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": ["LeavesBlockMixin", "MoveVehicleMixin", "DryAboveMixin"],
-  "client": ["DryAboveClientMixin"],
+  "client": ["DryAboveClientMixin", "CameraMixin"],
   "injectors": { "defaultRequire": 1 }
 }

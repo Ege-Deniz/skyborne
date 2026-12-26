@@ -116,6 +116,14 @@ names.addEventListener("keydown", e => {
 });
 const press = a => $$("button", acts).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.act === a)));
 const reach = soft => { const b = names.children[sel]; names.scrollTo({ left: b.offsetLeft - (names.clientWidth - b.offsetWidth) / 2, behavior: soft && !still.matches ? "smooth" : "instant" }); };      // on a phone the names are a row, and the one you chose might be off the end of it
+// no two alike: each time you ask, it has something else on top of its coat
+let words; const marks = document.createElement("p"), other = document.createElement("button"), called = document.createElement("span"), any = a => a[Math.floor(Math.random() * a.length)];
+marks.className = "marks"; other.textContent = "Give it markings"; called.setAttribute("role", "status"); marks.append(other, called);
+other.addEventListener("click", async () => {
+  const [e, w] = await Promise.all([import("./engine.js"), words ||= fetch(here + "words.json").then(r => r.json())]), one = any(e.MARKS), two = any(e.MARKS.filter(m => m !== one)), list = [[one, any(e.SHADES)]];
+  if (Math.random() < .6) list.push([two, any(e.SHADES)]);
+  await view.marks(list); called.textContent = e.marksName(list, w); other.textContent = "Another one";
+});
 async function pick(i, asked) {
   sel = i; const kind = kinds[i];
   [...names.children].forEach((b, j) => { b.setAttribute("aria-selected", String(j === i)); b.tabIndex = j === i ? 0 : -1; });
@@ -132,7 +140,8 @@ async function pick(i, asked) {
     }
     b.setAttribute("aria-pressed", String(!j));
   });
-  await view.show(kind.id);
+  $(".coats", kind).after(marks); other.textContent = "Give it markings"; called.textContent = "";
+  await view.show(kind.id); view.marks([]);
   if (sel !== i) return;
   stand.setAttribute("aria-label", title(i) + ". Turn it round with the left and right arrow keys, or by dragging.");
   if (asked) view.warm(kinds[(i + 1) % kinds.length].id);

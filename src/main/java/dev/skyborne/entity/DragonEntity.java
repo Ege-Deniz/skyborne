@@ -287,6 +287,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     final Nod nod = new Nod(this);
     final Dread dread = new Dread(this);
     final Watch watch = new Watch(this);
+    final Stand stand = new Stand(this);
     private boolean wasCarried;
     /** On the screen only: the wing that was out last, and when it will have folded. */
     private int lastRoof, furledAt;
@@ -376,7 +377,17 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         });
         this.goalSelector.addGoal(5, new KeepUpGoal(this));
         this.goalSelector.addGoal(6, new BreedGoal(this, 1.0));
-        this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8));
+        this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8) {
+            @Override
+            public boolean canUse() { // not while it's on its way back to where you told it to stay
+                return !DragonEntity.this.stand.wasTold() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return !DragonEntity.this.stand.wasTold() && super.canContinueToUse();
+            }
+        });
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 10.0F));
         this.goalSelector.addGoal(9, new RandomLookAroundGoal(this));
 
@@ -1506,7 +1517,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             this.catchCooldown--;
             return;
         }
-        if (this.mode == Mode.CATCH || this.tickCount % 2 != 0 || !this.isTame() || this.isBaby() || !this.hasDragonSaddle() || this.hasRider()
+        if (this.mode == Mode.CATCH || this.tickCount % 2 != 0 || !this.carries() || this.hasRider()
                 || this.feeling() < 3 || this.isLeashed()) return;
         if (!(this.getOwner() instanceof ServerPlayer p) || p.level() != level || !isFalling(p) || p.fallDistance < 7 || this.distanceToSqr(p) > 96 * 96) return;
         if (this.down.spent() || !this.companion && p.fallDistance < (this.sleepingAtHome ? 16 : 11)) return; // the one that's with you goes first
@@ -2340,7 +2351,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     @Override
     public @Nullable LivingEntity getControllingPassenger() {
         // never a goat it happens to be carrying, and never Pip
-        return this.hasDragonSaddle() && this.getFirstPassenger() instanceof Player rider ? rider : null;
+        return (this.hasDragonSaddle() || this.isTame()) && this.getFirstPassenger() instanceof Player rider ? rider : null;
     }
 
     /** Somebody is on its back telling it where to go. What it holds in its claws, or a friend sitting behind, doesn't count. */
@@ -2365,6 +2376,11 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             if (!Claws.holds(p)) seat++;
         }
         return new Vec3(0.0, sp.seatY * k, -(sp.seatZ + seat * 7.5) * k).yRot(-this.getYRot() * Mth.DEG_TO_RAD);
+    }
+
+    /** Grown, yours, and sure enough of you to take you up. A saddle is for company, bags and long days: it'll go without one. */
+    public boolean carries() {
+        return this.isTame() && !this.isBaby() && this.getTrust() >= TRUST_RIDE;
     }
 
     /** Room for one more, if you hold on. */
@@ -2452,6 +2468,9 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         return Mth.lerp(partialTick, this.busyHeadO, this.busyHead);
     }
 
+    /** Client: the weight in its body. Null until it has been seen to move, and for the ones in books. */
+    public dev.skyborne.flight.@Nullable Limber limber;
+
     private void clientVisuals() {
         RawAnimation doing = this.moves != null && this.moves.isPlayingTriggeredAnimation() ? this.moves.getCurrentRawAnimation() : null;
         this.busyHeadO = this.busyHead;
@@ -2467,14 +2486,19 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         f.barrelO = f.barrel;
         f.visualPitchO = f.visualPitch;
         float yawRate = Mth.wrapDegrees(this.getYRot() - this.yRotO);
-        float bankTarget = !flying ? 0F : this.isLocallySteered() ? f.lean : Mth.clamp(yawRate * 7.5F, -65F, 65F);
-        f.bank += (bankTarget - f.bank) * 0.2F;
+        float bankTarget = !flying ? 0F : this.isLocallySteered() ? f.lean : Mth.clamp(yawRate * 8F, -72F, 72F);
+        // it has weight: a heavy one takes its time going over, and all of them swing a hair past it and settle
+        float heft = dev.skyborne.flight.Limber.heft(this.getSpecies());
+        f.bankV = (f.bankV + (bankTarget - f.bank) * 0.15F / heft) * 0.65F;
+        f.bank += f.bankV;
         f.visualPitch += ((flying ? this.getXRot() : 0F) - f.visualPitch) * 0.35F;
         if (f.barrelTicks > 0) {
             f.barrelTicks--;
             f.barrel += -f.barrelDir * 360F / 14F;
             if (f.barrelTicks == 0) f.barrel = f.barrelO = 0;
         }
+        if (this.limber == null) this.limber = new dev.skyborne.flight.Limber(this);
+        this.limber.tick(flying);
         if (!this.isLocallySteered()) {
             this.flightInitialised = false;
             f.flying = flying;
@@ -2526,6 +2550,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.bondTick(level);
         this.flightMind(level);
         this.watch.tick(level);
+        this.stand.tick(level);
     }
 
     // ================================================================ breath
@@ -2549,8 +2574,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         }
         // in a fight, a grown dragon shoots from range
         LivingEntity target = this.getTarget();
-        if (target != null && target.isAlive() && !this.isBaby() && !this.hasRider() && this.getShots() > 2 && this.blastCooldown == 0
-                && this.random.nextInt(12) == 0) {
+        if (target != null && target.isAlive() && !this.isBaby() && !this.hasRider() && this.getShots() > (this.stand.cross() ? 0 : 2) && this.blastCooldown == 0
+                && this.random.nextInt(this.stand.cross() ? 4 : 12) == 0) {
             double d2 = this.distanceToSqr(target);
             if (d2 > 6 * 6 && d2 < 28 * 28 && this.hasLineOfSight(target)) {
                 this.fireBlast(level, target.getEyePosition().subtract(this.mouthPos()).normalize());
@@ -2918,7 +2943,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     boolean isBusy() {
         if (this.yourName.speaking()) return true;
         if (this.shelter.busy() || this.fetch.busy() || this.supper.busy() || this.playTicks > 0 || this.greetTicks > 0 || this.digTicks > 0) return true;
-        return this.nod.busy() || this.dread.busy() || this.watch.busy() || this.looksRound.busy() || this.dawnFlight.busy() || this.waits.busy() || this.comingHome.busy();
+        return this.nod.busy() || this.dread.busy() || this.watch.busy() || this.stand.wasTold() || this.looksRound.busy() || this.dawnFlight.busy() || this.waits.busy() || this.comingHome.busy();
     }
 
     /** It has been a while. It'll say so when you get here. */
@@ -2928,7 +2953,23 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
     /** You told it to stay. Lying down because it felt like it doesn't count, and nor does being in bed. */
     boolean toldToStay() {
-        return this.isOrderedToSit() && this.napTicks <= 0 && !this.sleepingAtHome && !this.shelter.settled() && !this.waits.settled();
+        return (this.isOrderedToSit() || this.stand.wasTold()) && this.napTicks <= 0 && !this.sleepingAtHome && !this.shelter.settled() && !this.waits.settled();
+    }
+
+    /** Nothing's stopping it from seeing to whatever just hurt you. */
+    boolean freeToFight() {
+        return !this.down.spent() && !this.isWeak() && !this.isVehicle() && !this.isLeashed() && !this.isRoped() && !this.isNetted() && this.mode != Mode.CATCH
+                && this.keeper == null && this.pilot == null && !this.visitor;
+    }
+
+    /** Up, whatever it was lying down for. */
+    void onItsFeet() {
+        this.shelter.stop();
+        this.waits.stop();
+        this.sleepingAtHome = false;
+        this.napTicks = 0;
+        this.setOrderedToSit(false);
+        this.setInSittingPose(false);
     }
 
     /** From the middle of it to the end of its nose, along the ground. */
@@ -2987,6 +3028,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
         this.nod.stop();
         this.dread.stop();
         this.watch.stop();
+        this.stand.stop();
     }
 
     /** Nobody came. It gets there in the end. */
@@ -3692,8 +3734,8 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
             if (!this.level().isClientSide()) player.startRiding(this);
             return InteractionResult.SUCCESS;
         }
-        // Saddled: right-click to ride, sneak + right-click to sit or stand.
-        if (owner && this.hasDragonSaddle() && !this.isBaby() && !player.isSecondaryUseActive() && !this.isFood(stack)) {
+        // Right-click to ride, with a saddle or without; sneak + right-click to sit or stand.
+        if (owner && !this.isBaby() && !player.isSecondaryUseActive() && !this.isFood(stack)) {
             if (this.getTrust() < TRUST_RIDE) {
                 if (!this.level().isClientSide()) {
                     player.sendOverlayMessage(Component.translatable("bond.skyborne.need_ride", this.getDisplayName())
@@ -3711,6 +3753,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
                 player.setYRot(this.getYRot());
                 player.setXRot(this.getXRot());
                 player.startRiding(this);
+                if (!this.hasDragonSaddle()) this.remember("bareback");
                 if (running) RunningStart.go(this, player);
             }
             return InteractionResult.SUCCESS;

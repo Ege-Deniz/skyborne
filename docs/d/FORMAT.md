@@ -14,6 +14,7 @@ The first part is the version, `1`. After that come pairs, `letter=value`, with 
 |---|---|---|---|
 | `d` | the kind of dragon | `nightglide` `cinderhorn` `tidewyrm` `rimeback` `twinstorm` `thornquill` `duneskate` `mirehood` `lumenmoth` | the page says it can't draw that one yet, and shows one of the nine |
 | `c` | its coat, the one you see | the coat's id in `Coat.java`, such as `aurora`. Left out for the classic coat | the classic coat |
+| `s` | its markings, the ones you see | one or two `marking.shade`, with a comma between. `socks` `blaze` `stripes` `patches` `spots` `cape` `bands` `speckles` `lace`, and `pale` `dark` `copper` `bright`. Left out for a plain one | that marking is left out |
 | `k` | the colour of the saddle cloth | six hex digits, no `#`. Left out when it has no saddle | no saddle |
 | `n` | its name | UTF-8, percent-encoded, a space is `%20`. 24 letters at most | "A Rimeback" |
 | `t` | its temper | `brave` `shy` `playful` `lazy` `greedy` | the line is left out, and it just stands there |
@@ -39,11 +40,12 @@ The page forgives a few things chats do to addresses: `&amp;` for `&`, a full st
 
 1. Start with `https://ege-deniz.github.io/skyborne/d/#1&d=` and `dragon.getSpecies().id`.
 2. `c`: `Coat.textureSuffix(species, Coat.visible(genes))` without its first `_`. Skip it when that's empty. Never send the hidden coat.
-3. `k`: only when `hasDragonSaddle()`. `getCloth()` as `%06x`.
-4. `n`: only when `getCustomName()` isn't null. Clean it, then `URLEncoder.encode(name, UTF_8)` with `+` changed to `%20`.
-5. `t`: `getPersonality().id`. Always there, and always after the name, so the address never ends in something a chat would cut off.
-6. `g`: only when `isBaby()`. `getGrowth()` times 100, rounded down, from 0 to 99.
-7. `m`: up to three memories, each key once.
+3. `s`: `Coat.markingsId(genes)`. Skip it when that's empty.
+4. `k`: only when `hasDragonSaddle()`. `getCloth()` as `%06x`.
+5. `n`: only when `getCustomName()` isn't null. Clean it, then `URLEncoder.encode(name, UTF_8)` with `+` changed to `%20`.
+6. `t`: `getPersonality().id`. Always there, and always after the name, so the address never ends in something a chat would cut off.
+7. `g`: only when `isBaby()`. `getGrowth()` times 100, rounded down, from 0 to 99.
+8. `m`: up to three memories, each key once.
    - First, in this order, any of these it has: `caught_unasked`, `met_snare`, `starlit`, `too_big`, `came_back`.
    - Then the latest others, newest first.
    - Never `struck` (nobody else's business), nor `favorite`, `skill` and `egg` (they mean nothing without their details).

@@ -20,6 +20,7 @@ import json, math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dragonkit import (Model, kf, const, wave, limb, loft, mix, shade, write_json, write_png)
 from coats import COATS, cube_pos, mark
+import marks
 from rig import Anim, Base, Wing, chain, ear, eyes, feather_fan, jaw_teeth, leg, merge, mirrored, same_px, tack, tube
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "assets", "skyborne")
@@ -550,8 +551,8 @@ def duneskate():
     m.pair("tail_end", [0.2, 6.6, 50.6], [0.8, 0.8, 3.4], "horn", pivot=[0.4, 7, 50.6], rot=[0, -34, 0], along="z")
     leg(m, "front", (6.2, 6.2, -6), (8, 4.4, -5), (8.6, 1.6, -6.2), 0, ((3, 3.4), (2.3, 2.5), (1.9, 1.9)), (2.8, 2.4), claw=1.8, spread=26)
     leg(m, "back", (5, 6.2, 5.4), (6.8, 4.4, 4), (7.2, 1.6, 5.6), 0, ((3, 3.8), (2.3, 2.6), (1.9, 1.9)), (2.8, 2.4), claw=1.8, spread=26)
-    w = Wing(m, (7.6, 8.2, -7), (11, -6), (12, 6), [(12, 20), (17, 52), (17, 82)], (5.4, 9), bone=1.8, dip=0.04, claw=False, squash=0.6, drape=0.9, drape2=0.85,
-             fold=dict(arm=-6, fore=22, first=30, spread=12, lean=74, flare=46), membrane="skate")
+    w = Wing(m, (7.6, 8.2, -7), (11, -6), (12, 6), [(12, 20), (17, 52), (17, 82)], (5.4, 9), bone=1.8, dip=0.04, claw=False, squash=0.4, drape=0.8, drape2=0.6,
+             fold=dict(arm=-14, fore=16, first=24, spread=11, flare=50, droop=9), membrane="skate")
     tack(m, 10.8, 6.6, -1, 6.4, 3.8, seat=(4.8, 5.4), neck=("neck", 7, -13.6, 11, 4.6), muzzle=("head", 6.6, -18.6, 10.8, 4.4))
     P = dict(manner=dict(tempo=0.9, weight=0.35, wing_up=42, wing_whole=True, crouch=0.3, nod=9, bow_nod=3, bite=8, toss=4, sway=3, gulp=0.08, ear_chew=1.0, digs=8, rock=1.2, tail_up=5, wag=5, sneeze=0.7, tilt=9, peer=2), ear=(0, 15, 0),
              idle_len=4.2, breath=0.03, neck_amp=1.5, neck_axis=1, tail_amp=7, tail_growth=1.12, tail_lag=0.1, blink=5, gape=24,
@@ -881,6 +882,7 @@ def build(fn):
             for name, styles in (("tack", ("leather",)), ("cloth", ("cloth",)), ("bags", ("bag",)), ("ropes", ("rope",)), ("garland", ("flower",))):
                 painter.overlay(folder, f"dragon_{m.sid}_{name}", styles)
     starlight(m, skin)
+    marks.write(m, folder)
     cubes = sum(len(b.cubes) for b in m.bones)
     return f"{m.sid}: {len(m.bones)} bones, {cubes} cubes, {len(COATS[m.sid])} coats, texture rows {used}/{m.tex}"
 

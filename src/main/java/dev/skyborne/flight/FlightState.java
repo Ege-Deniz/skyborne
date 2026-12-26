@@ -88,7 +88,7 @@ public final class FlightState {
 
     // ---- visuals, every client
     public boolean wasFlying;
-    public float bank, bankO;
+    public float bank, bankO, bankV;
     public float barrel, barrelO;
     public float visualPitch, visualPitchO;
 

@@ -98,7 +98,8 @@ def words():
         if "%" not in v:
             diary[k] = v
     out = {"species": {s: lang["species.skyborne." + s] for s in SPECIES}, "coat": {s: part(f"coat.skyborne.{s}.") for s in SPECIES},
-           "temper": part("story.skyborne.page.temper."), "age": [lang[f"story.skyborne.page.age.{i}"] for i in range(4)], "diary": diary}
+           "temper": part("story.skyborne.page.temper."), "age": [lang[f"story.skyborne.page.age.{i}"] for i in range(4)], "diary": diary,
+           "marks": {k: v.replace("%s ", "") for k, v in part("marks.skyborne.").items() if "%s " in v and k != "both"}, "shade": {k: v for k, v in part("marks.skyborne.shade.").items() if "." not in k}}
     json.dump(out, open(os.path.join(OUT, "..", "words.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     print(len(diary), "diary lines")
 
@@ -121,6 +122,10 @@ def main():
         m["coats"] = coats
         sheet.save(os.path.join(OUT, sid + ".png"), optimize=True)
         json.dump(m, open(os.path.join(OUT, sid + ".json"), "w"), separators=(",", ":"))
+        marks = Image.new("RGB", (256 * 3, 256))             # where each marking goes, three to a picture; engine.js paints them on
+        for i in range(3):
+            marks.paste(Image.open(os.path.join(tex, f"{pre}_marks{i}.png")).convert("RGB"), (i * 256, 0))
+        marks.save(os.path.join(OUT, sid + "_marks.png"), optimize=True)
         kb = [os.path.getsize(os.path.join(OUT, sid + e)) // 1024 for e in (".json", ".png")]
         total += sum(kb)
         print(f"{sid:11} {len(m['bones'])} bones {len(m['cubes'])} boxes {kb[0]} KB + {kb[1]} KB  coats {', '.join(c or 'plain' for c in coats)}")

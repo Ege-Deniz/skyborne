@@ -16,7 +16,7 @@ function tell() {
   const h = $("#name"), title = name || (known || !sent ? "A " + kind : "Somebody's dragon"), widest = Math.max(...title.split(" ").map(w => [...w].length));
   h.textContent = title; h.classList.toggle("other", !/^[ !"&'()+,\-.\/0-9:?A-Za-z\u2013\u2014\u2018\u2019\u201c\u201d\u2026]*$/.test(title)); h.classList.toggle("long", widest > 9 && widest < 16 || title.length > 16); h.classList.toggle("huge", widest > 15);
   if (known) {
-    const coat = words.coat[it.id][it.coat || Object.keys(words.coat[it.id])[0]]; $("#kind").textContent = coat + " " + kind;
+    const coat = words.coat[it.id][it.coat || Object.keys(words.coat[it.id])[0]]; const on = it.marks.map(([k, c]) => `${words.shade[c]} ${words.marks[k]}`).join(" and "); $("#kind").textContent = coat + " " + kind + (on && ", " + on);
     const say = [it.growth === undefined ? "" : words.age[Math.min(3, Math.floor(it.growth * 4))], it.temper ? words.temper[it.temper] : ""].filter(Boolean); $("#line").textContent = say.join(" "); $("#line").hidden = !say.length;
     let was = 0; for (const m of it.diary) {
       const li = document.createElement("li"), day = document.createElement("b"), [a, b] = words.diary[m.key].split("{name}"); if (m.day && m.day !== was) { was = m.day; day.textContent = "Day " + m.day; li.append(day); }
@@ -43,10 +43,11 @@ async function play(n, vol, rate = 1) {
 
 // ---------------------------------------------------------------- and there it is
 async function draw() {
-  const [{ Stage, loadDragon, camera, M, rad, clamp, lerp, wrap, hex }, { Land, smooth }, { HOMES }] = await Promise.all(["engine", "land", "places"].map(n => import(`${base}${n}.js`)));
+  const [{ Stage, loadDragon, dress, camera, M, rad, clamp, lerp, wrap, hex }, { Land, smooth }, { HOMES }] = await Promise.all(["engine", "land", "places"].map(n => import(`${base}${n}.js`)));
   const canvas = $("canvas"); canvas.hidden = false; const tiny = Math.min(innerWidth, innerHeight) < 600, stage = new Stage(canvas, { dpr: tiny ? 1.5 : 1.6 }), id = it.id, place = HOMES[id];
   const [land, d] = await Promise.all([new Promise(ok => setTimeout(() => ok(new Land(stage, place, { small: tiny })), 30)), loadDragon(stage.gl, id, base + "dragons/")]);
   const small = it.growth !== undefined, grown = small ? .32 + .6 * it.growth : 1, size = SIZE[id] * grown, look = { coat: Math.max(0, d.coats.indexOf(it.coat || "")), wear: it.cloth && !small ? 1 : 0, cloth: it.cloth ? hex(it.cloth) : undefined };
+  if (it.marks && it.marks.length) await dress(d, look.coat, it.marks).catch(() => {});   // without them it's still itself
   const heads = ["head", "head2"].map(n => d.bones.findIndex(b => b[0] === n)).filter(i => i >= 0), big = small ? 1.5 - .45 * it.growth : 1; if (small) d.anims._head = [1, 1, Object.fromEntries(heads.map(i => [i, [0, 0, [0, big, big, big]]]))];
   const temper = it.temper, shy = temper === "shy", lazy = temper === "lazy", n = NECK[id] + 1, first = (place.turn || 0) * rad, home = first + 145 * rad, off = first + 20 * rad;
   const eye = { turn: 0, tilt: 11, spin: 0, held: false, moved: 0 }, me = { back: shy ? 1 : 0, face: home, walk: 0, going: 0, look: [0, 0], bother: shy ? 2.5 : 0, sleep: lazy ? 1 : 0, sit: 0, awake: 0, once: null, since: 0, hush: 1, next: 4, neck: 0, slide: null };

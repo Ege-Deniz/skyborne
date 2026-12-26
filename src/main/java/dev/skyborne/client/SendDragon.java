@@ -39,16 +39,17 @@ public final class SendDragon {
 
     public static String address(DragonEntity dragon, List<Memory> memories) {
         String coat = Coat.textureSuffix(dragon.getSpecies(), Coat.visible(dragon.getGenes()));
-        return address(dragon.getSpecies().id, coat.isEmpty() ? "" : coat.substring(1),
+        return address(dragon.getSpecies().id, coat.isEmpty() ? "" : coat.substring(1), Coat.markingsId(dragon.getGenes()),
                 dragon.hasDragonSaddle() ? dragon.getCloth() & 0xFFFFFF : -1,
                 dragon.getCustomName() == null ? null : dragon.getCustomName().getString(),
                 dragon.getPersonality().id, dragon.isBaby() ? dragon.getGrowth() : 1.0F, memories);
     }
 
-    /** {@code coat} is empty for the classic one, {@code cloth} is below zero without a saddle, {@code growth} is 1 when it's grown. */
-    static String address(String species, String coat, int cloth, @Nullable String name, String temper, float growth, List<Memory> memories) {
+    /** {@code coat} is empty for the classic one, {@code marks} for a plain one, {@code cloth} is below zero without a saddle, {@code growth} is 1 when it's grown. */
+    static String address(String species, String coat, String marks, int cloth, @Nullable String name, String temper, float growth, List<Memory> memories) {
         StringBuilder s = new StringBuilder(PAGE).append("1&d=").append(species);
         if (!coat.isEmpty()) s.append("&c=").append(coat);
+        if (!marks.isEmpty()) s.append("&s=").append(marks);
         if (cloth >= 0) s.append("&k=").append(String.format("%06x", cloth & 0xFFFFFF));
         String n = name == null ? "" : clean(name);
         if (!n.isEmpty()) s.append("&n=").append(URLEncoder.encode(n, StandardCharsets.UTF_8).replace("+", "%20"));

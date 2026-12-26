@@ -141,6 +141,8 @@ public class StoryScreen extends Screen {
         g.text(this.font, this.dragon.getDisplayName(), x, y, INK, false);
         y += 11;
         y = this.para(g, Component.translatable("story.skyborne.page.coat", Coat.name(sp, coat), sp.displayName()), x, y, w, FAINT) + 3;
+        Component marks = Coat.markingsName(genes);
+        if (marks != null) y = this.para(g, marks, x, y - 2, w, FAINT) + 3;
         y = this.para(g, Component.translatable("story.skyborne.page.temper." + this.dragon.getPersonality().id), x, y, w, INK) + 1;
         y = this.para(g, this.dragon.isBaby() ? Component.translatable("story.skyborne.page.age." + (int) Math.min(3, this.dragon.getGrowth() * 4))
                 : Component.translatable("story.skyborne.page.feeling." + this.dragon.feeling()), x, y, w, INK) + 1;
