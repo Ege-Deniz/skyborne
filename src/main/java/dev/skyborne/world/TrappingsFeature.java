@@ -19,6 +19,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -65,12 +66,30 @@ public record TrappingsFeature(String what) implements Feature {
     /** The first real ground going down: not leaves, not trunks. */
     public static int ground(WorldGenLevel level, int x, int z) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, level instanceof net.minecraft.server.level.ServerLevel
-                ? Isles.landUnder(level, x, z, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z)) : level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z), z);
+                ? landUnder(level, x, z, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z)) : level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z), z);
         for (int i = 0; i < 40; i++, m.move(0, -1, 0)) {
             BlockState s = level.getBlockState(m);
             if (s.isSolid() && !s.is(net.minecraft.tags.BlockTags.LEAVES) && !s.is(net.minecraft.tags.BlockTags.LOGS) || !s.getFluidState().isEmpty()) return m.getY() + 1;
         }
         return m.getY();
+    }
+
+    /** The top of the land, given the top of everything: not of an island that happens to hang over it, or the water coming off one. */
+    public static int landUnder(BlockGetter level, int x, int z, int surface) {
+        if (surface < 184) return surface;
+        var m = new BlockPos.MutableBlockPos(x, surface, z);
+        int land = surface, open = 0;
+        for (int y = surface - 1; y > 40; y--) {
+            var s = level.getBlockState(m.setY(y));
+            if (s.isAir() || !s.getFluidState().isEmpty() && !s.getFluidState().isSource()) {
+                if (open++ == 0 && y < 130) break; // only a cave
+                continue;
+            }
+            if (open >= 24) land = y + 1;
+            if (y < 130) break;
+            open = 0;
+        }
+        return land;
     }
 
     /** Build one here. {@code kind} decides who is caught in it, or null to let the land decide. */

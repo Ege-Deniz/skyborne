@@ -1,0 +1,25 @@
+{
+  "parent": "skyborne:needle",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:ender_eye"
+    },
+    "title": {
+      "translate": "advancements.skyborne.eye.title"
+    },
+    "description": {
+      "translate": "advancements.skyborne.eye.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

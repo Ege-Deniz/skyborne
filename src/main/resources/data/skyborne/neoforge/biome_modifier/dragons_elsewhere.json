@@ -1,0 +1,43 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:and",
+    "values": [
+      "#minecraft:is_overworld",
+      {
+        "type": "neoforge:not",
+        "value": {
+          "type": "neoforge:or",
+          "values": [
+            "#c:is_snowy",
+            "#minecraft:is_beach",
+            "#minecraft:is_river",
+            "#minecraft:is_badlands",
+            "#minecraft:is_savanna",
+            "#minecraft:is_mountain",
+            "#c:is_windswept",
+            "#c:is_plains",
+            "#c:is_flower_forest",
+            "#minecraft:is_forest",
+            "#minecraft:is_taiga",
+            "#c:is_desert",
+            "#c:is_swamp",
+            "#minecraft:is_jungle",
+            "#minecraft:is_ocean",
+            "#c:is_cave",
+            "#c:is_underground",
+            "#c:is_mushroom",
+            "minecraft:deep_dark"
+          ]
+        }
+      }
+    ]
+  },
+  "spawners": [
+    {
+      "type": "skyborne:dragon",
+      "count": 1,
+      "weight": 2
+    }
+  ]
+}

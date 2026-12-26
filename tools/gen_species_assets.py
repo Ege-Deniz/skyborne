@@ -220,6 +220,13 @@ for name, (biomes, weight) in SPAWNS.items():
         "biomes": {"type": "neoforge:or", "values": biomes} if len(biomes) > 1 else biomes[0],
         "spawners": [{"type": "skyborne:dragon", "count": 1, "weight": weight}],
     })
+# and the places other world packs bring along that don't say what they are
+write_json(os.path.join(DATA, "neoforge", "biome_modifier", "dragons_elsewhere.json"), {
+    "type": "neoforge:add_spawns",
+    "biomes": {"type": "neoforge:and", "values": ["#minecraft:is_overworld", {"type": "neoforge:not", "value": {"type": "neoforge:or", "values": [
+        t for biomes, _ in SPAWNS.values() for t in biomes] + ["#minecraft:is_ocean", "#c:is_cave", "#c:is_underground", "#c:is_mushroom", "minecraft:deep_dark"]}}]},
+    "spawners": [{"type": "skyborne:dragon", "count": 1, "weight": 2}],
+})
 
 # ------------------------------------------------------------------ lang
 lang_path = os.path.join(ASSETS, "lang", "en_us.json")

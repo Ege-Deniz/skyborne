@@ -250,7 +250,7 @@ public final class HavenBuilder {
 
     /** Just over whatever is highest here, and still part of the land. */
     private int surface(BlockPos p) {
-        return Isles.landUnder(this.level, p.getX(), p.getZ(), this.level.getHeight(Heightmap.Types.WORLD_SURFACE, p.getX(), p.getZ()));
+        return dev.skyborne.world.TrappingsFeature.landUnder(this.level, p.getX(), p.getZ(), this.level.getHeight(Heightmap.Types.WORLD_SURFACE, p.getX(), p.getZ()));
     }
 
     /** How high the land is here, from ours: not the water on it, nor anything growing there. */
@@ -402,7 +402,7 @@ public final class HavenBuilder {
                 e.discard();
                 continue;
             }
-            int top = Isles.landUnder(this.level, in.getX(), in.getZ(), this.level.getHeight(Heightmap.Types.MOTION_BLOCKING, in.getX(), in.getZ()));
+            int top = dev.skyborne.world.TrappingsFeature.landUnder(this.level, in.getX(), in.getZ(), this.level.getHeight(Heightmap.Types.MOTION_BLOCKING, in.getX(), in.getZ()));
             e.teleportTo(e.getX(), top, e.getZ());
         }
     }

@@ -271,8 +271,8 @@ public class HavenFolkEntity extends PathfinderMob {
             }
             case ISLA -> {
                 if (HavenSite.isHere(level, this.blockPosition()) && Journey.once(p, "hill_isla")) return Component.translatable(me + "hill");
-                Component seen = this.lookout(level, p, me);
-                if (seen != null && (this.random.nextInt(3) != 0)) return seen;
+                Component seen = this.random.nextInt(3) == 0 ? null : this.lookout(level, p, me); // asked last: it goes on your map when she says it
+                if (seen != null) return seen;
             }
             case MAREN -> {
                 if (Journey.once(p, "maren_codex")) {
@@ -310,8 +310,18 @@ public class HavenFolkEntity extends PathfinderMob {
             return Component.translatable(me + "caught", way(to.x, to.z));
         }
         if (level.dimension() != Level.OVERWORLD) return null;
+        if (!Journey.hasFlown(p)) return null;
+        // the sea first: from up there she can see a long way out over it
+        dev.skyborne.world.Skerries.Place out = dev.skyborne.world.Seaward.around(level, this.getX(), this.getZ(), 1400).stream().filter(s -> !Journey.did(p, dev.skyborne.world.Seaward.mark(s)))
+                .min(java.util.Comparator.comparingDouble(s -> this.distanceToSqr(s.x(), this.getY(), s.z()))).orElse(null);
+        if (out != null && this.random.nextBoolean()) {
+            if (p instanceof net.minecraft.server.level.ServerPlayer sp) dev.skyborne.world.Chart.hear(sp, dev.skyborne.world.Seaward.mark(out));
+            return Component.translatable(me + dev.skyborne.world.Landfall.kind(out), way(out.x() - this.getX(), out.z() - this.getZ()), dev.skyborne.world.Landfall.name(dev.skyborne.world.Landfall.kind(out), out.seed()));
+        }
+        if (this.random.nextInt(4) == 0) return Component.translatable(me + "birds");
         Isles.Cluster c = Isles.nearest(level.getSeed(), this.getX(), this.getZ());
-        if (c == null || !Journey.hasFlown(p)) return null;
+        if (c == null) return null;
+        if (p instanceof net.minecraft.server.level.ServerPlayer sp) dev.skyborne.world.Chart.hear(sp, dev.skyborne.world.Somewhere.mark(c));
         return Component.translatable(me + "isle", way(c.main().x() - this.getX(), c.main().z() - this.getZ()));
     }
 

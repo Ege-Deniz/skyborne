@@ -681,6 +681,33 @@ def hum(rng):
     return room(shape(x, throat([([(0, 190), (0.4, 330), (1, 210)], 130, 1.3), (760, 240, 0.4)], low=45), 4096), rng, 1.6, 0.35, 1500)
 
 
+# ------------------------------------------------------------------ birds
+def gull(rng, cries):
+    """Somebody complaining, a long way up. Up quickly, over the top, and a long fall off the end, a few times, each a bit less."""
+    parts, at = [], 0
+    for i in range(cries):
+        long = 0.62 * 0.86 ** i * rng.uniform(0.9, 1.1)
+        n = secs(long)
+        f = curve(n, (0, 780), (0.16, 1290), (0.42, 1210), (1, 690)) * rng.uniform(0.97, 1.03) * 0.97 ** i * (1 + 0.012 * np.sin(2 * np.pi * 26 * np.arange(n) / SR))
+        env = curve(n, (0, 0), (0.08, 1), (0.5, 0.8), (1, 0)) * 0.88 ** i
+        x = buzz(f, rng, 9, 1.25, 0.012, growl=0.2) * env + air(n, rng) * 0.06 * env
+        parts.append((at, shape(x, throat([([(0, 1500), (0.3, 2350), (1, 1500)], 520, 1), (3700, 700, 0.4)], low=500), 1024)))
+        at += int(n * 1.12)
+    out = np.zeros(at + secs(0.2))
+    for p, x in parts:
+        out[p:p + len(x)] += x
+    return room(out, rng, 1.9, 0.4, 5200)
+
+
+def kite(rng):
+    """Thin and high and falling, with a shiver in it. It carries for miles."""
+    n = secs(1.5)
+    f = curve(n, (0, 2050), (0.12, 2900), (0.3, 2700), (1, 1950)) * (1 + curve(n, (0, 0), (0.35, 0.004), (1, 0.022)) * np.sin(2 * np.pi * 17 * np.arange(n) / SR))
+    env = curve(n, (0, 0), (0.06, 1), (0.4, 0.7), (1, 0))
+    x = buzz(f, rng, 3, 2.4, 0.004) * env + air(n, rng) * 0.03 * env
+    return room(shape(x, throat([(2600, 900, 1)], low=900), 1024), rng, 2.4, 0.5, 6000)
+
+
 # ------------------------------------------------------------------ the egg
 def shell(f, g=1.0):
     """A knock on something thin and round and nearly full."""
@@ -1377,6 +1404,10 @@ def everything():
     for name, fn, count, loud in BODY:
         for i in range(1, count + 1):
             jobs[f"{name}{i}"] = (lambda name=name, fn=fn, i=i: fn(rng_for(f"{name}{i}")), loud)
+    for i, cries in enumerate((3, 1, 5)):
+        jobs[f"bird/gull{i + 1}"] = (lambda i=i, cries=cries: gull(rng_for(f"gull{i}"), cries), -22)
+    for i in range(2):
+        jobs[f"bird/kite{i + 1}"] = (lambda i=i: kite(rng_for(f"kite{i}")), -24)
     for i, tune in enumerate(PEEPS):
         jobs[f"dragon/peep{i + 1}"] = (lambda i=i, tune=tune: peep(rng_for(f"peep{i}"), tune), -20)
     jobs["ambient/crossing"] = (lambda: crossing(rng_for("crossing")), -18)
@@ -1478,6 +1509,8 @@ def main():
     event("dragon.dig", ["dragon/dig1", "dragon/dig2"], "Paws dig")
     event("dragon.peep", ["dragon/peep1", "dragon/peep2", "dragon/peep3"], "Hatchling peeps")
     event("dragon.hum", ["dragon/hum1"], "Dragon hums")
+    event("bird.gull", ["bird/gull1", "bird/gull2", "bird/gull3"], "Gulls cry")
+    event("bird.kite", ["bird/kite1", "bird/kite2"], "Something calls, high up")
     event("egg.tick", ["egg/tick1", "egg/tick2", "egg/tick3"], "Something taps inside the egg")
     event("egg.crack", ["egg/crack1", "egg/crack2"], "Egg cracks")
     event("egg.hatch", ["egg/hatch1"], "Egg hatches")

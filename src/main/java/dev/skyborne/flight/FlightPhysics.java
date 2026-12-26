@@ -516,7 +516,7 @@ public final class FlightPhysics {
         // ---------------------------------------------------------- free energy: thermals and gale rings
         f.thermal = thermalAt(d);
         if (f.thermal > 0) {
-            nv = nv.add(0, 0.09 * f.thermal, 0);
+            nv = RisingAir.carry(d.position(), nv.add(0, 0.09 * f.thermal, 0), f.lean);
             f.stamina = Math.min(d.staminaCapacity(), f.stamina + 0.01F * f.thermal);
             f.flow = Math.min(1.0F, f.flow + 0.002F);
         }
@@ -556,6 +556,7 @@ public final class FlightPhysics {
         d.setXRot(pitch);
         d.yBodyRot = d.yHeadRot = yaw;
         d.setDeltaMovement(nv);
+        nv = duck(d, rider, RisingAir.throughTheEye(d.position(), nv));
         d.move(MoverType.SELF, nv);
         d.resetFallDistance();
         if (d.tickCount % 3 == 0) rustle(d, nv);
@@ -638,6 +639,20 @@ public final class FlightPhysics {
     public static java.util.function.IntConsumer clientRoll = dir -> {};
 
     /** Ropes over the wings: it sinks, wallows and can barely climb until they come off. */
+    /** There's somebody sitting on top. Whatever's over their head, now or in a moment, it goes under with room to spare. */
+    private static Vec3 duck(DragonEntity d, Player rider, Vec3 nv) {
+        double head = rider.getY() + rider.getBbHeight() + 0.5 - d.getY(), back = d.getBbHeight() * 0.7;
+        if (head <= back) return nv;
+        double y = nv.y;
+        for (int k = 0; k < 4; k++) {
+            Vec3 from = d.position().add(nv.x * k * 1.6, back, nv.z * k * 1.6);
+            var hit = d.level().clip(new net.minecraft.world.level.ClipContext(from, from.add(0, head - back, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, d));
+            if (hit.getType() == HitResult.Type.MISS) continue;
+            y = Math.min(y, -(from.y + head - back - hit.getLocation().y) / (1 + k * 1.6));
+        }
+        return y == nv.y ? nv : new Vec3(nv.x, Math.max(y, -0.9), nv.z);
+    }
+
     private static Vec3 netted(DragonEntity d, Vec3 nv) {
         FlightState f = d.flight;
         f.momentum = Math.min(f.momentum, 0.2);
@@ -1029,7 +1044,7 @@ public final class FlightPhysics {
     }
 
     private static float thermalAt(DragonEntity d) {
-        float best = 0;
+        float best = RisingAir.at(d.getX(), d.getY(), d.getZ());
         Level level = d.level();
         for (Iterator<BlockPos> it = WindMap.VENTS.iterator(); it.hasNext(); ) {
             BlockPos p = it.next();

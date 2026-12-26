@@ -654,7 +654,10 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
     /** Server: write something down, if it's a first or worth keeping. Only tamed dragons keep a story. */
     public boolean remember(String key, String... details) {
         if (!(this.level() instanceof ServerLevel level) || !this.isTame()) return false;
-        return this.story.add(key, (int) (level.getOverworldClockTime() / 24000L), details);
+        int day = (int) (level.getOverworldClockTime() / 24000L);
+        if (!this.story.add(key, day, details)) return false;
+        dev.skyborne.world.Chart.mark(this, new Memory(key, day, List.of(details)));
+        return true;
     }
 
     /** The biome it is standing in, as a translation key for {@link #remember}. */

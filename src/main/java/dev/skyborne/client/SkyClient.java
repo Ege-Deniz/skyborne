@@ -60,6 +60,8 @@ public final class SkyClient {
 
     @SubscribeEvent
     static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(dev.skyborne.network.SeawardPayload.TYPE, (msg, context) -> Birds.onSeaward(msg));
+        event.register(dev.skyborne.network.ChartPayload.TYPE, (msg, context) -> ChartScreen.onChart(msg));
         event.register(SkyPayload.TYPE, (msg, context) -> {
             if (msg.what().equals(SkyPayload.QUIET_TOP) && context.player().getVehicle() instanceof DragonEntity d) d.flight.top.ask();
             if (msg.what().equals(SkyPayload.CLOUD_LIGHT)) CloudLight.show();

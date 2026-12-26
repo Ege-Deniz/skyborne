@@ -325,6 +325,21 @@
     ],
     "subtitle": "subtitles.skyborne.dragon.hum"
   },
+  "bird.gull": {
+    "sounds": [
+      "skyborne:bird/gull1",
+      "skyborne:bird/gull2",
+      "skyborne:bird/gull3"
+    ],
+    "subtitle": "subtitles.skyborne.bird.gull"
+  },
+  "bird.kite": {
+    "sounds": [
+      "skyborne:bird/kite1",
+      "skyborne:bird/kite2"
+    ],
+    "subtitle": "subtitles.skyborne.bird.kite"
+  },
   "egg.tick": {
     "sounds": [
       "skyborne:egg/tick1",

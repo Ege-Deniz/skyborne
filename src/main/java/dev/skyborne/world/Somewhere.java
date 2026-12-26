@@ -66,13 +66,18 @@ public final class Somewhere {
         String today = "led_flock_" + Journey.day(level);
         if (flock != null && !Journey.did(p, today)) return new Spot("flock", flock, 38F, today);
         Isles.Cluster isle = unseen(level, p, me);
+        Skerries.Place sea = unseenAtSea(level, p, me);
+        if (sea != null && (isle == null || Math.hypot(sea.x() - me.x, sea.z() - me.z) < Math.hypot(isle.main().x() - me.x, isle.main().z() - me.z))) {
+            boolean valley = sea.kind() == Skerries.Kind.KETTLE;
+            return new Spot(valley ? "valley" : "needles", new Vec3(sea.x(), sea.sea() + (valley ? 84 : 58), sea.z()), valley ? 58F : 110F, "led_" + Seaward.mark(sea));
+        }
         if (isle != null) return new Spot("isle", new Vec3(isle.main().x(), isle.main().y() + 6, isle.main().z()), (float) isle.main().radius() + 20F, mark(isle));
         // it's been everywhere it can smell from here, so it goes and looks at the sun
         double east = Math.floorMod(level.getOverworldClockTime(), 24000L) < 6000 ? 1 : -1;
         return new Spot("sun", me.add(east * 900, 0, 0), 0.01F, null);
     }
 
-    private static String mark(Isles.Cluster c) {
+    public static String mark(Isles.Cluster c) {
         return "isle_" + Math.floorDiv((int) c.main().x(), Isles.CELL) + "_" + Math.floorDiv((int) c.main().z(), Isles.CELL);
     }
 
@@ -90,6 +95,18 @@ public final class Somewhere {
                     best = c;
                 }
             }
+        }
+        return best;
+    }
+
+    private static Skerries.@Nullable Place unseenAtSea(ServerLevel level, ServerPlayer p, Vec3 me) {
+        Skerries.Place best = null;
+        double near = Double.MAX_VALUE;
+        for (Skerries.Place s : Seaward.around(level, me.x, me.z, 1500)) {
+            double d = Math.hypot(s.x() - me.x, s.z() - me.z);
+            if (d >= near || Journey.did(p, Seaward.mark(s)) || Journey.did(p, "led_" + Seaward.mark(s))) continue;
+            near = d;
+            best = s;
         }
         return best;
     }
@@ -149,6 +166,10 @@ public final class Somewhere {
         }
         if (to == null || d.position().subtract(to.at()).horizontalDistance() > to.round() + 14) return;
         if (to.mark() != null && !Journey.once(p, to.mark())) return;
+        if (to.what().equals("needles") || to.what().equals("valley")) {
+            p.sendOverlayMessage(Component.translatable("lead.skyborne." + to.what() + ".there", d.getDisplayName()).withStyle(ChatFormatting.GRAY));
+            d.addTrust(1);
+        }
         if (to.what().equals("isle") || to.what().equals("flock")) {
             p.sendOverlayMessage(Component.translatable("lead.skyborne." + to.what() + ".there", d.getDisplayName()).withStyle(ChatFormatting.GRAY));
             d.remember(to.what().equals("isle") ? "showed_isle" : "showed_flock", d.here());
@@ -160,7 +181,9 @@ public final class Somewhere {
     private static void beenTo(ServerLevel level, ServerPlayer p) {
         if (p.getY() < 195) return;
         Isles.Cluster c = Isles.nearest(level.getSeed(), p.getX(), p.getZ());
-        if (c != null && Math.hypot(c.main().x() - p.getX(), c.main().z() - p.getZ()) < c.main().radius() + 10 && Math.abs(p.getY() - c.main().y()) < 40) Journey.once(p, mark(c));
+        if (c != null && Math.hypot(c.main().x() - p.getX(), c.main().z() - p.getZ()) < c.main().radius() + 10 && Math.abs(p.getY() - c.main().y()) < 40 && Journey.once(p, mark(c))) {
+            p.sendOverlayMessage(Landfall.name("isle", c.seed()).copy().withStyle(ChatFormatting.WHITE));
+        }
     }
 
     // ================================================================ things worth knowing, once each, when they'd be some use

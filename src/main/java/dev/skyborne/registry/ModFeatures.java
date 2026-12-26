@@ -17,6 +17,9 @@ public final class ModFeatures {
     /** Islands above the clouds. Runs once for every chunk and draws whatever part of an isle belongs in it. */
     public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<dev.skyborne.world.SkyIsleFeature>> SKY_ISLE = FEATURE_TYPES.register("sky_isle", () -> dev.skyborne.world.SkyIsleFeature.CODEC);
 
+    /** What stands out in the open sea, a chunk at a time. */
+    public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<dev.skyborne.world.SkerryFeature>> SKERRY = FEATURE_TYPES.register("skerry", () -> dev.skyborne.world.SkerryFeature.CODEC);
+
     /** What the trappers leave in the world: snares, camps and ships. */
     public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<dev.skyborne.world.TrappingsFeature>> TRAPPINGS = FEATURE_TYPES.register("trappings", () -> dev.skyborne.world.TrappingsFeature.CODEC);
 

@@ -124,6 +124,11 @@ public final class Journey {
         return root(p).getBooleanOr("once_" + what, false);
     }
 
+    /** Everything {@link #once} has been used up for that starts like this. */
+    public static java.util.List<String> all(Player p, String start) {
+        return root(p).keySet().stream().filter(k -> k.startsWith("once_" + start)).map(k -> k.substring(5)).toList();
+    }
+
     /** Keep a few words about something, and when it was. */
     public static void note(Player p, String what, String words) {
         CompoundTag root = root(p);

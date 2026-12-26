@@ -93,7 +93,7 @@ public enum DragonSpecies {
         return byId(random.nextInt(values().length));
     }
 
-    /** Which species lives where. Anything that doesn't match a home gets a random one. */
+    /** Which species lives where. Somewhere we've never heard of goes by its name, its weather and how high up it is. */
     public static DragonSpecies forBiome(LevelReader level, BlockPos pos, RandomSource random) {
         Holder<Biome> b = level.getBiome(pos);
         if (b.is(Tags.Biomes.IS_SNOWY) || b.is(BiomeTags.IS_TAIGA) && b.is(Tags.Biomes.IS_COLD_OVERWORLD)) return RIMEBACK;
@@ -106,6 +106,49 @@ public enum DragonSpecies {
         if (b.is(Tags.Biomes.IS_WINDSWEPT) || b.is(BiomeTags.IS_MOUNTAIN) || b.is(Tags.Biomes.IS_MOUNTAIN)) return TWINSTORM;
         if (b.is(Tags.Biomes.IS_PLAINS)) return THORNQUILL;
         if (b.is(BiomeTags.IS_FOREST) || b.is(BiomeTags.IS_TAIGA) || b.is(BiomeTags.IS_HILL)) return random.nextBoolean() ? NIGHTGLIDE : THORNQUILL;
-        return random(random);
+        if (b.is(BiomeTags.IS_END)) return random(random);
+        DragonSpecies called = byName(b, random);
+        return called != null ? called : byWeather(b.value(), pos.getY() - level.getSeaLevel(), random);
+    }
+
+    /** Words people name places with, and who'd live there. The first that fits wins; short ones have to be the whole word. */
+    private static final java.util.Map<String, DragonSpecies> WORDS = new java.util.LinkedHashMap<>();
+
+    static {
+        words(CINDERHORN, "ash ashen volcan scorch burnt savanna badland mesa canyon basalt ember");
+        words(RIMEBACK, "frost frozen snow ice icy glaci tundra arctic winter wintry");
+        words(DUNESKATE, "desert dune arid wasteland outback");
+        words(MIREHOOD, "swamp bog marsh fen bayou wetland mangrove jungle rainforest tropic");
+        words(LUMENMOTH, "blossom cherry sakura lavender flower bloom orchard birch meadow mystic enchant");
+        words(TIDEWYRM, "beach shore coast lagoon fjord river lake lakes ocean sea isles archipelago");
+        words(TWINSTORM, "peak cliff crag highland mountain alpine summit spire windswept plateau");
+        words(NIGHTGLIDE, "forest wood grove taiga pine autumn maple");
+        words(THORNQUILL, "plain prairie steppe grass field shrub heath moor");
+    }
+
+    private static void words(DragonSpecies sp, String all) {
+        for (String word : all.split(" ")) WORDS.put(word, sp);
+    }
+
+    /** Somebody else's world. What they've called the place says a good deal about it. */
+    private static @org.jspecify.annotations.Nullable DragonSpecies byName(Holder<Biome> b, RandomSource random) {
+        java.util.List<String> name = java.util.List.of(b.unwrapKey().map(k -> k.identifier().getPath()).orElse("").split("[^a-z]+"));
+        for (var e : WORDS.entrySet()) {
+            String word = e.getKey();
+            if (name.contains(word) || word.length() > 4 && name.stream().anyMatch(n -> n.contains(word)) || word.length() == 4 && name.stream().anyMatch(n -> n.startsWith(word)))
+                return e.getValue() == NIGHTGLIDE && random.nextBoolean() ? THORNQUILL : e.getValue();
+        }
+        return null;
+    }
+
+    private static DragonSpecies byWeather(Biome b, int up, RandomSource random) {
+        float warm = b.getBaseTemperature(), wet = b.getModifiedClimateSettings().downfall();
+        if (warm < 0.18F) return RIMEBACK;
+        if (up > 70) return TWINSTORM;
+        if (warm >= 1.2F) return wet < 0.1F && random.nextBoolean() ? DUNESKATE : CINDERHORN;
+        if (warm > 0.75F && wet > 0.75F) return MIREHOOD;
+        if (up < 5 && random.nextInt(3) == 0) return TIDEWYRM;
+        if (wet > 0.65F) return random.nextInt(3) == 0 ? LUMENMOTH : NIGHTGLIDE;
+        return random.nextInt(3) == 0 ? NIGHTGLIDE : THORNQUILL;
     }
 }

@@ -59,6 +59,8 @@ public final class SkyborneCommands {
                             .withStyle(st -> st.withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.SuggestCommand("/tp @s " + x + " " + y + " " + z))), false);
                     return 1;
                 }))
+                .then(Commands.literal("needles").executes(ctx -> seaward(ctx.getSource(), dev.skyborne.world.Skerries.Kind.NEEDLES)))
+                .then(Commands.literal("valley").executes(ctx -> seaward(ctx.getSource(), dev.skyborne.world.Skerries.Kind.KETTLE)))
                 .then(Commands.literal("starfall").executes(ctx -> {
                     dev.skyborne.world.Starfall.force(ctx.getSource().getLevel(), 20 * 180);
                     ctx.getSource().sendSuccess(() -> Component.translatable("command.skyborne.starfall"), false);
@@ -124,6 +126,22 @@ public final class SkyborneCommands {
                                                                 com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "coat") - 1,
                                                                 com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "marking"),
                                                                 com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "other")))))))));
+    }
+
+    /** The nearest one there is, and a way to get there without flying. */
+    private static int seaward(CommandSourceStack source, dev.skyborne.world.Skerries.Kind kind) {
+        var at = source.getPosition();
+        var found = dev.skyborne.world.Seaward.around(source.getLevel(), at.x, at.z, 4000).stream().filter(p -> p.kind() == kind)
+                .min(java.util.Comparator.comparingDouble(p -> Math.hypot(p.x() - at.x, p.z() - at.z))).orElse(null);
+        String what = kind == dev.skyborne.world.Skerries.Kind.NEEDLES ? "needles" : "valley";
+        if (found == null) {
+            source.sendFailure(Component.translatable("command.skyborne.no_" + what));
+            return 0;
+        }
+        int x = (int) found.x(), y = found.sea() + 70, z = (int) found.z();
+        source.sendSuccess(() -> Component.translatable("command.skyborne." + what, x, z)
+                .withStyle(st -> st.withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.SuggestCommand("/tp @s " + x + " " + y + " " + z))), false);
+        return 1;
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> word(String name, java.util.function.Supplier<java.util.stream.Stream<String>> what) {

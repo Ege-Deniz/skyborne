@@ -50,7 +50,7 @@ public final class Keepsakes {
     private static final String WORDS = "keeps.skyborne.";
 
     /** What there is to bring home, the rarest first. With seven of them there it takes the least of them away for something better. */
-    private static final List<String> THINGS = List.of("elder", "crossing", "star", "goat_run", "lanterns", "haven_found", "isle", "breach", "lava_skim",
+    private static final List<String> THINGS = List.of("elder", "crossing", "star", "goat_run", "lanterns", "haven_found", "valley", "isle", "eye", "breach", "lava_skim",
             "storm", "caught", "garland", "treasure", "above_clouds", "fetch", "first_flight");
 
     private static ItemStack thing(String memory) {
@@ -62,6 +62,8 @@ public final class Keepsakes {
             case "lanterns" -> new ItemStack(Items.PAPER);
             case "haven_found" -> new ItemStack(Items.CORNFLOWER);
             case "isle" -> new ItemStack(ModBlocks.SKYSTONE.get());
+            case "valley" -> new ItemStack(Items.GLOW_BERRIES);
+            case "eye" -> new ItemStack(Items.POINTED_DRIPSTONE);
             case "breach" -> new ItemStack(Items.NAUTILUS_SHELL);
             case "lava_skim" -> new ItemStack(Items.BASALT);
             case "storm" -> new ItemStack(Items.CHARCOAL);

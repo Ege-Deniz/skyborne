@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Achievements {
     /** Moments only the rider's client sees (stunts); the server accepts just these from a client. */
-    public static final java.util.Set<String> FROM_CLIENT = java.util.Set.of("above_clouds", "breach", "lava_skim", "sound_barrier", "needle", "slipstream");
+    public static final java.util.Set<String> FROM_CLIENT = java.util.Set.of("above_clouds", "breach", "lava_skim", "sound_barrier", "needle", "slipstream", "rising_air");
 
     private Achievements() {}
 

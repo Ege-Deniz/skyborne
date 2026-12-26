@@ -88,6 +88,9 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> LANTERN = sound("lantern.release");
     /** For the night of the lanterns. */
     public static final DeferredHolder<SoundEvent, SoundEvent> LANTERN_MUSIC = sound("music.lanterns");
+    /** Over the rocks at sea, and over the fields. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> GULL = sound("bird.gull"), KITE = sound("bird.kite");
+
     /** Quiet music for high, unhurried flying. */
     public static final DeferredHolder<SoundEvent, SoundEvent> HIGH_AIR = sound("music.high_air");
 

@@ -13,7 +13,7 @@ raising one from an egg, and learning to fly together. Then somebody starts taki
 </p>
 
 <p align="center">
-Minecraft Java 26.3 &nbsp;&nbsp; NeoForge 26.3.0.119 &nbsp;&nbsp; GeckoLib 5.5.7 &nbsp;&nbsp; version 0.1.2, a beta
+Minecraft Java 26.3 &nbsp;&nbsp; NeoForge 26.3.0.119 &nbsp;&nbsp; GeckoLib 5.5.7 &nbsp;&nbsp; version 0.1.3, a beta
 </p>
 
 ## It starts with a noise
@@ -62,6 +62,8 @@ Every species comes in five coats: four you'll meet in the wild, and a rare one 
 
 Carry a **Dragon Codex** (book, gold ingot, feather) and every species you get near is written into it. Use it on your own dragon and you get a diary of what the two of you have been through. *"You told it to stay. You fell. It didn't stay."*
 
+Behind the red ribbon in the Codex there's a **map**. It starts out blank and draws itself in ink as you fly: coasts, woods, mountains, the way you went, and a claw mark wherever something happened to the two of you.
+
 ## You can't do it wrong
 
 <p align="center">
@@ -71,6 +73,8 @@ Carry a **Dragon Codex** (book, gold ingot, feather) and every species you get n
 The dragon looks where you look. You can't stall, and cruising is free. Dive, and the speed carries through the pull-out, so a long swoop low over the water feels as big as it looks. Skim the ground too fast and you bounce back up and keep going.
 
 Fly well and it flies better: skim low, thread a gap between two trees, pull out late, roll. When it's all going right you feel it: the view opens, the wind lifts, the wings leave a trail. Press Sprint then for a **Surge**.
+
+**Follow the birds.** Where they go round and round, the air's going up. Circle with them and it carries you.
 
 **To take off,** press Space, or just run it off the edge of something: it opens its wings by itself. If you're in a hurry, run at it and swing yourself up. It's already moving.
 
@@ -124,6 +128,14 @@ These are screenshots: plain Minecraft, no shaders. The other pictures here are 
 </p>
 
 <table>
+<tr>
+<td width="50%"><img src="docs/site/img/game-needles.jpg" alt="In the game: a rider on a purple dragon with a yellow lightning tail banks past a row of black sea arches dusted with snow, with a broken ship between the rocks"></td>
+<td width="50%"><img src="docs/site/img/game-map.jpg" alt="In the game: an old ink map on yellowed paper, with a coast, woods, rock towers called The Drowned Stairs, a village called Haven, and blank paper all round"></td>
+</tr>
+<tr>
+<td valign="top"><b>Some of the arches are wide enough.</b> Probably.</td>
+<td valign="top"><b>The map, so far.</b> The rest of it is up to you.</td>
+</tr>
 <tr>
 <td width="50%"><img src="docs/site/img/game-leap.jpg" alt="In the game: a green sea dragon has leapt out of the water and arcs over a rider flying low above the sea"></td>
 <td width="50%"><img src="docs/site/img/game-storm.jpg" alt="In the game: a rider on a two-headed dragon glides over a floor of grey cloud towards floating islands with cherry trees"></td>
@@ -181,6 +193,12 @@ It only goes where nobody has lived and nothing else stands, and a setting keeps
 ## Further out
 
 **The trappers.** Somebody is setting those snares. They have camps with cages, and ships with patched red sails that hang in the sky with dragons penned on deck. Ride in and they'll see you from miles off. Go in on foot, crouched, and they're as good as blind. You never have to kill anyone, because a trapper who's had enough drops everything and runs.
+
+**Out at sea** there are rocks as tall as towers, with arches between them and broken ships at the bottom. And here and there a ring of cliffs that looks like nothing much from outside. Find the way in: it's warm in there, there's a hot pool, and the dragons don't mind company.
+
+<p align="center">
+  <img src="docs/site/img/game-valley.jpg" alt="In the game: a green valley inside a ring of cliffs, with a warm blue pool, a waterfall, a small jetty with lanterns, a red dragon lying in the shallows, and an arch in the rock that opens onto the sea" width="100%">
+</p>
 
 **Above the clouds** there are islands: gardens with waterfalls, a giant blossom tree, a ruined watchtower whose riders left their journals, nests nobody has found. You need a dragon to reach them. On some clear nights the stars come down, and you can catch one.
 
@@ -280,8 +298,8 @@ src/main/java/dev/skyborne/
   haven/       puts the village up, a little at a time, and turns it to face the sea
   goatrun/     the goat run and the three who want your goats
   progress/    how far your own story has come, and who remembers you
-  world/       nests, sky islands, starfall, Lantern Night, the Elder, the crossing, the trappers' works, the Hollow
-  client/      renderers, rider controls, cameras, the codex and the story page
+  world/       nests, sky islands, sea needles, hidden valleys, the map, starfall, Lantern Night, the Elder, the crossing, the trappers' works, the Hollow
+  client/      renderers, rider controls, cameras, the codex, its map and the story page
   config/      settings (griefing is off by default)
 tools/
   gen_dragons.py, dragonkit.py, rig.py     all nine dragons: body, skin, glow and personality
@@ -289,6 +307,7 @@ tools/
   gen_giants.py, gen_people.py, coats.py   the Elder and the Bound One, the people, the coats
   gen_haven.py, haven/                     the village: the bones, what people built in them, and the light
   gen_*_assets.py, gen_progression.py      blocks, items, recipes, loot, text and advancements
+  gen_chart.py                             the map's paper, compass and little drawings
   gen_sounds.py                            every sound and piece of music, from scratch
   check_assets.py                          finds textures, models, sounds and text that point nowhere
   studio/                                  the pictures, the trailer and its music

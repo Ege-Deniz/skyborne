@@ -125,6 +125,7 @@ public final class RideTalk {
         else if (this.low > 45) this.first(rider, "skim");
         else if (clouds) this.first(rider, "clouds");
         else if (isle) this.first(rider, "isle");
+        else if (this.ticks % 20 == 3 && this.atSea(level, d)) this.first(rider, dev.skyborne.world.Seaward.valley(level, d.getX(), d.getZ()) != null ? "valley" : "needles");
         else if (Claws.heldBy(d) instanceof Goat) this.first(rider, "goat");
         else if (this.ticks % 20 == 7 && !level.getEntitiesOfClass(ElderEntity.class, d.getBoundingBox().inflate(140), e -> !e.isLight()).isEmpty()) this.first(rider, "elder");
         else if (this.ticks % 20 == 11 && !level.getEntitiesOfClass(DragonEntity.class, d.getBoundingBox().inflate(48), o -> o.getWildFlock() != null).isEmpty()) this.first(rider, "flock");
@@ -135,6 +136,12 @@ public final class RideTalk {
             this.chatter = 700 + this.me.getRandom().nextInt(700);
             this.say(rider, "idle." + this.me.getRandom().nextInt(4));
         }
+    }
+
+    private boolean atSea(ServerLevel level, DragonEntity d) {
+        var place = dev.skyborne.world.Seaward.in(level, d.getX(), d.getZ());
+        if (place == null) return false;
+        return place.kind() == dev.skyborne.world.Skerries.Kind.KETTLE ? dev.skyborne.world.Skerries.within(place, d.getX(), d.getZ()) : Math.hypot(place.x() - d.getX(), place.z() - d.getZ()) < 110;
     }
 
     private static boolean nearIsle(ServerLevel level, DragonEntity d) {

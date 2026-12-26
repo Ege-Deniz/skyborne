@@ -116,7 +116,7 @@ public final class PipDraws {
             case "lanterns" -> Crayons.Scene.LANTERNS;
             case "goat_run" -> Crayons.Scene.GOAT;
             case "elder", "old_friend", "seen_her", "three_notes" -> Crayons.Scene.FOOT;
-            case "first_flight", "above_clouds", "crossing", "let_go", "showed_flock" -> Crayons.Scene.RIDING;
+            case "first_flight", "above_clouds", "crossing", "let_go", "showed_flock", "eye", "rising_air", "needles" -> Crayons.Scene.RIDING;
             case "storm" -> Crayons.Scene.STORM;
             case "wing", "came_over" -> Crayons.Scene.RAIN;
             case "night" -> Crayons.Scene.NIGHT;

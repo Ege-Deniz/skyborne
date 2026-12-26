@@ -8,10 +8,15 @@ import dev.skyborne.entity.DragonSpecies;
 import dev.skyborne.item.DragonCodexItem;
 import dev.skyborne.registry.ModEntities;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -42,15 +47,60 @@ public class CodexScreen extends Screen {
         }
     }
 
+    /** A line in the list down the side, in ink like the rest. */
+    private final class Entry extends AbstractButton {
+        private final DragonSpecies sp;
+        private final boolean seen;
+        private float in;
+
+        Entry(int x, int y, DragonSpecies sp, boolean seen) {
+            super(x, y, 84, 20, seen ? sp.displayName() : Component.literal("? ? ?"));
+            this.sp = sp;
+            this.seen = seen;
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+            boolean open = CodexScreen.this.page == this.sp;
+            this.in += ((open ? 1 : this.isHoveredOrFocused() ? 0.6F : 0) - this.in) * Math.min(1F, 0.35F * a + 0.1F);
+            int x = this.getX(), y = this.getY(), col = this.seen ? this.sp.color & 0xFFFFFF : 0x8C7B66, off = Math.round(this.in * 4);
+            g.fill(x, y + 1, x + Math.round(this.getWidth() * this.in), y + 19, 0x38000000 | col);
+            g.fill(x, y + 1, x + 2 + off / 2, y + 19, (this.seen ? 0xFF000000 : 0x60000000) | col);
+            g.fill(x + 6, y + 19, x + this.getWidth(), y + 20, 0x283B2F25);
+            g.text(CodexScreen.this.font, this.getMessage(), x + 8 + off, y + 6, this.seen || open ? INK : FAINT, false);
+        }
+
+        @Override
+        public void playDownSound(SoundManager sounds) {
+            sounds.play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 1.2F, 0.7F));
+        }
+
+        @Override
+        public void onPress(InputWithModifiers input) {
+            CodexScreen.this.page = this.sp;
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            this.defaultButtonNarrationText(output);
+        }
+    }
+
+    /** Where it was left open: at the dragons, or at the map. */
+    public static Screen open(ItemStack codex) {
+        return ChartScreen.last ? new ChartScreen(codex) : new CodexScreen(codex);
+    }
+
     @Override
     protected void init() {
         this.left = (this.width - W) / 2;
         this.top = (this.height - H) / 2;
+        Ribbon map = new Ribbon(0, this.top - 3, Component.translatable("chart.skyborne.open"), () -> this.minecraft.gui.setScreen(new ChartScreen(this.codex)));
+        map.setX(this.left + W - 48 - map.getWidth());
+        this.addRenderableWidget(map);
         int y = this.top + 30;
         for (DragonSpecies sp : DragonSpecies.values()) {
-            boolean seen = DragonCodexItem.hasSeen(this.codex, sp);
-            Component label = seen ? sp.displayName() : Component.literal("? ? ?");
-            this.addRenderableWidget(Button.builder(label, b -> this.page = sp).bounds(this.left + 8, y, 84, 20).build());
+            this.addRenderableWidget(new Entry(this.left + 8, y, sp, DragonCodexItem.hasSeen(this.codex, sp)));
             y += 23;
         }
     }
